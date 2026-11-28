@@ -20,7 +20,6 @@ export function isEligiblePublicTextPostView(input: TextPostViewEligibilityInput
   return Boolean(input.viewerId && input.creatorId && input.viewerId !== input.creatorId)
     && input.audience === 'public'
     && !hasVideo
-    && input.mediaType !== 'image'
     && input.mediaType !== 'audio'
     && !(typeof input.voiceAudioUrl === 'string' && input.voiceAudioUrl.length > 0)
     && input.isVoice !== true
