@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, Check, Plus, Camera, Video, Mic, Clapperboard, BarChart2, FileText, MapPin, ChevronRight, Trash2, Play, Pause, RefreshCw, Volume2, RotateCw, Crop, Sliders, VolumeX, Save, ChevronLeft, ArrowUp, ArrowDown, Users, FolderHeart, ShieldAlert, BadgeInfo, Calendar, Smile, FileImage, SlidersHorizontal, Eye, HelpCircle, Sparkle, Sparkles, Settings, Info, Tag } from 'lucide-react';
 import VohIcon from './VohIcon';
 import { User } from '../types';
-import { videoFileExtension } from '../services/media/videoFileExtension';
+import { normalizeVideoFile, videoFileExtension } from '../services/media/videoFileExtension';
 import { saveMediaBlob, getMediaBlob, generateVideoThumbnail } from '../utils/indexedDbStorage';
 import { revokeObjectUrl, validateMediaFile } from '../utils/mediaValidation';
 import { uploadMediaFile } from '../services/firebase/storageService';
@@ -953,9 +953,16 @@ export default function MediaCreationEngine({
   };
 
   const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []).filter(file => file.type.startsWith('video/'));
+    const selectedFiles = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!files.length) return;
+    if (!selectedFiles.length) return;
+    const files = selectedFiles
+      .map(normalizeVideoFile)
+      .filter((file): file is File => file !== null);
+    if (!files.length) {
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Choose a supported MP4, MOV, WebM or OGG video. Some Android gallery apps report video files with a generic file type; NEXORA now checks the filename too.' }));
+      return;
+    }
     if (files.length > 1 && onOpenStudio) {
       const validFiles: File[] = [];
       if (files.length > 12) {
