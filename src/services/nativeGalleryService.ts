@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { normalizeVideoFile } from './media/videoFileExtension';
 
 export interface NexoraGalleryItem {
   id: string;
@@ -65,7 +66,13 @@ export async function importNativeGalleryItem(item: NexoraGalleryItem): Promise<
     if (!response.ok) throw new Error('The selected media could not be opened. Please try again.');
     const blob = await response.blob();
     const type = imported.mimeType || item.mimeType || blob.type || 'application/octet-stream';
-    return new File([blob], imported.name || item.name, { type, lastModified: item.dateAdded || Date.now() });
+    const file = new File([blob], imported.name || item.name, { type, lastModified: item.dateAdded || Date.now() });
+    const normalizedVideo = normalizeVideoFile(file);
+    if (normalizedVideo) return normalizedVideo;
+    if (item.mimeType?.startsWith('video/') || type.startsWith('video/')) {
+      throw new Error('This video format is not supported. Choose an MP4, MOV, WebM or OGG video.');
+    }
+    return file;
   } finally {
     await NativeMedia.deleteGalleryImport({ filePath: imported.filePath }).catch(() => undefined);
   }

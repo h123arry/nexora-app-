@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, Check, Plus, Camera, Video, Mic, Clapperboard, BarChart2, FileText, MapPin, ChevronRight, Trash2, Play, Pause, RefreshCw, Volume2, RotateCw, Crop, Sliders, VolumeX, Save, ChevronLeft, ArrowUp, ArrowDown, Users, FolderHeart, ShieldAlert, BadgeInfo, Calendar, Smile, FileImage, SlidersHorizontal, Eye, HelpCircle, Sparkle, Sparkles, Settings, Info, Tag } from 'lucide-react';
 import VohIcon from './VohIcon';
 import { User } from '../types';
-import { videoFileExtension } from '../services/media/videoFileExtension';
+import { normalizeVideoFile, videoFileExtension } from '../services/media/videoFileExtension';
 import { saveMediaBlob, getMediaBlob, generateVideoThumbnail } from '../utils/indexedDbStorage';
 import { revokeObjectUrl, validateMediaFile } from '../utils/mediaValidation';
 import { uploadMediaFile } from '../services/firebase/storageService';
@@ -953,14 +953,17 @@ export default function MediaCreationEngine({
   };
 
   const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []).filter(file => file.type.startsWith('video/'));
+    const selectedFiles = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!files.length) return;
+    if (!selectedFiles.length) return;
+    const files = selectedFiles.map(normalizeVideoFile).filter((file): file is File => file !== null);
+    if (!files.length) {
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Choose a supported MP4, MOV, WebM or OGG video. Some Android gallery apps report video files with a generic file type; NEXORA checks the filename too.' }));
+      return;
+    }
     if (files.length > 1 && onOpenStudio) {
       const validFiles: File[] = [];
-      if (files.length > 12) {
-        window.dispatchEvent(new CustomEvent('toast', { detail: 'NEXORA Studio can import up to 12 clips at once. The first 12 selected clips will be used.' }));
-      }
+      if (files.length > 12) window.dispatchEvent(new CustomEvent('toast', { detail: 'NEXORA Studio can import up to 12 clips at once. The first 12 selected clips will be used.' }));
       for (const file of files.slice(0, 12)) {
         try {
           await validateMediaFile(file, 'video');
@@ -2317,7 +2320,7 @@ export default function MediaCreationEngine({
                             <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-[#C4BED2]"><Video size={25}/></div>
                             <h4 className="mt-4 text-sm font-semibold text-white">Choose a video</h4>
                             <p className="mt-1 max-w-[270px] text-[11px] leading-relaxed text-[#92909D]">Select a clip to trim, or choose multiple clips to continue in NEXORA Studio.</p>
-                            <label className="mt-5 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#6545B7] px-5 py-3 text-xs font-semibold text-white transition-colors hover:bg-[#7555C8] active:scale-[0.98]"><Plus size={16}/> Browse videos<input type="file" accept="video/*" multiple className="hidden" onChange={event => { setActiveMode('video'); handleVideoUpload(event); }}/></label>
+                            <label className="mt-5 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#6545B7] px-5 py-3 text-xs font-semibold text-white transition-colors hover:bg-[#7555C8] active:scale-[0.98]"><Plus size={16}/> Browse videos<input type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.ogg,.ogv" multiple className="hidden" onChange={event => { setActiveMode('video'); handleVideoUpload(event); }}/></label>
                             <p className="mt-3 text-[9px] text-[#777481]">Your device’s media picker controls file access.</p>
                           </div>
                           )
