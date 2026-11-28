@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { normalizeVideoFile } from '../services/media/videoFileExtension';
 import { AnimatePresence, motion } from 'motion/react';
 import { buildWaveformPeaks, getAudioEnvelopeGain, getDuckedMusicGain } from '../utils/studioAudioPolicy';
 import { appendHistorySnapshot, reorderById } from '../utils/studioHistoryPolicy';
@@ -568,10 +569,10 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
   }, []);
 
   const addVideoFiles = async (files: FileList | File[]) => {
-    const incoming = Array.from(files);
+    const selected = Array.from(files);
+    const incoming = selected.map(normalizeVideoFile).filter((file): file is File => file !== null);
     const additions: StudioClip[] = [];
     for (const file of incoming) {
-      if (!file.type.startsWith('video/')) continue;
       if (file.size > 250 * 1024 * 1024) { setMessage('Each video must be 250 MB or smaller.'); continue; }
       const url = getUrl(file);
       const duration = await new Promise<number>((resolve, reject) => {
@@ -583,7 +584,12 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
       }).catch(() => 0);
       if (duration > 0) additions.push(normalizeStudioVideoLayer({ id: makeId(), name: file.name, blob: file, start: 0, end: duration, duration, volume: 1, x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1, keyframes: [] }));
     }
-    if (!additions.length) { setMessage('Choose a supported video file to add to your timeline.'); return; }
+    if (!additions.length) {
+      setMessage(selected.length && !incoming.length
+        ? 'This video type could not be recognised. Choose an MP4, MOV, WebM or OGG video.'
+        : 'Choose a supported video file to add to your timeline.');
+      return;
+    }
     setClips(previous => [...previous, ...additions]);
     setSelectedId(previous => previous || additions[0].id);
     setMessage(`${additions.length} clip${additions.length === 1 ? '' : 's'} added to your timeline.`);
