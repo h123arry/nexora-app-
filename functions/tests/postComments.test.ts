@@ -78,11 +78,11 @@ describe('trusted public post comments', () => {
     const replay = await addPublicPostComment(db, 'comment-post-commenter', 'comment-post-public', 'Retry safely', 'comment-retry');
     assert.equal(first.created, true);
     assert.equal(replay.created, false);
-    assert.equal(replay.commentsCount, 3);
+    assert.equal(replay.commentsCount, 4);
     const post = await db.doc('posts/comment-post-public').get();
     assert.equal(post.get('comments').filter((comment: { id: string }) => comment.id === 'comment-retry').length, 1);
     const notifications = await db.collection('users').doc('comment-post-owner').collection('notifications').get();
-    assert.equal(notifications.size, 3);
+    assert.equal(notifications.size, 4);
   });
 
   it('rejects private or disabled posts and does not notify for self-comments', async () => {
