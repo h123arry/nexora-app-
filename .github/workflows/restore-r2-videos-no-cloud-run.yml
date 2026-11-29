@@ -44,20 +44,25 @@ jobs:
       - name: Require existing production identity and R2 credentials
         shell: bash
         env:
-          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_R2_ACCOUNT_ID || vars.R2_ACCOUNT_ID || secrets.CLOUDFLARE_R2_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
           GCP_WIF_PROVIDER: ${{ secrets.GCP_PRODUCTION_WORKLOAD_IDENTITY_PROVIDER }}
           GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_PRODUCTION_SERVICE_ACCOUNT }}
         run: |
           set -euo pipefail
           test "$GOOGLE_CLOUD_PROJECT" = "nexora-prod-voiceharrison"
           test "$FIRESTORE_DATABASE_ID" = "default"
-          test -n "$R2_ACCOUNT_ID"
-          test -n "$R2_ACCESS_KEY_ID"
-          test -n "$R2_SECRET_ACCESS_KEY"
-          test -n "$GCP_WIF_PROVIDER"
-          test -n "$GCP_SERVICE_ACCOUNT"
+          missing=()
+          for name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY GCP_WIF_PROVIDER GCP_SERVICE_ACCOUNT; do
+            if [ -z "${!name:-}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf 'Missing GitHub Actions environment setting(s) in the nexora-production environment: %s\n' "${missing[*]}"
+            echo "Accepted R2 names: CLOUDFLARE_R2_ACCOUNT_ID / R2_ACCOUNT_ID, CLOUDFLARE_R2_ACCESS_KEY_ID / R2_ACCESS_KEY_ID, CLOUDFLARE_R2_SECRET_ACCESS_KEY / R2_SECRET_ACCESS_KEY."
+            echo "These must be configured in GitHub Actions repository or nexora-production environment settings; Render environment variables are not shared with GitHub Actions."
+            exit 1
+          fi
           echo "Production Firestore target and existing R2 credentials are present."
 
       - name: Set up Node.js
@@ -85,9 +90,9 @@ jobs:
         shell: bash
         env:
           PORT: '8080'
-          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_R2_ACCOUNT_ID || vars.R2_ACCOUNT_ID || secrets.CLOUDFLARE_R2_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET_NAME: nexora-media
           R2_WORKER_RECONCILE_VIDEOS_ONLY: 'true'
         run: |
