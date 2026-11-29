@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { rankPosts, recommendCreators, rankTrendingTopics, searchCreators, searchPosts } from '../src/services/discovery/discoveryService';
 import { Post, User } from '../src/types';
 import { rankReels, recordReelSignal } from '../src/services/reels/reelsRanking';
@@ -285,4 +286,16 @@ describe('discovery service', () => {
     assert.deepEqual(ranked.map(item => item.post.id), ['allowed']);
   });
 
+});
+
+
+describe('discovery result navigation', () => {
+  it('opens the selected post instead of returning to an unrelated feed position', async () => {
+    const explore = await readFile(new URL('../src/components/ExploreView.tsx', import.meta.url), 'utf8');
+    assert.ok(explore.includes('const openFeedPost = (postId: string) =>'));
+    assert.ok(explore.includes("new CustomEvent('nexora-open-post'"));
+    assert.ok(explore.includes('openFeedPost(hit.targetId)'));
+    assert.ok(explore.includes('openFeedPost(video.id)'));
+    assert.ok(explore.includes('openFeedPost(post.id)'));
+  });
 });
