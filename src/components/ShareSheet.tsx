@@ -319,29 +319,6 @@ export default function ShareSheet({
       icon: <Link2 className="w-5 h-5" />,
       action: handleCopyLink
     },
-    { 
-      id: 'system', 
-      name: 'Share to apps', 
-      bg: 'bg-zinc-800/80 hover:bg-zinc-700 border-zinc-700 text-zinc-200',
-      icon: <Share2 className="w-5 h-5" />,
-      action: async () => {
-        if (!navigator.share) {
-          handleCopyLink();
-          return;
-        }
-        try {
-          await navigator.share({
-            title: post?.name ? `${post.name}'s post on NEXORA` : 'A post on NEXORA',
-            text: post?.content || 'Discover this post on NEXORA.',
-            url: shareUrl,
-          });
-        } catch (error) {
-          if (!(error instanceof Error && error.name === 'AbortError')) {
-            window.dispatchEvent(new CustomEvent('toast', { detail: 'Sharing is unavailable right now. You can still copy the link.' }));
-          }
-        }
-      }
-    }
   ];
 
   return (
