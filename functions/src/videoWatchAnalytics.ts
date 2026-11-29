@@ -90,9 +90,11 @@ export const recordVideoWatchHeartbeat = onCall({ maxInstances: 20 }, async requ
       creditedSeconds,
       alreadyCounted: false,
     });
-    const [viewerSnap, postViewerSnapshot] = await Promise.all([
+    const postDailyRef = postRef.collection('viewDaily').doc(day);
+    const [viewerSnap, postViewerSnapshot, postDailySnapshot] = await Promise.all([
       !previous ? tx.get(viewerRef) : Promise.resolve(null),
       shouldEvaluatePublicView ? tx.get(postViewerRef) : Promise.resolve(null),
+      shouldEvaluatePublicView ? tx.get(postDailyRef) : Promise.resolve(null),
     ]);
 
     if (!previous) {
@@ -148,6 +150,19 @@ export const recordVideoWatchHeartbeat = onCall({ maxInstances: 20 }, async requ
           views: safeViews + 1,
           viewsUpdatedAt: FieldValue.serverTimestamp(),
         });
+        if (postDailySnapshot?.exists) {
+          tx.update(postDailyRef, {
+            views: FieldValue.increment(1),
+            uniqueViewers: FieldValue.increment(1),
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        } else {
+          tx.create(postDailyRef, {
+            postId, creatorId, day, views: 1, uniqueViewers: 1,
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        }
         viewCounted = true;
       }
     }
@@ -216,11 +231,26 @@ export const recordPublicVideoView = onCall({ maxInstances: 20 }, async request 
     };
     if (markerSnap.exists) tx.update(postViewerRef, marker);
     else tx.create(postViewerRef, marker);
+    const dailyRef = postRef.collection('viewDaily').doc(day);
+    const dailySnap = await tx.get(dailyRef);
     tx.update(postRef, {
       views: safeViews + 1,
       viewsUpdatedAt: FieldValue.serverTimestamp(),
     });
-    return { counted: true, views: safeViews + 1 };
+    if (dailySnap.exists) {
+      tx.update(dailyRef, {
+        views: FieldValue.increment(1),
+        uniqueViewers: FieldValue.increment(1),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    } else {
+      tx.create(dailyRef, {
+        postId, creatorId, day, views: 1, uniqueViewers: 1,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    return { counted: true, views: safeViews + 1, day };
   });
 });
 
