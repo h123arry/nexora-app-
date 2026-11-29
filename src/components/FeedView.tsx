@@ -794,6 +794,16 @@ export default function FeedView({
     };
 
     window.addEventListener('nexora-open-post', handleOpenPostEvent as EventListener);
+    const params = new URLSearchParams(window.location.search);
+    const sharedPostId = params.get('post');
+    if (sharedPostId) {
+      params.delete('post');
+      const query = params.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+      window.setTimeout(() => {
+        if (active) handleOpenPostEvent(new CustomEvent('nexora-open-post', { detail: { postId: sharedPostId } }));
+      }, 180);
+    }
     return () => {
       active = false;
       window.removeEventListener('nexora-open-post', handleOpenPostEvent as EventListener);
