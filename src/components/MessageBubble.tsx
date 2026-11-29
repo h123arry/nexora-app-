@@ -495,7 +495,7 @@ export default function MessageBubble({
                 <div className="w-full h-20 rounded-xl bg-violet-950/20 border border-white/10 flex flex-col items-center justify-center relative overflow-hidden select-none">
                   <div className="absolute inset-0 opacity-10 bg-[linear-gradient(to_right,#808080_1px,transparent_1px),linear-gradient(to_bottom,#808080_1px,transparent_1px)] bg-[size:10px_10px]" />
                   <div className="w-2.5 h-2.5 rounded-full bg-violet-400/80 animate-ping absolute" />
-                  <div className="w-2 h-2 rounded-full bg-pink-500 absolute" />
+                  <div className="w-2 h-2 rounded-full bg-violet-400/80 absolute" />
                   <span className="text-[8px] font-mono text-violet-400 mt-6 z-10 font-bold uppercase tracking-widest">
                     GPS LOCKED: {message.customMediaData.latitude}, {message.customMediaData.longitude}
                   </span>
