@@ -17,11 +17,10 @@ export interface PublicVideoViewEligibilityInput {
   alreadyCounted: boolean;
 }
 
-/** Count a public post view only after qualified playback, once per viewer/day marker. */
+/** Count a public video view after qualified playback, including the creator's own playback, once per viewer/day marker. */
 export function shouldCountPublicVideoView(input: PublicVideoViewEligibilityInput): boolean {
   return input.viewerId.length > 0
     && input.creatorId.length > 0
-    && input.viewerId !== input.creatorId
     && input.audience === 'public'
     && Number.isFinite(input.creditedSeconds)
     && input.creditedSeconds > 0
