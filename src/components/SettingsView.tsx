@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import type { ConfirmationResult } from 'firebase/auth';
 import { motion } from 'motion/react';
-import { User, Lock, Bell, Palette, ShieldCheck, Link2, Info, Bug, Scale, ChevronRight, ArrowLeft } from 'lucide-react';
+import { User, Lock, Bell, Palette, ShieldCheck, Link2, Info, Bug, Scale, ChevronRight, ArrowLeft, Signal } from 'lucide-react';
 import { User as UserType, ThemeMood } from '../types';
 import { SettingsService } from '../services/firebase/settingsService';
 import { SecurityNotificationService } from '../services/firebase/securityNotificationService';
@@ -20,7 +20,7 @@ interface SettingsViewProps {
   setTheme: (theme: ThemeMood) => void;
   onUpdateProfile?: (updatedData: Partial<UserType>) => void;
   onOpenProfile?: () => void;
-  initialSection?: 'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'security' | 'connected' | 'about' | 'beta' | 'origin';
+  initialSection?: 'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'security' | 'connected' | 'about' | 'beta' | 'origin';
 }
 
 export default function SettingsView({
@@ -31,7 +31,7 @@ export default function SettingsView({
   onOpenProfile,
   initialSection = 'home'
 }: SettingsViewProps) {
-  const [activeSection, setActiveSection] = useState<'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'security' | 'connected' | 'about' | 'beta' | 'origin'>(initialSection);
+  const [activeSection, setActiveSection] = useState<'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'security' | 'connected' | 'about' | 'beta' | 'origin'>(initialSection);
   const [showPrivacyDetails, setShowPrivacyDetails] = useState(false);
   const [isPrivateAccount, setIsPrivateAccount] = useState(false);
   const [allowDms, setAllowDms] = useState(true);
@@ -67,7 +67,7 @@ export default function SettingsView({
   useEffect(() => {
     const handleOpenSettingsSection = (event: Event) => {
       const section = (event as CustomEvent<{ section?: string }>).detail?.section;
-      if (section && ['home', 'account', 'privacy', 'notifications', 'appearance', 'security', 'connected', 'about', 'beta', 'origin'].includes(section)) {
+      if (section && ['home', 'account', 'privacy', 'notifications', 'appearance', 'data', 'security', 'connected', 'about', 'beta', 'origin'].includes(section)) {
         setActiveSection(section as typeof activeSection);
       }
     };
@@ -261,6 +261,7 @@ export default function SettingsView({
     { id: 'privacy', label: 'Privacy', icon: Lock, desc: 'Public visibility & permissions' },
     { id: 'notifications', label: 'Notifications', icon: Bell, desc: 'Push alerts & email summaries' },
     { id: 'appearance', label: 'Appearance', icon: Palette, desc: 'Theme, contrast & font sizing' },
+    { id: 'data', label: 'Data & media', icon: Signal, desc: 'Video quality and data usage' },
     { id: 'security', label: 'Security', icon: ShieldCheck, desc: 'Sign-in checks and devices' },
     { id: 'connected', label: 'Connected Accounts', icon: Link2, desc: 'Connected apps' },
     { id: 'about', label: 'About Nexora', icon: Info, desc: 'Platform version & legal info' },
@@ -270,7 +271,7 @@ export default function SettingsView({
 
   const settingsGroups = [
     { title: 'Your account', ids: ['account', 'privacy', 'connected'] },
-    { title: 'Your experience', ids: ['notifications', 'appearance'] },
+    { title: 'Your experience', ids: ['notifications', 'appearance', 'data'] },
     { title: 'Security & support', ids: ['security', 'beta', 'origin', 'about'] },
   ];
 
@@ -446,10 +447,24 @@ export default function SettingsView({
                   </button>
                 ))}
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 flex items-center justify-between gap-4">
+
+            </div>
+          )}
+
+          {activeSection === 'data' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-white">Data & media</h3>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">Keep videos clear while making mobile data go further.</p>
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <p className="text-[13px] font-medium text-white">Automatic video quality</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">NEXORA selects 360p, 720p or 1080p based on your connection. Higher quality stays available on fast networks.</p>
+              </div>
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-white">Data Saver</p>
-                  <p className="text-xs text-zinc-400 mt-1">Use less mobile data by preparing fewer videos ahead. The video you’re watching keeps its available quality.</p>
+                  <p className="text-[13px] font-medium text-white">Data Saver</p>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-400">Prefer lower video quality and prepare fewer videos ahead. Your current playback will not be interrupted.</p>
                 </div>
                 <button type="button" aria-label="Data Saver" aria-pressed={dataSaver} onClick={() => {
                   const next = !dataSaver;
