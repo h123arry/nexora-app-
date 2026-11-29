@@ -488,7 +488,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                     <button
                       role="menuitem"
                       onClick={() => {
-                        const text = `${window.location.origin}/post/${post.id}`;
+                        const text = `${window.location.origin}/s/post/${post.id}`;
                         navigator.clipboard.writeText(text);
                         setActiveDotsMenuPostId(null);
                         window.dispatchEvent(new CustomEvent('toast', { detail: '🔗 Link copied to clipboard!' }));
