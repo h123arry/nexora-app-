@@ -466,8 +466,8 @@ export default function ImmersiveVideoViewer({
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button 
                           onClick={() => handleSparkCommentLocal(c.id)}
-                          className={`flex items-center gap-1 font-mono text-[10px] hover:text-pink-400 cursor-pointer transition-colors ${
-                            c.isLikedByUser ? 'text-pink-400' : 'text-violet-400/50'
+                          className={`flex items-center gap-1 font-mono text-[10px] hover:text-violet-200 cursor-pointer transition-colors ${
+                            c.isLikedByUser ? 'text-violet-200' : 'text-violet-400/50'
                           }`}
                         >
                           <Zap className="w-3 h-3 fill-current" />
