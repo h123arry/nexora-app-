@@ -175,7 +175,7 @@ app.get('/s/post/:postId', async (req, res) => {
       return res.status(404).type('text').send('Post not found');
     }
     const author = typeof post.name === 'string' && post.name.trim() ? post.name.trim().slice(0, 70) : 'A NEXORA creator';
-    const body = typeof post.content === 'string' ? post.content.replace(/[\\u0000-\\u001f\\u007f]/g, ' ').replace(/\\s+/g, ' ').trim() : '';
+    const body = typeof post.content === 'string' ? post.content.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
     const description = body.slice(0, 240) || 'Discover conversations, creators and communities on NEXORA.';
     const title = author + ' on NEXORA';
     const media = typeof post.image === 'string' ? post.image
