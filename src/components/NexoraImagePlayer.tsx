@@ -16,6 +16,7 @@ interface Post {
   imageFilter?: string;
   imageFilters?: string[];
   likes: number;
+  views?: number;
   comments: any[];
   tags: string[];
   userId?: string;
