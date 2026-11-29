@@ -19,6 +19,8 @@ export const getPublicPostPlayback = onCall({ maxInstances: 40 }, async request 
   if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to play this video.');
   const postId = request.data?.postId;
   const mediaAssetId = request.data?.mediaAssetId;
+  const requestedQuality = request.data?.qualityPreference;
+  const qualityPreference = requestedQuality === 'low' || requestedQuality === 'high' ? requestedQuality : 'balanced';
   if (typeof postId !== 'string' || !ID.test(postId)
     || typeof mediaAssetId !== 'string' || !ID.test(mediaAssetId)) {
     throw new HttpsError('invalid-argument', 'A valid post and media asset are required.');
@@ -56,7 +58,7 @@ export const getPublicPostPlayback = onCall({ maxInstances: 40 }, async request 
   if (asset?.status !== 'ready') return { ready: false as const };
 
   const renditions = safeVideoRenditions(asset?.renditions, ownerId, mediaAssetId);
-  const selected = chooseVideoRendition(renditions);
+  const selected = chooseVideoRendition(renditions, qualityPreference);
   if (!selected) return { ready: false as const };
   const expiresAt = Date.now() + URL_TTL_MS;
   try {
