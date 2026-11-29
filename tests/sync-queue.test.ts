@@ -18,6 +18,11 @@ describe('offline sync queue persistence', () => {
     assert.equal(failed.retryCount, Number.MAX_SAFE_INTEGER);
   });
 
+  it('normalizes a legacy missing retry counter safely', () => {
+    const legacy = { ...action('post-legacy'), retryCount: undefined } as unknown as PendingAction;
+    assert.equal(retainFailedAction(legacy).retryCount, 1);
+  });
+
   it('preserves actions added while an earlier queue snapshot is syncing', () => {
     const original = action('old');
     const added = action('new');
