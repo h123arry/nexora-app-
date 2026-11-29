@@ -104,3 +104,40 @@ test('profile grid keeps the Midnight Luxury identity and opens cleanly on touch
   assert.ok(grid.includes('md:group-hover:opacity-100'), 'hover statistics should not stick over tapped mobile tiles');
   assert.ok(grid.includes('pointer-events-none absolute inset-0'), 'the statistics overlay must not intercept tile taps');
 });
+
+
+test('Create uses distinct camera and gallery entries and restores its parent on Back', async () => {
+  const app = await read('../src/App.tsx');
+  const composer = await read('../src/components/MediaCreationEngine.tsx');
+  const createStart = app.indexOf('NEXORA CREATE');
+  const createEnd = app.indexOf('NEXORA AI GLOBAL COMMAND CENTER MODAL');
+  assert.notEqual(createStart, -1);
+  assert.notEqual(createEnd, -1);
+  const createMenu = app.slice(createStart, createEnd);
+
+  assert.match(createMenu, /setCreationInitialMode\('photo'\)/, 'Capture should open the camera');
+  assert.match(createMenu, /setCreationInitialMode\('carousel'\)/, 'Choose media should open the gallery');
+  assert.match(composer, /initialMode\?:[^;]*'carousel'/);
+  assert.match(composer, /initialMode === 'photo' \|\| initialMode === 'reel'/, 'gallery entry must not request camera permission');
+  assert.match(createMenu, /onClick=\{\(\) => \{ setIsNexoraStudioOpen\(true\); \}\}/);
+  assert.ok(!createMenu.includes('setIsCreateMenuOpen(false); setIsNexoraStudioOpen(true)'));
+  assert.ok(createMenu.includes('setCreationReturnToMenu(true)'), 'format choices should remember the Create menu as their parent');
+  assert.match(app, /if \(creationReturnToMenu\) \{ setCreationReturnToMenu\(false\); setIsCreateMenuOpen\(true\); \}/);
+  assert.match(app, /onPublishPost=\{async \(\.\.\.args\) => \{[\s\S]*?setCreationReturnToMenu\(false\)/);
+  assert.match(app, /onPublishStory=\{async \(\.\.\.args\) => \{[\s\S]*?setCreationReturnToMenu\(false\)/);
+
+  const studioBack = app.indexOf('if (isNexoraStudioOpen)');
+  const composerBack = app.indexOf('if (isCreatePostModalOpen)');
+  const menuBack = app.indexOf('if (isCreateMenuOpen)');
+  assert.ok(studioBack < composerBack && composerBack < menuBack, 'Back should unwind Studio, composer, then Create menu');
+});
+
+test('Back restores nested member profile history before own-profile fallback', async () => {
+  const app = await read('../src/App.tsx');
+  const historyRestore = app.indexOf('if (historyStack.length > 0)');
+  const viewedProfileFallback = app.indexOf('if (viewedUser !== null)');
+  assert.notEqual(historyRestore, -1);
+  assert.notEqual(viewedProfileFallback, -1);
+  assert.ok(historyRestore < viewedProfileFallback);
+  assert.match(app, /setViewedUser\(lastState\.viewedUser\)/);
+});
