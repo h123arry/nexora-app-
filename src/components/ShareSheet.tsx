@@ -126,11 +126,28 @@ export default function ShareSheet({
     window.dispatchEvent(new CustomEvent('toast', { detail: '🚀 Reposted successfully to your profile feed!' }));
   };
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(shareUrl);
-    setCopied(true);
-    window.dispatchEvent(new CustomEvent('toast', { detail: '🔗 Link copied to clipboard.' }));
-    setTimeout(() => setCopied(false), 2500);
+  const handleCopyLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const field = document.createElement('textarea');
+        field.value = shareUrl;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        const copiedSuccessfully = document.execCommand('copy');
+        field.remove();
+        if (!copiedSuccessfully) throw new Error('Clipboard unavailable');
+      }
+      setCopied(true);
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Link copied to clipboard.' }));
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Could not copy the link on this device. Use Share to apps instead.' }));
+    }
   };
 
   const handleCreateShareCard = async () => {
@@ -350,7 +367,7 @@ export default function ShareSheet({
               <Share2 className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-sans font-bold text-base text-white tracking-tight">Share post</h3>
+              <h3 className="font-sans font-bold text-base text-white tracking-tight">{profile ? 'Share profile' : 'Share post'}</h3>
               <p className="text-[11px] text-zinc-400 font-mono">Send to a friend or share in another app</p>
             </div>
           </div>
