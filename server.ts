@@ -1110,7 +1110,9 @@ app.get('/api/media/:mediaId', async (req, res) => {
       || privacy.isPrivate === true || privacy.isPrivateAccount === true
       || profile.isSeedProfile === true || profile.isBanned === true || profile.isSuspended === true
       || status.banned === true || status.suspended === true) return res.status(404).end();
-    const playbackPath = selectR2MediaDeliveryPath(asset, ownerId, mediaId);
+    const requestedQuality = String(req.query.quality || 'balanced');
+    const qualityPreference = requestedQuality === 'low' || requestedQuality === 'high' ? requestedQuality : 'balanced';
+    const playbackPath = selectR2MediaDeliveryPath(asset, ownerId, mediaId, qualityPreference);
     if (!playbackPath) return res.status(404).end();
     const url = createR2PresignedUrl(r2Config, 'GET', playbackPath, 300);
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
