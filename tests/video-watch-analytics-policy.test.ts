@@ -19,10 +19,10 @@ test('rejects seeks, rewinds, paused gaps and impossible progress',()=>{
  ]) assert.equal(acceptedWatchCredit(input),0);
 });
 
-test('counts only qualified public views from other accounts once per daily marker',()=>{
+test('counts qualified public views including creator playback once per daily marker',()=>{
  const base={viewerId:'viewer-1',creatorId:'creator-1',audience:'public',creditedSeconds:5,alreadyCounted:false};
  assert.equal(shouldCountPublicVideoView(base),true);
- assert.equal(shouldCountPublicVideoView({...base,viewerId:'creator-1'}),false);
+ assert.equal(shouldCountPublicVideoView({...base,viewerId:'creator-1'}),true);
  assert.equal(shouldCountPublicVideoView({...base,audience:'followers'}),false);
  assert.equal(shouldCountPublicVideoView({...base,creditedSeconds:0}),false);
  assert.equal(shouldCountPublicVideoView({...base,alreadyCounted:true}),false);
