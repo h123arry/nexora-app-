@@ -104,3 +104,14 @@ test('profile grid keeps the Midnight Luxury identity and opens cleanly on touch
   assert.ok(grid.includes('md:group-hover:opacity-100'), 'hover statistics should not stick over tapped mobile tiles');
   assert.ok(grid.includes('pointer-events-none absolute inset-0'), 'the statistics overlay must not intercept tile taps');
 });
+
+
+test('Back restores nested profile history before falling back to the own profile', async () => {
+  const app = await read('../src/App.tsx');
+  const historyRestore = app.indexOf('if (historyStack.length > 0)');
+  const viewedProfileFallback = app.indexOf('if (viewedUser !== null)');
+  assert.notEqual(historyRestore, -1);
+  assert.notEqual(viewedProfileFallback, -1);
+  assert.ok(historyRestore < viewedProfileFallback, 'nested profile history must be restored before clearing the viewed profile');
+  assert.match(app, /setViewedUser\(lastState\.viewedUser\)/);
+});
