@@ -97,10 +97,10 @@ test('profile grid keeps the Midnight Luxury identity and opens cleanly on touch
   assert.notEqual(gridEnd, -1, 'profile view should follow the media grid');
   const grid = profile.slice(gridStart, gridEnd);
 
-  assert.match(grid, /aspect-\\[3\\/4\\]/, 'keep the accepted portrait grid ratio');
-  assert.match(grid, /from-\\[#17122D\\].*to-\\[#05040D\\]/, 'voice tiles should use midnight surfaces');
-  assert.match(grid, /from-\\[#191333\\]/, 'text tiles should use the restrained indigo palette');
+  assert.ok(grid.includes('aspect-[3/4]'), 'keep the accepted portrait grid ratio');
+  assert.ok(grid.includes('from-[#17122D]') && grid.includes('to-[#05040D]'), 'voice tiles should use midnight surfaces');
+  assert.ok(grid.includes('from-[#191333]'), 'text tiles should use the restrained indigo palette');
   assert.doesNotMatch(grid, /pink-|fuchsia-|rose-|bg-pink|to-pink/i, 'avoid childish pink and fuchsia grid treatments');
-  assert.match(grid, /md:group-hover:opacity-100/, 'hover statistics should not stick over tapped mobile tiles');
-  assert.match(grid, /pointer-events-none absolute inset-0/, 'the statistics overlay must not intercept tile taps');
+  assert.ok(grid.includes('md:group-hover:opacity-100'), 'hover statistics should not stick over tapped mobile tiles');
+  assert.ok(grid.includes('pointer-events-none absolute inset-0'), 'the statistics overlay must not intercept tile taps');
 });
