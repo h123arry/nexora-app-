@@ -73,7 +73,25 @@ export default function ShareSheet({
 
   if (!isOpen) return null;
 
-  const shareUrl = `${window.location.origin}/s/post/${post?.id || 'feed'}`;
+  const shareUrl = post?.id ? `https://nexoraapp.com.ng/s/post/${encodeURIComponent(post.id)}` : 'https://nexoraapp.com.ng';
+
+  const handleShareToApps = async () => {
+    if (!navigator.share) {
+      handleCopyLink();
+      return;
+    }
+    try {
+      await navigator.share({
+        title: post?.name ? `${post.name}'s post on NEXORA` : 'NEXORA',
+        text: post?.content || 'Discover conversations, creators and communities on NEXORA.',
+        url: shareUrl,
+      });
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) {
+        window.dispatchEvent(new CustomEvent('toast', { detail: 'Sharing is unavailable right now. You can still copy the link.' }));
+      }
+    }
+  };
 
   const handleToggleSelectRecipient = (chatId: string) => {
     setSelectedRecipients(prev => 
@@ -414,6 +432,15 @@ export default function ShareSheet({
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={handleShareToApps}
+          className="w-full mb-5 flex items-center justify-center gap-2.5 rounded-2xl bg-violet-600 hover:bg-violet-500 px-4 py-3.5 text-sm font-bold text-white transition-colors"
+        >
+          <Share2 className="w-4 h-4" />
+          Share to apps
+        </button>
 
         {/* EXTERNAL SHARING APPS GRID */}
         <div className="mb-6">
