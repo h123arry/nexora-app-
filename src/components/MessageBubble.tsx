@@ -322,7 +322,7 @@ export default function MessageBubble({
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-lg bg-gradient-to-tr from-violet-600 via-pink-600 to-pink-500 flex items-center justify-center text-white text-[9px] shrink-0 font-bold uppercase tracking-wider">
+                  <div className="w-10 h-10 rounded-lg bg-gradient-to-tr from-[#7138FF] via-[#392079] to-[#111026] flex items-center justify-center text-white text-[9px] shrink-0 font-bold uppercase tracking-wider">
                     TXT
                   </div>
                 )}
@@ -364,7 +364,7 @@ export default function MessageBubble({
                 <p className="rounded-lg border border-[var(--nx-edge)] bg-black/20 px-3 py-2 text-xs text-[var(--nx-muted)]">This older voice message has no stored audio file.</p>
               )
             ) : message.customMediaType === 'sticker' && message.customMediaData?.emoji ? (
-              <div className="my-1 flex min-h-28 min-w-28 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/15 via-indigo-950/35 to-fuchsia-500/10 p-4" role="img" aria-label={message.customMediaData.label || 'Sticker'}>
+              <div className="my-1 flex min-h-28 min-w-28 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/15 via-indigo-950/35 to-violet-500/10 p-4" role="img" aria-label={message.customMediaData.label || 'Sticker'}>
                 <span className="select-none text-7xl drop-shadow-[0_5px_12px_rgba(0,0,0,0.35)]">{message.customMediaData.emoji}</span>
               </div>
             ) : message.mediaStoragePath && message.mediaType ? (
@@ -431,7 +431,7 @@ export default function MessageBubble({
               >
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-violet-400/80 animate-pulse" />
-                  <span className="text-[9px] font-mono font-black text-pink-400 uppercase tracking-widest">⚡ Shared Reel</span>
+                  <span className="text-[9px] font-mono font-black text-violet-200 uppercase tracking-widest">⚡ Shared Reel</span>
                 </div>
                 {message.customMediaData.mediaUrl ? (
                   <div className="relative rounded-xl overflow-hidden border border-white/10 aspect-3/4">
@@ -494,7 +494,7 @@ export default function MessageBubble({
                 </div>
                 <div className="w-full h-20 rounded-xl bg-violet-950/20 border border-white/10 flex flex-col items-center justify-center relative overflow-hidden select-none">
                   <div className="absolute inset-0 opacity-10 bg-[linear-gradient(to_right,#808080_1px,transparent_1px),linear-gradient(to_bottom,#808080_1px,transparent_1px)] bg-[size:10px_10px]" />
-                  <div className="w-2.5 h-2.5 rounded-full bg-pink-500 animate-ping absolute" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-violet-400/80 animate-ping absolute" />
                   <div className="w-2 h-2 rounded-full bg-pink-500 absolute" />
                   <span className="text-[8px] font-mono text-violet-400 mt-6 z-10 font-bold uppercase tracking-widest">
                     GPS LOCKED: {message.customMediaData.latitude}, {message.customMediaData.longitude}
