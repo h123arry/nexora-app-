@@ -14,6 +14,7 @@ before(async () => {
     db.doc('publicProfiles/comment-post-owner').set({ username: 'comment-post-owner', name: 'Post Author', avatar: 'https://cdn.example.com/author.webp' }),
     db.doc('publicProfiles/comment-post-commenter').set({ username: 'comment-post-commenter', name: 'Commenter', avatar: 'https://cdn.example.com/commenter.webp' }),
     db.doc('publicProfiles/comment-post-mentioned').set({ username: 'mentioned', name: 'Mentioned Person', avatar: 'https://cdn.example.com/mentioned.webp' }),
+    db.doc('users/comment-post-legacy-commenter').set({ username: 'legacy-commenter', name: 'Legacy Profile', avatar: 'https://cdn.example.com/legacy.webp' }),
   ]);
   await db.doc('posts/comment-post-public').set({
     id: 'comment-post-public', userId: 'comment-post-owner', audience: 'public', commentsCount: 0, comments: [],
@@ -34,6 +35,7 @@ after(async () => {
   ]);
   for (const postId of postIds) await db.doc(`posts/${postId}`).delete();
   await Promise.all(['comment-post-owner', 'comment-post-commenter', 'comment-post-mentioned'].map(id => db.doc(`publicProfiles/${id}`).delete()));
+  await db.doc('users/comment-post-legacy-commenter').delete();
   await deleteApp(app);
 });
 
@@ -52,6 +54,13 @@ describe('trusted public post comments', () => {
     assert.equal(notifications.docs[0].get('actorName'), 'Commenter');
     assert.equal(notifications.docs[0].get('userId'), 'comment-post-commenter');
     assert.equal(notifications.docs[0].get('targetId'), 'comment-post-public');
+  });
+
+  it('allows a signed-in user whose public profile projection is still missing to comment from the canonical user profile', async () => {
+    const result = await addPublicPostComment(db, 'comment-post-legacy-commenter', 'comment-post-public', 'I can still join the conversation.', 'comment-legacy-profile');
+    assert.equal(result.created, true);
+    assert.equal(result.comment.username, 'legacy-commenter');
+    assert.equal(result.comment.name, 'Legacy Profile');
   });
 
   it('creates one attributed mention notification for each tagged profile', async () => {
