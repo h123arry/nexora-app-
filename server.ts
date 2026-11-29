@@ -178,10 +178,13 @@ app.get('/s/post/:postId', async (req, res) => {
     const body = typeof post.content === 'string' ? post.content.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
     const description = body.slice(0, 240) || 'Discover conversations, creators and communities on NEXORA.';
     const title = author + ' on NEXORA';
-    const media = typeof post.image === 'string' ? post.image
-      : Array.isArray(post.images) && typeof post.images[0] === 'string' ? post.images[0]
-      : '';
-    const destinationUrl = 'https://nexoraapp.com.ng/post/' + encodeURIComponent(postId);
+    const mediaType = String(post.mediaType || post.type || '').toLowerCase();
+    const isVideo = !!post.videoUrl || mediaType === 'video' || /\\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(String(post.media || ''));
+    const imageCandidates = isVideo
+      ? [post.videoThumbnailUrl, post.posterUrl, post.thumbnailUrl, post.thumbnail, post.image, Array.isArray(post.images) ? post.images[0] : '', post.avatar]
+      : [post.image, Array.isArray(post.images) ? post.images[0] : '', post.thumbnailUrl, post.thumbnail, post.avatar];
+    const media = imageCandidates.find((candidate: unknown) => typeof candidate === 'string' && candidate.startsWith('https://')) || '';
+    const destinationUrl = 'https://nexoraapp.com.ng/?tab=feed&post=' + encodeURIComponent(postId);
     const shareUrl = 'https://nexoraapp.com.ng/s/post/' + encodeURIComponent(postId);
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
     res.type('html').send(buildPostSharePreviewHtml({ postId, title, description, imageUrl: media, shareUrl, destinationUrl }));
