@@ -16,7 +16,7 @@ function escapeHtml(value: string): string {
 function safeHttpUrl(value: string | undefined, fallback: string): string {
   try {
     const url = new URL(value || fallback);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : fallback;
+    return url.protocol === 'https:' ? url.toString() : fallback;
   } catch {
     return fallback;
   }
