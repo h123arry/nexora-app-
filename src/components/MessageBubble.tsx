@@ -115,7 +115,11 @@ export default function MessageBubble({
   const sharedData = message.customMediaData && typeof message.customMediaData === 'object' ? message.customMediaData as Record<string, unknown> : {};
   const openSharedPost = () => {
     const postId = [sharedData.postId, sharedData.id, sharedData.targetId].find(value => typeof value === 'string' && value.trim());
-    if (typeof postId === 'string') { window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId } })); return; }
+    if (typeof postId === 'string') {
+      window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'feed' } }));
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId } })), 100);
+      return;
+    }
     window.dispatchEvent(new CustomEvent('toast', { detail: 'This shared post does not include its original link.' }));
   };
   const openSharedProfile = () => {
