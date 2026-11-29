@@ -24,6 +24,7 @@ interface ShareSheetProps {
     videoUrl?: string;
   };
   currentUser?: User;
+  profile?: User;
   onSave?: () => void;
 }
 
@@ -33,6 +34,7 @@ export default function ShareSheet({
   onShare, 
   post,
   currentUser,
+  profile,
   onSave
 }: ShareSheetProps) {
   const [sentRecipients, setSentRecipients] = useState<string[]>([]);
@@ -73,7 +75,11 @@ export default function ShareSheet({
 
   if (!isOpen) return null;
 
-  const shareUrl = post?.id ? `https://nexoraapp.com.ng/s/post/${encodeURIComponent(post.id)}` : 'https://nexoraapp.com.ng';
+  const shareUrl = profile?.username
+    ? `https://nexoraapp.com.ng/s/profile/${encodeURIComponent(profile.username.replace(/^@/, ''))}`
+    : post?.id ? `https://nexoraapp.com.ng/s/post/${encodeURIComponent(post.id)}` : 'https://nexoraapp.com.ng';
+  const shareTitle = profile ? `${profile.name || profile.username} on NEXORA` : post?.name ? `${post.name}'s post on NEXORA` : 'NEXORA';
+  const shareText = profile ? (profile.bio || `Follow @${profile.username} on NEXORA.`) : (post?.content || 'Discover conversations, creators and communities on NEXORA.');
 
   const handleShareToApps = async () => {
     if (!navigator.share) {
@@ -82,8 +88,8 @@ export default function ShareSheet({
     }
     try {
       await navigator.share({
-        title: post?.name ? `${post.name}'s post on NEXORA` : 'NEXORA',
-        text: post?.content || 'Discover conversations, creators and communities on NEXORA.',
+        title: shareTitle,
+        text: shareText,
         url: shareUrl,
       });
     } catch (error) {
@@ -131,7 +137,7 @@ export default function ShareSheet({
     if (creatingShareCard) return;
     setCreatingShareCard(true);
     try {
-      const blob = await renderPostShareCard({ name: post?.name || currentUser?.name, username: post?.username || currentUser?.username, content: post?.content });
+      const blob = await renderPostShareCard({ name: profile?.name || post?.name || currentUser?.name, username: profile?.username || post?.username || currentUser?.username, content: profile?.bio || post?.content });
       const file = new File([blob], 'nexora-share-card.png', { type: 'image/png' });
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ title: 'NEXORA post', text: 'Shared from NEXORA', files: [file] });
@@ -189,7 +195,7 @@ export default function ShareSheet({
         </svg>
       ),
       action: () => {
-        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(`Check out this post on Nexora: ${shareUrl}`)}`, '_blank');
+        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`, '_blank');
       }
     },
     { 
@@ -230,7 +236,7 @@ export default function ShareSheet({
         </svg>
       ),
       action: () => {
-        window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(`Check out this amazing post on Nexora!`)}`, '_blank');
+        window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`, '_blank');
       }
     },
     { 
@@ -256,7 +262,7 @@ export default function ShareSheet({
         </svg>
       ),
       action: () => {
-        window.open(`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(`Check out this post on Nexora`)}`, '_blank');
+        window.open(`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`, '_blank');
       }
     },
     { 
@@ -293,7 +299,7 @@ export default function ShareSheet({
       bg: 'bg-[#EA4335]/15 hover:bg-[#EA4335]/25 border-[#EA4335]/30 text-[#EA4335]',
       icon: <Mail className="w-5 h-5" />,
       action: () => {
-        window.open(`mailto:?subject=${encodeURIComponent('Check out this post on Nexora')}&body=${encodeURIComponent(`I thought you might enjoy this: ${shareUrl}`)}`, '_blank');
+        window.open(`mailto:?subject=${encodeURIComponent(shareTitle)}&body=${encodeURIComponent(`${shareText} ${shareUrl}`)}`, '_blank');
       }
     },
     { 
@@ -302,7 +308,7 @@ export default function ShareSheet({
       bg: 'bg-emerald-600/15 hover:bg-emerald-600/25 border-emerald-500/30 text-emerald-400',
       icon: <Smartphone className="w-5 h-5" />,
       action: () => {
-        window.open(`sms:?body=${encodeURIComponent(`Check out this post on Nexora: ${shareUrl}`)}`, '_blank');
+        window.open(`sms:?body=${encodeURIComponent(`${shareText} ${shareUrl}`)}`, '_blank');
       }
     },
     {
