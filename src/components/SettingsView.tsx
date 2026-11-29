@@ -41,6 +41,10 @@ export default function SettingsView({
   const [settingsError, setSettingsError] = useState('');
   const [settingsReady, setSettingsReady] = useState(false);
   const [soundPreferences, setSoundPreferences] = useState<SoundPreferences>(() => readSoundPreferences());
+  const [dataSaver, setDataSaver] = useState(() => {
+    try { return window.localStorage.getItem('nexora-data-saver') === 'true'; }
+    catch { return false; }
+  });
   const [revokingSessions, setRevokingSessions] = useState(false);
   const [sessionRevokeError, setSessionRevokeError] = useState('');
   const [linkedProviders, setLinkedProviders] = useState<string[]>(() => AuthService.getLinkedProviders());
@@ -429,6 +433,20 @@ export default function SettingsView({
                     <span className="text-xs">{t.label}</span>
                   </button>
                 ))}
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-white">Data Saver</p>
+                  <p className="text-xs text-zinc-400 mt-1">Use less mobile data by preparing fewer videos ahead. The video you’re watching keeps its available quality.</p>
+                </div>
+                <button type="button" aria-label="Data Saver" aria-pressed={dataSaver} onClick={() => {
+                  const next = !dataSaver;
+                  setDataSaver(next);
+                  try { window.localStorage.setItem('nexora-data-saver', String(next)); } catch { /* Keep this device preference in memory for this session. */ }
+                  window.dispatchEvent(new Event('nexora-data-saver-change'));
+                }} className={'h-6 w-11 shrink-0 rounded-full p-1 transition-colors ' + (dataSaver ? 'bg-violet-600' : 'bg-zinc-700')}>
+                  <span className={'block h-4 w-4 rounded-full bg-white transition-transform ' + (dataSaver ? 'translate-x-5' : 'translate-x-0')} />
+                </button>
               </div>
             </div>
           )}
