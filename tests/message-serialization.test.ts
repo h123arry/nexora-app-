@@ -157,3 +157,21 @@ describe('NEXORA message interaction experience', () => {
     assert.match(css, /body:has\(\.nx-inbox-shell\[data-chat-open="true"\]\) #nexora-unified-bottom-nav/);
   });
 });
+
+
+describe('NEXORA shared message destinations', () => {
+  it('opens shared posts, profiles and map locations instead of showing placeholder toasts', async () => {
+    const bubble = await readFile(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
+    assert.match(bubble, /const openSharedPost = \(\) =>/);
+    assert.match(bubble, /nexora-open-post/);
+    assert.match(bubble, /const openSharedProfile = \(\) =>/);
+    assert.match(bubble, /nexora-view-profile/);
+    assert.match(bubble, /const openSharedLocation = \(\) =>/);
+    assert.match(bubble, /google\.com\/maps\/search/);
+    assert.match(bubble, /noopener,noreferrer/);
+    assert.match(bubble, /onClick=\{openSharedPost\}/);
+    assert.match(bubble, /onClick=\{openSharedProfile\}/);
+    assert.match(bubble, /onClick=\{openSharedLocation\}/);
+    assert.doesNotMatch(bubble, /Navigating to post by @|Loading immersive Reel by @|Viewing profile for @|Opening .* in Maps/);
+  });
+});
