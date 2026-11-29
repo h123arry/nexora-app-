@@ -229,10 +229,12 @@ export const recordPublicVideoView = onCall({ maxInstances: 20 }, async request 
       viewerHash: digest(uid),
       lastCountedAt: FieldValue.serverTimestamp(),
     };
-    if (markerSnap.exists) tx.update(postViewerRef, marker);
-    else tx.create(postViewerRef, marker);
+    // Firestore transactions require every read to finish before the first
+    // write. Read the daily aggregate before writing the viewer marker.
     const dailyRef = postRef.collection('viewDaily').doc(day);
     const dailySnap = await tx.get(dailyRef);
+    if (markerSnap.exists) tx.update(postViewerRef, marker);
+    else tx.create(postViewerRef, marker);
     tx.update(postRef, {
       views: safeViews + 1,
       viewsUpdatedAt: FieldValue.serverTimestamp(),
