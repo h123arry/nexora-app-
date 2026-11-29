@@ -87,3 +87,20 @@ test('temporary navigation menu and report dialog support outside dismissal', as
   assert.match(app, /onClick=\{\(\) => \{ setShowAuthChoice\(false\); setPendingAuthAction\(null\); \}\}/);
   assert.match(app, /aria-labelledby="nexora-auth-choice-title"/);
 });
+
+
+test('profile grid keeps the Midnight Luxury identity and opens cleanly on touch', async () => {
+  const profile = await read('../src/components/ProfileView.tsx');
+  const gridStart = profile.indexOf('interface MediaGridProps');
+  const gridEnd = profile.indexOf('interface ProfileViewProps');
+  assert.notEqual(gridStart, -1, 'profile media grid should exist');
+  assert.notEqual(gridEnd, -1, 'profile view should follow the media grid');
+  const grid = profile.slice(gridStart, gridEnd);
+
+  assert.ok(grid.includes('aspect-[3/4]'), 'keep the accepted portrait grid ratio');
+  assert.ok(grid.includes('from-[#17122D]') && grid.includes('to-[#05040D]'), 'voice tiles should use midnight surfaces');
+  assert.ok(grid.includes('from-[#191333]'), 'text tiles should use the restrained indigo palette');
+  assert.doesNotMatch(grid, /pink-|fuchsia-|rose-|bg-pink|to-pink/i, 'avoid childish pink and fuchsia grid treatments');
+  assert.ok(grid.includes('md:group-hover:opacity-100'), 'hover statistics should not stick over tapped mobile tiles');
+  assert.ok(grid.includes('pointer-events-none absolute inset-0'), 'the statistics overlay must not intercept tile taps');
+});
