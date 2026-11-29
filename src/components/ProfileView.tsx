@@ -269,7 +269,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
   if (gridPosts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center text-center py-20 px-6 w-full col-span-full">
-        <div className="w-20 h-20 bg-linear-to-br from-violet-600/20 to-pink-500/20 rounded-full flex items-center justify-center mb-6 border border-white/5">
+        <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-violet-300/10 bg-[#100D20]">
           <Camera className="w-8 h-8 text-violet-400" />
         </div>
         <p className="text-sm font-black text-white mb-1">No posts yet.</p>
@@ -403,7 +403,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                 {isMultiImage && <div className="absolute top-2 right-2 z-20 rounded-full bg-black/65 p-1.5 text-white backdrop-blur-md" aria-label="Multiple photos"><Layers className="h-3.5 w-3.5" /></div>}
                 </>
               ) : isVoice ? (
-                <div className="w-full h-full bg-gradient-to-tr from-pink-950/75 via-[#1d1242] to-[#040212] flex flex-col justify-between p-3">
+                <div className="flex h-full w-full flex-col justify-between bg-gradient-to-tr from-[#17122D] via-[#0D0B1B] to-[#05040D] p-3">
                   <div className="flex justify-between items-center">
                     <Mic className="w-4 h-4 text-violet-400 group-hover:scale-110 transition-transform" />
                     <span className="text-[8px] font-mono text-purple-300 font-extrabold uppercase bg-purple-500/10 px-1.5 py-0.5 rounded border border-purple-500/15">Voice</span>
@@ -412,11 +412,11 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   {/* Visual Waves */}
                   <div className="space-y-1 my-auto">
                     <div className="flex gap-0.5 items-end justify-center h-8 opacity-60 group-hover:opacity-85 transition-opacity">
-                      <span className="w-0.5 bg-pink-400 h-4 animate-bounce" />
-                      <span className="w-0.5 bg-purple-500 h-6 animate-bounce" style={{ animationDelay: '0.1s' }} />
-                      <span className="w-0.5 bg-pink-400 h-2 animate-bounce" style={{ animationDelay: '0.2s' }} />
-                      <span className="w-0.5 bg-purple-500 h-7 animate-bounce" style={{ animationDelay: '0.15s' }} />
-                      <span className="w-0.5 bg-pink-400 h-5 animate-bounce" style={{ animationDelay: '0.05s' }} />
+                      <span className="h-4 w-0.5 bg-violet-300/80 animate-bounce" />
+                      <span className="h-6 w-0.5 bg-violet-500/80 animate-bounce" style={{ animationDelay: '0.1s' }} />
+                      <span className="h-2 w-0.5 bg-violet-300/65 animate-bounce" style={{ animationDelay: '0.2s' }} />
+                      <span className="h-7 w-0.5 bg-violet-500/80 animate-bounce" style={{ animationDelay: '0.15s' }} />
+                      <span className="h-5 w-0.5 bg-violet-300/80 animate-bounce" style={{ animationDelay: '0.05s' }} />
                     </div>
                   </div>
                   
@@ -428,10 +428,9 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                 // Gradient visual cards for Text posts
                 (() => {
                   const grads = [
-                    'from-violet-950 via-[#100730] to-zinc-950',
-                    'from-blue-950 via-[#0a0a38] to-[#1a0833]',
-                    'from-emerald-950 via-teal-950 to-zinc-950',
-                    'from-fuchsia-950 via-slate-950 to-rose-950/70',
+                    'from-[#191333] via-[#100D22] to-[#070611]',
+                    'from-[#17142F] via-[#0E0D20] to-[#070611]',
+                    'from-[#20183A] via-[#100D22] to-[#070611]',
                   ];
                   const num = post.id.charCodeAt(post.id.length - 1) || 0;
                   const grad = grads[num % grads.length];
@@ -463,7 +462,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
             </div>
 
             {/* Hover Stats Blur Overlay */}
-            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 backdrop-blur-xs transition-all flex items-center justify-center gap-4 z-2">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-4 bg-black/55 opacity-0 transition-opacity duration-200 md:group-hover:opacity-100">
               <div className="flex items-center gap-1.5 text-white font-sans font-black text-xs md:text-sm">
                 <Zap className="w-4 h-4 fill-yellow-400 text-yellow-400" />
                 <span>{post.likes || 0}</span>
