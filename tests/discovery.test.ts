@@ -299,3 +299,18 @@ describe('discovery result navigation', () => {
     assert.ok(explore.includes('openFeedPost(post.id)'));
   });
 });
+
+
+describe('feed deep-link post resolution', () => {
+  it('loads an older public post when it is not present in the current feed page', async () => {
+    const service = await readFile(new URL('../src/services/posts/postService.ts', import.meta.url), 'utf8');
+    const feed = await readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8');
+    assert.ok(service.includes('export async function getPublicPostById'));
+    assert.ok(service.includes("snapshot.get('audience') !== 'public' || snapshot.get('isArchived') === true || snapshot.get('isDraft') === true"));
+    assert.ok(service.includes('getDoc(doc(db, path, postId))'));
+    assert.ok(feed.includes('getPublicPostById(postId)'));
+    assert.ok(feed.includes("setFeedTab('posts')"));
+    assert.ok(feed.includes('setLocalPosts(previous => [normalized, ...previous.filter(item => item.id !== postId)])'));
+    assert.ok(feed.includes("window.addEventListener('nexora-open-post'"));
+  });
+});

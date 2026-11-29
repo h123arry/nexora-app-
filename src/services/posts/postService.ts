@@ -7,6 +7,7 @@ import {
   collection, orderBy, limit, where,
   startAfter,
   getDocs,
+  getDoc,
   query,
   onSnapshot,
   QueryDocumentSnapshot,
@@ -44,6 +45,21 @@ export async function savePostToDbDirect(post: any) {
     return await setDoc(doc(db, path, post.id), sanitizedPost);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path, auth);
+  }
+}
+
+/** Fetch one explicitly public post for a trusted in-app deep link. */
+export async function getPublicPostById(postId: string): Promise<Post | null> {
+  if (!postId || postId.length > 150 || postId.includes('/')) return null;
+  try {
+    const snapshot = await getDoc(doc(db, path, postId));
+    if (!snapshot.exists() || snapshot.get('audience') !== 'public' || snapshot.get('isArchived') === true || snapshot.get('isDraft') === true) return null;
+    const post = { id: snapshot.id, ...snapshot.data() } as Post;
+    cacheManager.setPost(post.id, post);
+    return post;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path, auth);
+    throw error;
   }
 }
 
