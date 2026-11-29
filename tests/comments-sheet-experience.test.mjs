@@ -62,3 +62,15 @@ test('failed comment submissions remain visible, preserve the draft, and clear f
   assert.match(feed, /setCommentInputs\(prev => \(\{ \.\.\.prev, \[post\.id\]: e\.target\.value \}\)\)/);
   assert.match(feed, /delete next\[post\.id\]/);
 });
+
+
+test('primary home feed chrome follows the restrained Midnight Luxury palette', async () => {
+  const feed = await readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8');
+  assert.ok(feed.includes('nx-icon-button text-violet-300'));
+  assert.ok(feed.includes('group-hover:text-violet-300'));
+  assert.ok(feed.includes('<span className="text-violet-300">🎬</span>'));
+  assert.ok(feed.includes('<span className="text-violet-300">●</span>'));
+  assert.ok(feed.includes('from-violet-500 to-[#A78BFA]'));
+  assert.ok(feed.includes('from-[#7138FF] to-[#3B16B8]'));
+  assert.doesNotMatch(feed, /nx-icon-button text-fuchsia-300|group-hover:text-blue-300|text-cyan-400">🔴|to-pink-400/);
+});
