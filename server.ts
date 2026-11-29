@@ -17,6 +17,7 @@ import { setPublicPostCommentReplyLike } from './server/postCommentReactions';
 import { setCreatorFollowStateForUser, SocialFollowError } from './server/socialFollow';
 import { evaluateProfileIdentityCooldown } from './server/profileIdentityPolicy';
 import { createPublicProfileProjection } from './src/services/firebase/publicProfileProjection';
+import { buildPostSharePreviewHtml } from './server/sharePreview';
 import { resolveServerFirebaseConfig } from './server/runtimeConfig';
 import { isAllowedApiOrigin, parseAllowedApiOrigins } from './server/corsPolicy';
 import { shapeWorldPulseAiContext } from './server/vohPulseContext';
@@ -158,6 +159,38 @@ const firebaseAdminApp = getApps().find(candidate => candidate.name === 'nexora-
     : initializeApp({ credential: getFirebaseAdminCredential(), projectId: firebaseProjectId }, 'nexora-api'));
 const serverDb = getFirestore(firebaseAdminApp, firestoreDatabaseId);
 const mediaBucket = firebaseStorageBucket ? getStorage(firebaseAdminApp).bucket(firebaseStorageBucket) : null;
+
+// Public, crawler-readable post previews. The /s route is intentionally separate
+// from the SPA route so social crawlers receive metadata before any JavaScript runs.
+app.get('/s/post/:postId', async (req, res) => {
+  const postId = typeof req.params.postId === 'string' ? req.params.postId : '';
+  if (!postId || postId.length > 150 || postId.includes('/')) {
+    return res.status(404).type('text').send('Post not found');
+  }
+  try {
+    const snapshot = await serverDb.collection('posts').doc(postId).get();
+    if (!snapshot.exists) return res.status(404).type('text').send('Post not found');
+    const post = snapshot.data() || {};
+    if (post.audience !== 'public' || post.isArchived === true || post.isDraft === true) {
+      return res.status(404).type('text').send('Post not found');
+    }
+    const author = typeof post.name === 'string' && post.name.trim() ? post.name.trim().slice(0, 70) : 'A NEXORA creator';
+    const body = typeof post.content === 'string' ? post.content.replace(/[\\u0000-\\u001f\\u007f]/g, ' ').replace(/\\s+/g, ' ').trim() : '';
+    const description = body.slice(0, 240) || 'Discover conversations, creators and communities on NEXORA.';
+    const title = author + ' on NEXORA';
+    const media = typeof post.image === 'string' ? post.image
+      : Array.isArray(post.images) && typeof post.images[0] === 'string' ? post.images[0]
+      : '';
+    const destinationUrl = 'https://nexoraapp.com.ng/post/' + encodeURIComponent(postId);
+    const shareUrl = 'https://nexoraapp.com.ng/s/post/' + encodeURIComponent(postId);
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+    res.type('html').send(buildPostSharePreviewHtml({ postId, title, description, imageUrl: media, shareUrl, destinationUrl }));
+  } catch (error) {
+    console.error('post_share_preview_failed', { postId, message: error instanceof Error ? error.message : 'unknown_error' });
+    res.status(503).type('text').send('Post preview temporarily unavailable');
+  }
+});
+
 
 const socialFollowHttpLimiter = rateLimit({
   windowMs: 60_000,
