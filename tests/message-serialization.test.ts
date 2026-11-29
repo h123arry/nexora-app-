@@ -164,6 +164,7 @@ describe('NEXORA shared message destinations', () => {
     const bubble = await readFile(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
     assert.match(bubble, /const openSharedPost = \(\) =>/);
     assert.match(bubble, /nexora-open-post/);
+    assert.match(bubble, /new CustomEvent\('changeTab', \{ detail: \{ tab: 'feed' \} \}\)/);
     assert.match(bubble, /const openSharedProfile = \(\) =>/);
     assert.match(bubble, /nexora-view-profile/);
     assert.match(bubble, /const openSharedLocation = \(\) =>/);
