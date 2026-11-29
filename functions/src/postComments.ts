@@ -32,6 +32,10 @@ export async function addPublicPostComment(
 
   const postRef = db.collection('posts').doc(postId);
   const actorRef = db.collection('publicProfiles').doc(uid);
+  // publicProfiles is a read-optimized projection, not the source of account
+  // existence. A newly created or not-yet-projected profile must still be able
+  // to comment using its canonical users document.
+  const userRef = db.collection('users').doc(uid);
   const timestamp = new Date().toISOString();
 
   return db.runTransaction(async transaction => {
@@ -51,8 +55,11 @@ export async function addPublicPostComment(
     if (comments.length >= 1000) throw new Error('This post has reached its comment limit.');
 
     const actor = await transaction.get(actorRef);
-    if (!actor.exists) throw new Error('Complete your public profile before commenting.');
-    const profile = actor.data() || {};
+    const userProfile = actor.exists ? null : await transaction.get(userRef);
+    if (!actor.exists && !userProfile?.exists) {
+      throw new Error('Complete your public profile before commenting.');
+    }
+    const profile = (actor.exists ? actor.data() : userProfile?.data()) || {};
     const comment: PublicPostComment = {
       id: commentId,
       postId,
