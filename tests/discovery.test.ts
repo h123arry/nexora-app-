@@ -306,7 +306,7 @@ describe('feed deep-link post resolution', () => {
     const service = await readFile(new URL('../src/services/posts/postService.ts', import.meta.url), 'utf8');
     const feed = await readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8');
     assert.ok(service.includes('export async function getPublicPostById'));
-    assert.ok(service.includes("snapshot.get('audience') !== 'public'"));
+    assert.ok(service.includes("snapshot.get('audience') !== 'public' || snapshot.get('isArchived') === true || snapshot.get('isDraft') === true"));
     assert.ok(service.includes('getDoc(doc(db, path, postId))'));
     assert.ok(feed.includes('getPublicPostById(postId)'));
     assert.ok(feed.includes("setFeedTab('posts')"));
