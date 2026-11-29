@@ -199,10 +199,6 @@ export const recordPublicVideoView = onCall({ maxInstances: 20 }, async request 
       || !creatorId || !(post.videoUrl || post.mediaType === 'video')) {
       throw new HttpsError('not-found', 'This public video is unavailable.');
     }
-    if (creatorId === uid) {
-      return { counted: false, reason: 'creator_view', views: Number(post.views) || 0 };
-    }
-
     const [viewerSnap, creatorSnap] = await Promise.all([
       tx.get(db.collection('users').doc(uid)),
       tx.get(db.collection('users').doc(creatorId)),

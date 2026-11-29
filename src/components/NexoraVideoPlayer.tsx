@@ -638,8 +638,9 @@ export default function NexoraVideoPlayer({
       }
     }
 
-    // Watch History: Log view when watched for more than 3 seconds (Meaningful watch duration)
-    if (creditedWatchSecondsRef.current >= 3
+    // Count a genuine video view after one second of forward playback.
+    // This is deliberately independent of optional analytics consent.
+    if (creditedWatchSecondsRef.current >= 1
       && !viewLoggedRef.current
       && !publicViewRequestInFlightRef.current
       && Date.now() - lastPublicViewAttemptAtRef.current >= 10_000
