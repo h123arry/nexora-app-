@@ -226,3 +226,29 @@ test('profile video tiles prefer the uploaded post cover image before opening a 
   assert.ok(profile.includes('if (!repairVideoPosters) return;'));
   assert.ok(profile.includes('const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || post.image'));
 });
+
+
+test('Data Saver preloads only the next video and uses metadata-only preparation', () => {
+  assert.deepEqual(getVideoPreloadPlan({
+    ...base,
+    isActive: false,
+    isDataSaver: true,
+    postVideoIndex: 2,
+    activeVideoIndex: 1,
+  }), {
+    shouldPreload: true,
+    isReleased: false,
+    preloadMode: 'metadata',
+  });
+  assert.deepEqual(getVideoPreloadPlan({
+    ...base,
+    isActive: false,
+    isDataSaver: true,
+    postVideoIndex: 0,
+    activeVideoIndex: 1,
+  }), {
+    shouldPreload: false,
+    isReleased: true,
+    preloadMode: 'none',
+  });
+});
