@@ -191,6 +191,36 @@ app.get('/s/post/:postId', async (req, res) => {
   }
 });
 
+app.get('/s/profile/:username', async (req, res) => {
+  const username = String(req.params.username || '').replace(/^@/, '').trim().toLowerCase();
+  if (!username || username.length > 80 || !/^[a-z0-9._-]+$/.test(username)) {
+    return res.status(404).type('text').send('Profile not found');
+  }
+  try {
+    const snapshot = await serverDb.collection('publicProfiles').where('username', '==', username).limit(1).get();
+    if (snapshot.empty) return res.status(404).type('text').send('Profile not found');
+    const profile = snapshot.docs[0].data() || {};
+    const displayName = typeof profile.name === 'string' && profile.name.trim() ? profile.name.trim().slice(0, 90) : '@' + username;
+    const bio = typeof profile.bio === 'string' ? profile.bio.replace(/[\\x00-\\x1f\\x7f]/g, ' ').replace(/\\s+/g, ' ').trim() : '';
+    const destinationUrl = 'https://nexoraapp.com.ng/?tab=profile&profile=' + encodeURIComponent(username);
+    const shareUrl = 'https://nexoraapp.com.ng/s/profile/' + encodeURIComponent(username);
+    const avatar = typeof profile.avatar === 'string' ? profile.avatar : '';
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+    res.type('html').send(buildPostSharePreviewHtml({
+      postId: 'profile-' + username,
+      title: displayName + ' (@' + username + ') on NEXORA',
+      description: bio || 'Connect with @' + username + ' on NEXORA, the world’s living social network.',
+      imageUrl: avatar,
+      shareUrl,
+      destinationUrl,
+    }));
+  } catch (error) {
+    console.error('profile_share_preview_failed', { username, message: error instanceof Error ? error.message : 'unknown_error' });
+    res.status(503).type('text').send('Profile preview temporarily unavailable');
+  }
+});
+
+
 
 const socialFollowHttpLimiter = rateLimit({
   windowMs: 60_000,
