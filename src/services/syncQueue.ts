@@ -29,5 +29,6 @@ export function mergePendingActions(
 
 /** Retain failed work indefinitely; retry limits must never delete user data. */
 export function retainFailedAction(action: PendingAction): PendingAction {
-  return { ...action, retryCount: Math.min(Number.MAX_SAFE_INTEGER, action.retryCount + 1) };
+  const currentRetryCount = Number.isSafeInteger(action.retryCount) && action.retryCount >= 0 ? action.retryCount : 0;
+  return { ...action, retryCount: Math.min(Number.MAX_SAFE_INTEGER, currentRetryCount + 1) };
 }
