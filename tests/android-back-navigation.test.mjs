@@ -104,6 +104,9 @@ test('Create uses distinct capture and gallery entries with a consistent nested 
   assert.match(composer, /initialMode === 'photo' \|\| initialMode === 'reel'/, 'gallery entry must not request camera permission');
   assert.match(createMenu, /onClick=\{\(\) => \{ setIsNexoraStudioOpen\(true\); \}\}/, 'Studio should open above the Create menu without discarding it');
   assert.ok(!createMenu.includes('setIsCreateMenuOpen(false); setIsNexoraStudioOpen(true)'), 'opening Studio must preserve the Create parent surface');
+  assert.ok(createMenu.includes('setCreationReturnToMenu(true)'), 'format choices should remember the Create menu as their parent');
+  assert.match(app, /if \(creationReturnToMenu\) \{ setCreationReturnToMenu\(false\); setIsCreateMenuOpen\(true\); \}/);
+  assert.match(app, /setCreationReturnToMenu\(false\);\s*setCreationInitialMode\(initialMode\)/);
 
   const studioBack = app.indexOf('if (isNexoraStudioOpen)');
   const composerBack = app.indexOf('if (isCreatePostModalOpen)');
