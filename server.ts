@@ -179,7 +179,7 @@ app.get('/s/post/:postId', async (req, res) => {
     const description = body.slice(0, 240) || 'Discover conversations, creators and communities on NEXORA.';
     const title = author + ' on NEXORA';
     const mediaType = String(post.mediaType || post.type || '').toLowerCase();
-    const isVideo = !!post.videoUrl || mediaType === 'video' || /\\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(String(post.media || ''));
+    const isVideo = !!post.videoUrl || mediaType === 'video' || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(String(post.media || ''));
     const imageCandidates = isVideo
       ? [post.videoThumbnailUrl, post.posterUrl, post.thumbnailUrl, post.thumbnail, post.image, Array.isArray(post.images) ? post.images[0] : '', post.avatar]
       : [post.image, Array.isArray(post.images) ? post.images[0] : '', post.thumbnailUrl, post.thumbnail, post.avatar];
@@ -204,7 +204,7 @@ app.get('/s/profile/:username', async (req, res) => {
     if (snapshot.empty) return res.status(404).type('text').send('Profile not found');
     const profile = snapshot.docs[0].data() || {};
     const displayName = typeof profile.name === 'string' && profile.name.trim() ? profile.name.trim().slice(0, 90) : '@' + username;
-    const bio = typeof profile.bio === 'string' ? profile.bio.replace(/[\\x00-\\x1f\\x7f]/g, ' ').replace(/\\s+/g, ' ').trim() : '';
+    const bio = typeof profile.bio === 'string' ? profile.bio.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
     const destinationUrl = 'https://nexoraapp.com.ng/?tab=profile&profile=' + encodeURIComponent(username);
     const shareUrl = 'https://nexoraapp.com.ng/s/profile/' + encodeURIComponent(username);
     const avatar = typeof profile.avatar === 'string' ? profile.avatar : '';
