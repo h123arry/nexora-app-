@@ -766,13 +766,13 @@ export default function FeedView({
       const { postId, focusComment } = (e as CustomEvent<{ postId: string; focusComment?: boolean }>).detail || {};
       if (!postId) return;
       setFeedTab('posts');
-      if (focusComment) setActiveCommentsPostId(postId);
 
       const scrollToTarget = () => {
         if (!active) return false;
         const element = document.getElementById(`post-${postId}`) || document.getElementById(`feed-card-${postId}`);
         if (!element) return false;
         element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (focusComment) setActiveCommentsPostId(postId);
         return true;
       };
 
