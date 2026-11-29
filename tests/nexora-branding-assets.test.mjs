@@ -43,7 +43,8 @@ test('shared app branding and watermark use the generated exact-art PNG', async 
   assert.match(watermark, /NexoraPremiumLogo/);
   assert.match(index, /href="\/icons\/icon-48\.png"/);
   assert.match(index, /src="\/nexora-mark\.png"/);
-  assert.match(index, /og:image" content="\/icons\/icon-512\.png"/);
+  assert.match(index, /og:image" content="https:\/\/nexoraapp\.com\.ng\/icons\/icon-512\.png"/);
+  assert.match(index, /og:image:secure_url" content="https:\/\/nexoraapp\.com\.ng\/icons\/icon-512\.png"/);
 });
 
 test('mobile asset commands regenerate Android, iOS and PWA outputs from the PNG source', async () => {
