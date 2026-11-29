@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createR2WorkerUrl, resolveR2WorkerConfig } from '../src/r2Storage.js';
+import { createR2WorkerUrl, resolveR2WorkerConfig, uploadR2Object } from '../src/r2Storage.js';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 const env = {
   R2_ACCOUNT_ID: 'a'.repeat(32),
@@ -34,4 +37,28 @@ test('R2 worker rejects traversal and invalid expiry before signing', () => {
   assert.throws(() => createR2WorkerUrl(config, 'GET', '../private'), /Invalid R2 worker request/);
   assert.throws(() => createR2WorkerUrl(config, 'DELETE', 'users/user_1/media/asset_1'), /Invalid R2 worker request/);
   assert.throws(() => createR2WorkerUrl(config, 'GET', 'users/user_1/media/asset_1', 0), /expiry/);
+});
+
+
+test('R2 rendition uploads include the exact content length for streamed PUT bodies', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'nexora-r2-upload-'));
+  const sourcePath = path.join(directory, 'rendition.mp4');
+  const bytes = Buffer.from('nexora-r2-test-video');
+  await writeFile(sourcePath, bytes);
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (_url, options) => {
+    captured = options;
+    return new Response(null, { status: 200 });
+  };
+  try {
+    await uploadR2Object(resolveR2WorkerConfig(env), sourcePath, 'processed/user_1/asset_1/360p/video.mp4', 'video/mp4', 'public,max-age=31536000,immutable');
+    assert.equal(captured.headers['content-length'], String(bytes.length));
+    assert.equal(captured.headers['content-type'], 'video/mp4');
+    assert.equal(captured.method, 'PUT');
+    assert.ok(captured.body);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await rm(directory, { recursive: true, force: true });
+  }
 });
