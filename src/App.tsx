@@ -983,7 +983,7 @@ export default function App() {
     setStudioInitialMedia([]);
   }, [currentUser.id]);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
-  const [creationInitialMode, setCreationInitialMode] = useState<'text' | 'photo' | 'video' | 'reel' | 'voice' | 'poll' | 'pulse' | 'community' | null>(null);
+  const [creationInitialMode, setCreationInitialMode] = useState<'text' | 'photo' | 'video' | 'reel' | 'voice' | 'poll' | 'pulse' | 'community' | 'carousel' | null>(null);
   const [creationInitialTab, setCreationInitialTab] = useState<'feed' | 'story' | 'drafts' | undefined>(undefined);
   const [creationInitialCaption, setCreationInitialCaption] = useState('');
   const [systemSpeed, setSystemSpeed] = useState('1.8ms');
@@ -2892,6 +2892,7 @@ export default function App() {
                 if (!postId) throw new Error('The video uploaded, but the post could not be created. Your Studio draft is still saved.');
                 setIsNexoraStudioOpen(false);
                 setIsCreatePostModalOpen(false);
+                setIsCreateMenuOpen(false);
                 setStudioInitialMedia([]);
                 window.dispatchEvent(new CustomEvent('toast', { detail: 'Your Studio video is now on NEXORA.' }));
               }}
@@ -3344,7 +3345,7 @@ export default function App() {
                     <span className="relative grid h-12 w-12 place-items-center rounded-2xl border border-white/20 bg-white/10 text-white shadow-[0_0_35px_rgba(167,139,250,.25)]"><Camera className="h-6 w-6" /></span>
                     <span className="relative"><span className="block text-base font-extrabold">Capture</span><span className="mt-1 block text-[11px] leading-relaxed text-[#D5C9F2]">Open your camera and create in the moment</span></span>
                   </button>
-                  <button type="button" onClick={() => { setIsCreateMenuOpen(false); setCreationInitialMode('photo'); setCreationInitialTab(undefined); setIsCreatePostModalOpen(true); }}
+                  <button type="button" onClick={() => { setIsCreateMenuOpen(false); setCreationInitialMode('carousel'); setCreationInitialTab(undefined); setIsCreatePostModalOpen(true); }}
                     className="group relative flex min-h-[174px] flex-col justify-between overflow-hidden rounded-[1.65rem] border border-white/10 bg-[linear-gradient(145deg,rgba(34,27,67,.96),rgba(12,10,25,.98))] p-4 text-left transition hover:border-[#9A76FF]/60 hover:bg-[#19143A] active:scale-[.985]">
                     <span className="grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[.06] text-[#D5C7FF]"><FolderOpen className="h-6 w-6" /></span>
                     <span><span className="block text-base font-extrabold">Choose media</span><span className="mt-1 block text-[11px] leading-relaxed text-[#AFA6C8]">Bring photos and videos into your post</span></span>
@@ -3371,7 +3372,7 @@ export default function App() {
                     <div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-[.18em] text-[#B69BFF]">Creative workspace</span><h3 className="mt-1 text-base font-extrabold">NEXORA Studio</h3><p className="mt-1 text-[11px] leading-relaxed text-[#B8AED4]">Shape clips, layer visuals, work with sound and build a finished video.</p></div>
                     <ChevronRight className="h-5 w-5 shrink-0 text-[#B69BFF]" />
                   </div>
-                  <button type="button" onClick={() => { setIsCreateMenuOpen(false); setIsNexoraStudioOpen(true); }} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#B69BFF]/30 bg-[#7138FF]/25 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#7138FF]/40 active:scale-[.99]">Open Studio <ChevronRight className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => { setIsNexoraStudioOpen(true); }} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#B69BFF]/30 bg-[#7138FF]/25 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#7138FF]/40 active:scale-[.99]">Open Studio <ChevronRight className="h-4 w-4" /></button>
                 </section>
 
                 <section className="grid grid-cols-2 gap-2 sm:grid-cols-3">
