@@ -209,7 +209,7 @@ interface MediaCreationEngineProps {
   isStoryModeInitially?: boolean;
   isOffline?: boolean;
   onToggleOffline?: () => void;
-  initialMode?: 'text' | 'photo' | 'video' | 'reel' | 'voice' | 'poll' | 'pulse' | 'community' | null;
+  initialMode?: 'text' | 'photo' | 'video' | 'reel' | 'voice' | 'poll' | 'pulse' | 'community' | 'carousel' | null;
   initialTab?: 'feed' | 'story' | 'drafts';
   initialCaption?: string;
   onOpenStudio?: (files: File[]) => void;
