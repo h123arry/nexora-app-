@@ -107,6 +107,8 @@ test('Create uses distinct capture and gallery entries with a consistent nested 
   assert.ok(createMenu.includes('setCreationReturnToMenu(true)'), 'format choices should remember the Create menu as their parent');
   assert.match(app, /if \(creationReturnToMenu\) \{ setCreationReturnToMenu\(false\); setIsCreateMenuOpen\(true\); \}/);
   assert.match(app, /setCreationReturnToMenu\(false\);\s*setCreationInitialMode\(initialMode\)/);
+  assert.match(app, /onPublishPost=\{async \(\.\.\.args\) => \{[\s\S]*?setCreationReturnToMenu\(false\)/);
+  assert.match(app, /onPublishStory=\{async \(\.\.\.args\) => \{[\s\S]*?setCreationReturnToMenu\(false\)/);
 
   const studioBack = app.indexOf('if (isNexoraStudioOpen)');
   const composerBack = app.indexOf('if (isCreatePostModalOpen)');
