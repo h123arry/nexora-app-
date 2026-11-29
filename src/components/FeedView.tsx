@@ -21,6 +21,7 @@ import { isFeedPostAllowedByPreferences, normalizeFeedPreferences, resetFeedPref
 import { auth } from '../services/firebase/config';
 import { apiRequestUrl, normalizeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import { ProfileService } from '../services/firebase/profileService';
+import { getPublicPostById } from '../services/posts/postService';
 import { readUserScopedJson, writeUserScopedJson } from '../utils/userScopedStorage';
 import { globalVideoPlaybackManager } from '../utils/VideoPlaybackManager';
 import { getVideoPreloadPlan } from '../utils/videoPreloadPolicy';
@@ -757,24 +758,46 @@ export default function FeedView({
     return () => window.removeEventListener('nexora-escape', handleEscape);
   }, [activeDotsMenuPostId, activeCommentsPostId, composerOpen, reportingPost, showSaveToCollectionModalId]);
 
-  // Listener to open and focus a specific post / comment thread from push alerts or notifications
+  // Resolve app deep links even when the post is older than the currently
+  // loaded feed page. Only explicitly public posts can be fetched by ID.
   useEffect(() => {
+    let active = true;
     const handleOpenPostEvent = (e: Event) => {
       const { postId, focusComment } = (e as CustomEvent<{ postId: string; focusComment?: boolean }>).detail || {};
       if (!postId) return;
-      if (focusComment) {
-        setActiveCommentsPostId(postId);
-      }
-      setTimeout(() => {
-        const el = document.getElementById(`post-${postId}`) || document.getElementById(`feed-card-${postId}`);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 120);
+      setFeedTab('posts');
+      if (focusComment) setActiveCommentsPostId(postId);
+
+      const scrollToTarget = () => {
+        if (!active) return false;
+        const element = document.getElementById(`post-${postId}`) || document.getElementById(`feed-card-${postId}`);
+        if (!element) return false;
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return true;
+      };
+
+      window.setTimeout(() => {
+        if (scrollToTarget()) return;
+        void getPublicPostById(postId).then(post => {
+          if (!active) return;
+          if (!post) {
+            window.dispatchEvent(new CustomEvent('toast', { detail: 'This post is no longer available.' }));
+            return;
+          }
+          const normalized = normalizeFeedPosts([post])[0];
+          setLocalPosts(previous => [normalized, ...previous.filter(item => item.id !== postId)]);
+          window.setTimeout(() => { scrollToTarget(); }, 180);
+        }).catch(() => {
+          if (active) window.dispatchEvent(new CustomEvent('toast', { detail: 'This post could not be opened right now. Please try again.' }));
+        });
+      }, 140);
     };
 
     window.addEventListener('nexora-open-post', handleOpenPostEvent as EventListener);
-    return () => window.removeEventListener('nexora-open-post', handleOpenPostEvent as EventListener);
+    return () => {
+      active = false;
+      window.removeEventListener('nexora-open-post', handleOpenPostEvent as EventListener);
+    };
   }, []);
 
   // Inline post editing states
