@@ -99,7 +99,8 @@ test('profile grid keeps the Midnight Luxury identity and opens cleanly on touch
 
   assert.ok(grid.includes('aspect-[3/4]'), 'keep the accepted portrait grid ratio');
   assert.ok(grid.includes('from-[#17122D]') && grid.includes('to-[#05040D]'), 'voice tiles should use midnight surfaces');
-  assert.ok(grid.includes('from-[#191333]'), 'text tiles should use the restrained indigo palette');
+  assert.ok(grid.includes('bg-[#080713]'), 'posts without loaded media should use the deep-midnight empty placeholder');
+  assert.doesNotMatch(grid, /\{post\.content\}|\{post\.voiceTranscript/, 'captions and transcripts must never be rendered as profile-grid thumbnail fallbacks');
   assert.doesNotMatch(grid, /pink-|fuchsia-|rose-|bg-pink|to-pink/i, 'avoid childish pink and fuchsia grid treatments');
   assert.ok(grid.includes('md:group-hover:opacity-100'), 'hover statistics should not stick over tapped mobile tiles');
   assert.ok(grid.includes('pointer-events-none absolute inset-0'), 'the statistics overlay must not intercept tile taps');

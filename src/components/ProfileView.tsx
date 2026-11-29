@@ -318,7 +318,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                 ) : (
                   <p className="text-[9px] leading-tight text-amber-200/80">Audio file unavailable</p>
                 )}
-                <p className="line-clamp-2 text-[9px] leading-snug text-zinc-200">{post.voiceTranscript || post.content}</p>
+                
               </div>
             </motion.div>
           );
@@ -420,35 +420,10 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                     </div>
                   </div>
                   
-                  <p className="text-[10px] text-left text-zinc-300 italic truncate font-sans max-w-full">
-                    "{post.voiceTranscript || post.content}"
-                  </p>
+                  <div className="h-2" aria-hidden="true" />
                 </div>
               ) : (
-                // Gradient visual cards for Text posts
-                (() => {
-                  const grads = [
-                    'from-[#191333] via-[#100D22] to-[#070611]',
-                    'from-[#17142F] via-[#0E0D20] to-[#070611]',
-                    'from-[#20183A] via-[#100D22] to-[#070611]',
-                  ];
-                  const num = post.id.charCodeAt(post.id.length - 1) || 0;
-                  const grad = grads[num % grads.length];
-                  return (
-                    <div className={`w-full h-full bg-gradient-to-br ${grad} p-4 flex flex-col justify-between`}>
-                      <div className="flex justify-between items-center">
-                        <span className="text-[8px] font-mono text-violet-400/80 font-bold uppercase tracking-wider">Thought</span>
-                        <span className="text-xs text-violet-400/60 font-serif">“</span>
-                      </div>
-                      <p className="text-[10px] md:text-xs font-sans font-medium line-clamp-3 italic text-zinc-300 leading-normal text-center my-auto">
-                        {post.content}
-                      </p>
-                      <div className="text-right">
-                        <span className="text-[8px] font-mono text-violet-400/50">Nexora App</span>
-                      </div>
-                    </div>
-                  );
-                })()
+                <div className="h-full w-full bg-[#080713]" aria-hidden="true" />
               )}
             </div>
 
@@ -986,10 +961,11 @@ export default function ProfileView({
 
   // Exquisite Interactive Avatar modal editor state
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const [photoEditTarget, setPhotoEditTarget] = useState<'avatar' | 'cover'>('avatar');
   const [avatarSourceType, setAvatarSourceType] = useState<'select' | 'webcam' | 'gallery_edit'>('select');
   const [galleryImage, setGalleryImage] = useState<string | null>(null);
   const [avatarZoom, setAvatarZoom] = useState(1.0);
-  const [avatarRotation, setAvatarRotation] = useState(0);
+  const [cropPosition, setCropPosition] = useState({ x: 50, y: 50 });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Android Back / Escape event listener to close active overlays gracefully
@@ -1069,7 +1045,8 @@ export default function ProfileView({
       setGalleryImage(reader.result);
       setAvatarSourceType('gallery_edit');
       setAvatarZoom(1.0);
-      setAvatarRotation(0);
+      
+      setCropPosition({ x: 50, y: 50 });
     };
     reader.onerror = () => {
       window.dispatchEvent(new CustomEvent('toast', { detail: 'NEXORA could not read that photo. Please try another.' }));
@@ -1090,14 +1067,15 @@ export default function ProfileView({
         setGalleryImage(dataUrl);
         setAvatarSourceType('gallery_edit');
         setAvatarZoom(1.0);
-        setAvatarRotation(0);
+        
+        setCropPosition({ x: 50, y: 50 });
         window.dispatchEvent(new CustomEvent('toast', { detail: '📸 Frame captured! Now crop and zoom your photo.' }));
       }
     }
   };
 
   const handleSaveCroppedAvatar = () => {
-    if (!galleryImage || isSavingProfile) return;
+    if (!galleryImage || isSavingProfile || (photoEditTarget === 'cover' && isSavingCoverPhoto)) return;
 
     const img = new Image();
     img.onload = () => {
@@ -1111,59 +1089,46 @@ export default function ProfileView({
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('Image editor is unavailable on this device.');
 
-        const size = 512;
-        canvas.width = size;
-        canvas.height = size;
-        ctx.clearRect(0, 0, size, size);
-        ctx.save();
-        ctx.translate(size / 2, size / 2);
-        ctx.rotate((avatarRotation * Math.PI) / 180);
-        ctx.scale(avatarZoom, avatarZoom);
-
-        const aspect = img.naturalWidth / img.naturalHeight;
-        const drawWidth = aspect > 1 ? size * aspect : size;
-        const drawHeight = aspect > 1 ? size : size / aspect;
-        ctx.drawImage(img, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
-        ctx.restore();
+        const outputWidth = photoEditTarget === 'cover' ? 1500 : 720;
+        const outputHeight = photoEditTarget === 'cover' ? 500 : 720;
+        canvas.width = outputWidth; canvas.height = outputHeight;
+        const targetAspect = outputWidth / outputHeight;
+        const sourceAspect = img.naturalWidth / img.naturalHeight;
+        let cropWidth = img.naturalWidth, cropHeight = img.naturalHeight;
+        if (sourceAspect > targetAspect) cropWidth = img.naturalHeight * targetAspect;
+        else cropHeight = img.naturalWidth / targetAspect;
+        cropWidth /= avatarZoom; cropHeight /= avatarZoom;
+        const sourceX = (img.naturalWidth - cropWidth) * cropPosition.x / 100;
+        const sourceY = (img.naturalHeight - cropHeight) * cropPosition.y / 100;
+        ctx.drawImage(img, sourceX, sourceY, cropWidth, cropHeight, 0, 0, outputWidth, outputHeight);
 
         const finalDataUrl = canvas.toDataURL('image/jpeg', 0.9);
         if (!finalDataUrl.startsWith('data:image/jpeg;base64,')) {
           throw new Error('NEXORA could not prepare your profile photo. Please try another image.');
         }
 
-        // Save Photo is a complete action: upload to R2, then persist the new
-        // avatar in the private profile and public profile projection.
-        setIsSavingProfile(true);
+        const isCover = photoEditTarget === 'cover';
+        if (isCover) setIsSavingCoverPhoto(true); else setIsSavingProfile(true);
         void (async () => {
           try {
             const response = await fetch(finalDataUrl);
-            if (!response.ok) throw new Error('NEXORA could not prepare your profile photo.');
-            const avatarBlob = await response.blob();
-            const uploadedAvatar = await uploadProfileMediaWithRetry({
-              file: new File([avatarBlob], 'profile-avatar.jpg', { type: 'image/jpeg' }),
-              userId: currentUser.id,
-              fileName: 'profile-avatar',
-              metadata: { purpose: 'profile-avatar' },
+            if (!response.ok) throw new Error('NEXORA could not prepare this photo.');
+            const photoBlob = await response.blob();
+            const purpose = isCover ? 'profile-cover' : 'profile-avatar';
+            const uploaded = await uploadProfileMediaWithRetry({
+              file: new File([photoBlob], isCover ? 'profile-cover.jpg' : 'profile-avatar.jpg', { type: 'image/jpeg' }),
+              userId: currentUser.id, fileName: purpose, metadata: { purpose },
             });
-            await onUpdateProfile({ avatar: uploadedAvatar.downloadUrl });
-            setEditAvatar(uploadedAvatar.downloadUrl);
-            setIsAvatarModalOpen(false);
-            setGalleryImage(null);
-            setAvatarZoom(1.0);
-            setAvatarRotation(0);
-            window.dispatchEvent(new CustomEvent('toast', { detail: 'Your profile photo has been uploaded and saved.' }));
+            if (isCover) { await onUpdateProfile({ coverImage: uploaded.downloadUrl }); setEditCover(uploaded.downloadUrl); }
+            else { await onUpdateProfile({ avatar: uploaded.downloadUrl }); setEditAvatar(uploaded.downloadUrl); }
+            setIsAvatarModalOpen(false); setGalleryImage(null); setAvatarZoom(1);  setCropPosition({ x: 50, y: 50 });
+            window.dispatchEvent(new CustomEvent('toast', { detail: isCover ? 'Your cover photo has been uploaded and saved.' : 'Your profile photo has been uploaded and saved.' }));
           } catch (error) {
             const code = (error as { code?: string } | null)?.code;
             const rawMessage = error instanceof Error ? error.message : '';
-            const isPermissionFailure = code === 'permission-denied' || /missing or insufficient permissions/i.test(rawMessage);
-            window.dispatchEvent(new CustomEvent('toast', {
-              detail: isPermissionFailure
-                ? 'NEXORA could not save your profile photo right now. Please try again.'
-                : rawMessage.trim() || 'NEXORA could not upload your profile photo. Please try again.'
-            }));
-          } finally {
-            setIsSavingProfile(false);
-          }
+            const denied = code === 'permission-denied' || /missing or insufficient permissions/i.test(rawMessage);
+            window.dispatchEvent(new CustomEvent('toast', { detail: denied ? 'NEXORA could not save this photo right now. Please try again.' : rawMessage.trim() || 'NEXORA could not upload this photo. Please try again.' }));
+          } finally { if (isCover) setIsSavingCoverPhoto(false); else setIsSavingProfile(false); }
         })();
       } catch (error) {
         window.dispatchEvent(new CustomEvent('toast', {
@@ -1858,7 +1823,7 @@ export default function ProfileView({
               <div className="h-full w-full rounded-none bg-gradient-to-br from-[#25105a] via-[#120d2b] to-[#070914]" />
             )}
             <div className="absolute inset-0 rounded-none bg-gradient-to-b from-black/35 via-transparent to-black/35 pointer-events-none" />
-            {isOwnProfile && <button type="button" onClick={() => setActivePanel('edit-profile')} className="absolute right-3 bottom-3 z-10 rounded-xl border border-white/15 bg-black/55 px-3 py-2 text-[10px] font-bold text-white backdrop-blur-md hover:bg-black/75"><Camera className="mr-1.5 inline h-3.5 w-3.5" /> Edit cover</button>}
+            {isOwnProfile && <button type="button" onClick={() => { setPhotoEditTarget('cover'); setAvatarSourceType('select'); setGalleryImage(null); setAvatarZoom(1);  setCropPosition({ x: 50, y: 50 }); setIsAvatarModalOpen(true); }} aria-label="Change cover photo" title="Change cover photo" className="absolute right-3 bottom-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white shadow-lg backdrop-blur-md transition hover:bg-violet-700"><Camera className="h-4 w-4" /></button>}
             <div className="absolute left-4 -bottom-7">
               <div className="relative">
                 {currentUser.hasStory && <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-violet-500 via-violet-400 to-indigo-500 blur-[2px] opacity-75" />}
@@ -1869,7 +1834,7 @@ export default function ProfileView({
                 {isOwnProfile && (
                   <button
                     type="button"
-                    onClick={() => { setAvatarSourceType('select'); setIsAvatarModalOpen(true); }}
+                    onClick={() => { setPhotoEditTarget('avatar'); setAvatarSourceType('select'); setGalleryImage(null); setAvatarZoom(1);  setCropPosition({ x: 50, y: 50 }); setIsAvatarModalOpen(true); }}
                     aria-label="Change profile photo"
                     title="Change profile photo"
                     className="absolute bottom-0 right-0 z-30 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#080617] bg-violet-600 text-white shadow-lg transition-colors hover:bg-violet-500 focus-visible:outline-2 focus-visible:outline-violet-200 focus-visible:outline-offset-2"
@@ -3848,17 +3813,18 @@ export default function ProfileView({
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
-              className="bg-[#0b0821] border border-white/10 rounded-2xl max-w-sm w-full overflow-hidden p-6 space-y-5 text-left"
+              className="bg-[#0b0a18] border border-white/10 rounded-[28px] max-w-md w-full max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-5 text-left shadow-2xl shadow-black/60"
             >
               <div className="flex items-center justify-between border-b border-white/5 pb-2">
                 <span className="text-[10px] font-mono text-violet-400 font-extrabold uppercase tracking-widest">
-                  Profile photo
+                  {photoEditTarget === 'cover' ? 'Cover photo' : 'Profile photo' }
                 </span>
                 <button
                   onClick={() => {
                     stopWebcam();
                     setIsAvatarModalOpen(false);
                     setGalleryImage(null);
+                    setPhotoEditTarget('avatar');
                   }}
                   className="p-1 text-zinc-400 hover:text-white text-xs font-mono cursor-pointer"
                 >
@@ -3870,26 +3836,33 @@ export default function ProfileView({
                 <div className="flex flex-col gap-2 pt-2">
                   <button
                     onClick={() => {
-                      setAvatarSourceType('webcam');
-                      startWebcam();
+                      fileInputRef.current?.click();
                     }}
-                    className="w-full py-3 bg-violet-600 hover:bg-violet-500 text-white font-mono text-[11px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full min-h-12 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold tracking-wide transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-violet-950/30"
                   >
-                    <Camera className="w-4 h-4" /> Take Photo
+                    <ImageIcon className="w-4 h-4" /> Choose from gallery
                   </button>
 
                   <button
                     onClick={() => {
-                      fileInputRef.current?.click();
+                      setAvatarSourceType('webcam');
+                      startWebcam();
                     }}
-                    className="w-full py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 font-mono text-[11px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full min-h-12 rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-zinc-100 text-sm font-semibold tracking-wide transition-all cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <ImageIcon className="w-4 h-4" /> Choose from your photos
+                    <Camera className="w-4 h-4" /> Take a photo
                   </button>
 
                   <button
                     onClick={async () => {
-                      if (isSavingProfile) return;
+                      if (isSavingProfile || isSavingCoverPhoto) return;
+                      if (photoEditTarget === 'cover') {
+                        setIsSavingCoverPhoto(true);
+                        try { await onUpdateProfile({ coverImage: '' }); setEditCover(''); setIsAvatarModalOpen(false); setGalleryImage(null); window.dispatchEvent(new CustomEvent('toast', { detail: 'Cover photo removed.' })); }
+                        catch { window.dispatchEvent(new CustomEvent('toast', { detail: 'NEXORA could not remove your cover photo. Please try again.' })); }
+                        finally { setIsSavingCoverPhoto(false); }
+                        return;
+                      }
                       setIsSavingProfile(true);
                       try {
                         const fallbackAvatar = getDefaultAvatar(editName || editUsername);
@@ -3906,14 +3879,14 @@ export default function ProfileView({
                     }}
                     className="w-full py-3 bg-red-950/40 hover:bg-red-900/50 border border-red-900/25 text-red-400 font-mono text-[11px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <Trash2 className="w-4 h-4" /> Remove photo
+                    <Trash2 className="w-4 h-4" /> {photoEditTarget === 'cover' ? 'Remove cover photo' : 'Remove profile photo'}
                   </button>
 
                   <button
                     onClick={() => {
                       setIsAvatarModalOpen(false);
                     }}
-                    className="w-full py-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 font-mono text-[11px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer"
+                    className="w-full min-h-11 rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] text-zinc-300 text-sm font-medium transition-all cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -3959,8 +3932,8 @@ export default function ProfileView({
 
               {avatarSourceType === 'gallery_edit' && galleryImage && (
                 <div className="space-y-4">
-                  {/* Circular Preview Container */}
-                  <div className="relative w-44 h-44 mx-auto rounded-full overflow-hidden border-2 border-violet-500 bg-black/40 flex items-center justify-center">
+                  {/* Crop preview matches the final avatar or wide cover ratio. */}
+                  <div className={`relative mx-auto w-full overflow-hidden border border-violet-400/40 bg-[#070611] shadow-inner ${photoEditTarget === 'cover' ? 'aspect-[3/1] rounded-2xl' : 'aspect-square max-w-[220px] rounded-full'}`}>
                     <div className="absolute inset-0 border border-white/5 rounded-full pointer-events-none z-10" />
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                       <div className="w-full h-[1px] bg-white/10" />
@@ -3972,16 +3945,14 @@ export default function ProfileView({
                     <img
                       src={galleryImage}
                       alt="Crop target"
-                      className="max-w-none origin-center transition-all duration-75"
-                      style={{
-                        transform: `scale(${avatarZoom}) rotate(${avatarRotation}deg)`,
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover'
-                      }}
+                      className="absolute inset-0 h-full w-full object-cover transition-all duration-75"
+                      style={{ objectPosition: `${cropPosition.x}% ${cropPosition.y}%`, transform: `scale(${avatarZoom})` }}
                     />
                   </div>
 
+                  <p className="text-center text-xs text-zinc-400">Adjust the crop to frame your photo exactly how you want.</p>
+                  <div className="space-y-1"><div className="flex justify-between text-[10px] font-semibold text-zinc-400"><span>Left / right</span><span>{Math.round(cropPosition.x)}%</span></div><input type="range" min="0" max="100" value={cropPosition.x} onChange={(e) => setCropPosition(p => ({ ...p, x: Number(e.target.value) }))} className="w-full accent-violet-500" aria-label="Adjust crop horizontally" /></div>
+                  <div className="space-y-1"><div className="flex justify-between text-[10px] font-semibold text-zinc-400"><span>Up / down</span><span>{Math.round(cropPosition.y)}%</span></div><input type="range" min="0" max="100" value={cropPosition.y} onChange={(e) => setCropPosition(p => ({ ...p, y: Number(e.target.value) }))} className="w-full accent-violet-500" aria-label="Adjust crop vertically" /></div>
                   {/* Zoom Slider */}
                   <div className="space-y-1">
                     <div className="flex justify-between text-[10px] font-mono text-zinc-400 uppercase">
@@ -3999,17 +3970,6 @@ export default function ProfileView({
                     />
                   </div>
 
-                  {/* Rotate Control */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono text-zinc-400 uppercase">Rotate photo</span>
-                    <button
-                      onClick={() => setAvatarRotation(prev => (prev + 90) % 360)}
-                      className="px-3 py-1.5 bg-white/5 border border-white/10 text-white font-mono text-[9px] uppercase font-bold rounded-lg hover:bg-white/10 cursor-pointer flex items-center gap-1"
-                    >
-                      <RefreshCw className="w-3 h-3 text-violet-400 animate-spin" /> Rotate 90°
-                    </button>
-                  </div>
-
                   {/* Action Buttons */}
                   <div className="flex gap-2 pt-2 border-t border-white/5">
                     <button
@@ -4023,10 +3983,10 @@ export default function ProfileView({
                     </button>
                     <button
                       onClick={handleSaveCroppedAvatar}
-                      disabled={isSavingProfile}
+                      disabled={isSavingProfile || isSavingCoverPhoto}
                       className="flex-1 py-2.5 bg-linear-to-r from-violet-600 to-violet-500 hover:brightness-110 text-white font-mono text-[10px] font-black uppercase rounded-lg transition-all cursor-pointer disabled:cursor-wait disabled:opacity-60"
                     >
-                      {isSavingProfile ? 'Uploading…' : 'Upload & Save Photo'}
+                      {isSavingProfile || isSavingCoverPhoto ? 'Uploading…' : photoEditTarget === 'cover' ? 'Save cover photo' : 'Save profile photo'}
                     </button>
                   </div>
                 </div>
