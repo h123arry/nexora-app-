@@ -212,9 +212,15 @@ public class NexoraMediaPlugin extends Plugin {
             try (android.database.Cursor metadata = getContext().getContentResolver().query(source, new String[] { android.provider.OpenableColumns.SIZE }, null, null, null)) {
                 if (metadata != null && metadata.moveToFirst()) sourceSize = metadata.getLong(0);
             }
-            long maxBytes = mimeType != null && mimeType.startsWith("video/") ? 250L * 1024L * 1024L : 12L * 1024L * 1024L;
+            String normalizedName = name.toLowerCase(java.util.Locale.ROOT);
+            boolean isVideoMedia = (mimeType != null && mimeType.toLowerCase(java.util.Locale.ROOT).startsWith("video/"))
+                || normalizedName.matches(".*\\.(mp4|m4v|mov|webm|ogg|ogv)$");
+            // Some Android providers return a generic MIME or no MIME for
+            // otherwise valid videos. Use the selected filename as a safe
+            // secondary signal so large videos do not inherit the photo cap.
+            long maxBytes = isVideoMedia ? 250L * 1024L * 1024L : 12L * 1024L * 1024L;
             if (sourceSize > maxBytes) {
-                call.reject(mimeType != null && mimeType.startsWith("video/")
+                call.reject(isVideoMedia
                     ? "Videos must be 250 MB or smaller."
                     : "Photos must be 12 MB or smaller.");
                 return;
