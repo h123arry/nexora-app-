@@ -313,26 +313,22 @@ export default function NotificationsView({
 
     // Interactive custom routing checks
     if (notif.type === 'comment' || notif.type === 'comment_reply' || notif.type === 'mention' || notif.type === 'spark' || notif.type === 'like' || notif.type === 'repost') {
-      // Redirect to Feed, look for element
+      const targetPostId = notif.targetId;
+      if (!targetPostId) {
+        addToast('This notification does not contain a linked post.');
+        return;
+      }
+      // Use the same app-level deep-link contract as push notifications,
+      // discovery and shared messages. FeedView owns scrolling and comment focus.
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'feed' } }));
-      setTimeout(() => {
-        const targetPostId = notif.targetId;
-        if (!targetPostId) {
-          addToast('This notification does not contain a linked post.');
-          return;
-        }
-        const element = document.getElementById(`post-${targetPostId}`);
-        if (element) {
-          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          element.classList.add('ring-4', 'ring-violet-500', 'ring-offset-4', 'scale-[1.01]', 'transition-all');
-          setTimeout(() => {
-            element.classList.remove('ring-4', 'ring-violet-500', 'ring-offset-4', 'scale-[1.01]');
-          }, 4000);
-          addToast("🎯 Highlighted post and filtered replies successfully!");
-        } else {
-          addToast('The linked post is not currently available in your feed.');
-        }
-      }, 500);
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('nexora-open-post', {
+          detail: {
+            postId: targetPostId,
+            focusComment: notif.type === 'comment' || notif.type === 'comment_reply' || notif.type === 'mention',
+          },
+        }));
+      }, 650);
     } else if (notif.type === 'follow' || notif.type === 'profile_view' || notif.type === 'gift') {
       if (onViewProfile && notif.userId && notif.userId !== 'multiple') {
         onViewProfile(notif.userId);
