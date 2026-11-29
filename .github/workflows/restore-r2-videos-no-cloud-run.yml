@@ -58,7 +58,7 @@ jobs:
             if [ -z "${!name:-}" ]; then missing+=("$name"); fi
           done
           if [ "${#missing[@]}" -gt 0 ]; then
-            printf 'Missing GitHub Actions environment setting(s) in the nexora-production environment: %s\\n' "${missing[*]}"
+            printf 'Missing GitHub Actions environment setting(s) in the nexora-production environment: %s\n' "${missing[*]}"
             echo "Accepted R2 names: CLOUDFLARE_R2_ACCOUNT_ID / R2_ACCOUNT_ID, CLOUDFLARE_R2_ACCESS_KEY_ID / R2_ACCESS_KEY_ID, CLOUDFLARE_R2_SECRET_ACCESS_KEY / R2_SECRET_ACCESS_KEY."
             echo "These must be configured in GitHub Actions repository or nexora-production environment settings; Render environment variables are not shared with GitHub Actions."
             exit 1
