@@ -25,6 +25,7 @@ interface ShareSheetProps {
   };
   currentUser?: User;
   profile?: User;
+  showFriends?: boolean;
   onSave?: () => void;
 }
 
@@ -35,6 +36,7 @@ export default function ShareSheet({
   post,
   currentUser,
   profile,
+  showFriends = true,
   onSave
 }: ShareSheetProps) {
   const [sentRecipients, setSentRecipients] = useState<string[]>([]);
@@ -379,7 +381,7 @@ export default function ShareSheet({
           </button>
         </div>
 
-        <div className="mb-6">
+        {showFriends && (\n        <div className="mb-6">
           <span className="text-[11px] font-mono tracking-wider text-violet-400 font-bold uppercase mb-3 px-1 block">Send to friends</span>
           {realChats.length > 0 ? (
             <div>
@@ -433,7 +435,7 @@ export default function ShareSheet({
           )}
         </div>
 
-        <button
+\n        )}\n\n        <button
           type="button"
           onClick={handleShareToApps}
           className="w-full mb-5 flex items-center justify-center gap-2.5 rounded-2xl bg-violet-600 hover:bg-violet-500 px-4 py-3.5 text-sm font-bold text-white transition-colors"
