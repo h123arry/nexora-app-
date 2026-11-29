@@ -262,3 +262,19 @@ test('video quality follows Data Saver and real connection capability', () => {
   assert.equal(getVideoQualityPreference({ isWifi: true, effectiveType: '4g' }), 'high');
   assert.equal(getVideoQualityPreference({ downlink: 10 }), 'high');
 });
+
+
+test('settings opens on a calm premium home and uses a mobile-first section flow', async () => {
+  const settings = await readFile(new URL('../src/components/SettingsView.tsx', import.meta.url), 'utf8');
+  assert.ok(settings.includes("initialSection = 'home'"));
+  assert.ok(settings.includes("activeSection === 'home'"));
+  assert.ok(settings.includes('Your experience'));
+  assert.ok(settings.includes('Security & support'));
+  assert.ok(settings.includes('All settings'));
+  assert.ok(!settings.includes('md:grid-cols-3'));
+});
+
+test('network quality changes never replace a video source mid-watch', async () => {
+  const player = await readFile(new URL('../src/components/NexoraVideoPlayer.tsx', import.meta.url), 'utf8');
+  assert.ok(player.includes('if (activeVideo && (!activeVideo.paused || activeVideo.currentTime > 0.25)) return;'));
+});
