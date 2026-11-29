@@ -4253,6 +4253,7 @@ export default function ProfileView({
           window.dispatchEvent(new CustomEvent('toast', { detail: '🚀 Profile shared successfully!' }));
         }}
         profile={currentUser}
+        showFriends={false}
       />
       <ReportModal
         isOpen={isReportModalOpen}
