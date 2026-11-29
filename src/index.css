@@ -2943,3 +2943,44 @@ body {
     aspect-ratio: 3 / 5 !important;
   }
 }
+
+
+/* Home-feed videos are true edge-to-edge media, not inset cards. Keep
+   post metadata/actions in the normal feed flow while removing the card's
+   top gutter and any inherited media frame edge. */
+.nx-feed-stage .nx-feed-post-video {
+  padding-top: 0 !important;
+  padding-inline: 0 !important;
+}
+.nx-feed-stage .nx-feed-post-video > .nx-feed-media {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  margin-inline: calc(50% - 50vw) !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden;
+  background: #000 !important;
+}
+.nx-feed-stage .nx-feed-post-video > .nx-feed-media > .nx-video-frame {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 100% !important;
+  margin: 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #000 !important;
+}
+.nx-feed-stage .nx-feed-post-video > .nx-feed-media .nx-video-element,
+.nx-feed-stage .nx-feed-post-video > .nx-feed-media video {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+}
