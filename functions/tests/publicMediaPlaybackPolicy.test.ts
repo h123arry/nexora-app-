@@ -48,3 +48,16 @@ test('rejects unavailable source posts and restricted accounts', () => {
   assert.equal(canViewPublicPostMedia({ ...base, ownerProfile: { isSuspended: true }, ownerStatus: { suspended: true, expiresAt: new Date(Date.now() + 60_000) } }), false);
   assert.equal(canViewPublicPostMedia({ ...base, ownerProfile: { isSeedProfile: true }, ownerStatus: { suspended: false } }), false);
 });
+
+
+test('selects the lowest, balanced and highest available safe video renditions', async () => {
+  const { chooseVideoRendition, safeVideoRenditions } = await import('../src/publicMediaPlaybackPolicy.js');
+  const renditions = safeVideoRenditions([
+    { height: 360, mp4Path: 'processed/creator/asset/123/360p/video.mp4' },
+    { height: 720, mp4Path: 'processed/creator/asset/123/720p/video.mp4' },
+    { height: 1080, mp4Path: 'processed/creator/asset/123/1080p/video.mp4' },
+  ], 'creator', 'asset');
+  assert.equal(chooseVideoRendition(renditions, 'low')?.height, 360);
+  assert.equal(chooseVideoRendition(renditions, 'balanced')?.height, 720);
+  assert.equal(chooseVideoRendition(renditions, 'high')?.height, 1080);
+});
