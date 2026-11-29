@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Zap, MessageSquare, Send, Bookmark, MoreVertical, Edit3, Archive, Trash, UserPlus, EyeOff, Download, ImageOff } from 'lucide-react';
+import { Zap, MessageSquare, Send, Bookmark, MoreVertical, Edit3, Archive, Trash, UserPlus, EyeOff, Download, ImageOff, Eye } from 'lucide-react';
 import VideoBottomSheet from './VideoBottomSheet';
 import { resolveMediaUrl } from '../utils/indexedDbStorage';
 import NexoraWatermark from './branding/NexoraWatermark';
@@ -468,6 +468,14 @@ export default function NexoraImagePlayer({
           </div>
           <span className="font-mono text-[11px] sm:text-xs font-bold text-white drop-shadow-md select-none">{post.comments?.length || 0}</span>
         </button>
+
+        {/* Qualified public image views */}
+        <div className="flex flex-col items-center gap-1 font-sans text-center text-white" aria-label={`${(post.views || 0).toLocaleString()} views`}>
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center bg-black/30 border border-white/10 shadow-lg">
+            <Eye className="w-5 h-5 sm:w-6 sm:h-6 text-violet-200" />
+          </div>
+          <span className="font-mono text-[11px] sm:text-xs font-bold drop-shadow-md select-none">{(post.views || 0).toLocaleString()}</span>
+        </div>
 
         {/* Share Button */}
         <button 
