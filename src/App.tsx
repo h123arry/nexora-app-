@@ -1968,6 +1968,7 @@ export default function App() {
     // Do not show the post in the feed or tell the creator it was shared until
     // Firestore confirms the durable write.
     await publishPostNow(newPost, postDetails?.signal);
+    setCreationReturnToMenu(false);
     setPosts(previous => [newPost, ...previous.filter(post => post.id !== newPost.id)]);
     let postType: 'post_create' | 'media_upload' | 'video_publish' | 'pulse_create' | 'voice_publish' = 'post_create';
     if (videoUrl) postType = 'video_publish';
@@ -1993,9 +1994,11 @@ export default function App() {
     if (isOffline || !navigator.onLine) {
       throw new Error('You are offline. Reconnect before sharing your story.');
     }
-    return file
+    const storyId = await (file
       ? createMediaStory(publisher, file, caption, onProgress, signal)
-      : createTextStory(publisher, caption);
+      : createTextStory(publisher, caption));
+    setCreationReturnToMenu(false);
+    return storyId;
   };
 
   const handleRemovePost = (postId: string) => {
@@ -2878,7 +2881,7 @@ export default function App() {
               key={currentUser.id}
               currentUser={currentUser}
               initialMedia={studioInitialMedia}
-              onClose={() => { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); }}
+              onClose={() => { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); if (studioReturnToCreateMenu) { setStudioReturnToCreateMenu(false); setIsCreateMenuOpen(true); } }}
               onPublish={async (video, caption, onProgress, signal, remixPolicy: OriginRemixPolicy = 'closed') => {
                 const file = new File([video], `nexora-studio-${Date.now()}.webm`, { type: video.type || 'video/webm' });
                 const uploaded = await uploadMediaFile({
