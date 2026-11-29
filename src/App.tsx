@@ -2241,6 +2241,19 @@ export default function App() {
     navigateTo('profile', instantUser);
   };
 
+  // Open shared creator links after the app shell loads. The preview endpoint
+  // supplies crawler metadata; this query opens the matching public profile in-app.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const profileUsername = params.get('profile');
+    if (!profileUsername) return;
+    params.delete('profile');
+    const query = params.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+    void handleViewProfile(profileUsername);
+  }, [isLoggedIn]);
+
   const handleStartChat = (userId: string) => {
     if (!userId) return;
     if (!isLoggedIn || !firebaseUser || currentUser.id !== firebaseUser.uid) {
