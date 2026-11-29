@@ -43,9 +43,13 @@ export function getVideoPreloadPlan(input: VideoPreloadPlanInput): VideoPreloadP
     : input.activePostIndex >= 0
       && Math.abs(input.postIndex - input.activePostIndex) <= 2;
   const preloadDistance = input.isDataSaver ? 1 : 2;
+  const preloadPositionDistance = hasActiveVideo
+    ? Math.abs(input.postVideoIndex - input.activeVideoIndex)
+    : Math.abs(input.postIndex - input.activePostIndex);
+  const isNextVideo = !hasActiveVideo || input.postVideoIndex > input.activeVideoIndex;
   const isWithinEffectivePreloadWindow = isWithinPreloadWindow
-    && (input.isDataSaver ? input.postVideoIndex > input.activeVideoIndex : true)
-    && Math.abs(input.postVideoIndex - input.activeVideoIndex) <= preloadDistance;
+    && (input.isDataSaver ? isNextVideo : true)
+    && preloadPositionDistance <= preloadDistance;
   const isReleased = input.activePostIndex < 0
     || !isWithinEffectivePreloadWindow;
 
