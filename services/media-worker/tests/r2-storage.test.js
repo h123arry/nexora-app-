@@ -49,6 +49,7 @@ test('R2 rendition uploads include the exact content length for streamed PUT bod
   let captured;
   globalThis.fetch = async (_url, options) => {
     captured = options;
+    for await (const _chunk of options.body) { /* consume the stream as a real fetch would */ }
     return new Response(null, { status: 200 });
   };
   try {
