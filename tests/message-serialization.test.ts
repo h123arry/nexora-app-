@@ -173,5 +173,6 @@ describe('NEXORA shared message destinations', () => {
     assert.match(bubble, /onClick=\{openSharedProfile\}/);
     assert.match(bubble, /onClick=\{openSharedLocation\}/);
     assert.doesNotMatch(bubble, /Navigating to post by @|Loading immersive Reel by @|Viewing profile for @|Opening .* in Maps/);
+    assert.doesNotMatch(bubble, /text-pink-400 uppercase tracking-widest|bg-pink-500 (?:animate-ping )?absolute|via-pink-600 to-pink-500/);
   });
 });
