@@ -983,7 +983,9 @@ export default function App() {
     setStudioInitialMedia([]);
   }, [currentUser.id]);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
-  const [creationInitialMode, setCreationInitialMode] = useState<'text' | 'photo' | 'video' | 'reel' | 'voice' | 'poll' | 'pulse' | 'community' | null>(null);
+  const [creationReturnToMenu, setCreationReturnToMenu] = useState(false);
+  const [studioReturnToCreateMenu, setStudioReturnToCreateMenu] = useState(false);
+  const [creationInitialMode, setCreationInitialMode] = useState<'text' | 'photo' | 'video' | 'reel' | 'voice' | 'poll' | 'pulse' | 'community' | 'carousel' | null>(null);
   const [creationInitialTab, setCreationInitialTab] = useState<'feed' | 'story' | 'drafts' | undefined>(undefined);
   const [creationInitialCaption, setCreationInitialCaption] = useState('');
   const [systemSpeed, setSystemSpeed] = useState('1.8ms');
@@ -1060,8 +1062,8 @@ export default function App() {
     }
     if (showAuthChoice) { setShowAuthChoice(false); setPendingAuthAction(null); return true; }
     if (isAiCommandCenterOpen) { setIsAiCommandCenterOpen(false); return true; }
-    if (isNexoraStudioOpen) { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); return true; }
-    if (isCreatePostModalOpen) { setIsCreatePostModalOpen(false); return true; }
+    if (isNexoraStudioOpen) { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); if (studioReturnToCreateMenu) { setStudioReturnToCreateMenu(false); setIsCreateMenuOpen(true); } return true; }
+    if (isCreatePostModalOpen) { setIsCreatePostModalOpen(false); if (creationReturnToMenu) { setCreationReturnToMenu(false); setIsCreateMenuOpen(true); } return true; }
     if (isCreateMenuOpen) { setIsCreateMenuOpen(false); return true; }
     if (isSystemHubOpen) { setIsSystemHubOpen(false); return true; }
     if (isUniversalSearchOpen) { setIsUniversalSearchOpen(false); setUniversalSearchInitialQuery(''); return true; }
@@ -1206,7 +1208,7 @@ export default function App() {
       window.removeEventListener('openUniversalSearch', handleOpenUniversalSearch);
       window.removeEventListener('nexora-view-profile', handleViewProfileEvent);
     };
-  }, [isCreatePostModalOpen, isCreateMenuOpen, isNexoraStudioOpen, isSystemHubOpen, isUniversalSearchOpen, isNavMenuOpen, isLogoutConfirming, showPublicAccountSetup, showAuthChoice, showEmailAuth, showOnboarding, showDiagnosticsOverlay, requiresPublicAccountSetup, viewedUser, historyStack, activeTab]);
+  }, [isCreatePostModalOpen, creationReturnToMenu, studioReturnToCreateMenu, isCreateMenuOpen, isNexoraStudioOpen, isSystemHubOpen, isUniversalSearchOpen, isNavMenuOpen, isLogoutConfirming, showPublicAccountSetup, showAuthChoice, showEmailAuth, showOnboarding, showDiagnosticsOverlay, requiresPublicAccountSetup, viewedUser, historyStack, activeTab]);
 
   // Sync System Hub options to local storage and browser document settings
   useEffect(() => {
@@ -2398,6 +2400,7 @@ export default function App() {
     setCreationInitialMode(null);
     setCreationInitialTab(undefined);
     setCreationInitialCaption('');
+    if (creationReturnToMenu) { setCreationReturnToMenu(false); setIsCreateMenuOpen(true); }
   };
 
   // 11. Determine specific theme CSS configurations dynamically
