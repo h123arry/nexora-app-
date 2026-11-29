@@ -965,7 +965,6 @@ export default function ProfileView({
   const [avatarSourceType, setAvatarSourceType] = useState<'select' | 'webcam' | 'gallery_edit'>('select');
   const [galleryImage, setGalleryImage] = useState<string | null>(null);
   const [avatarZoom, setAvatarZoom] = useState(1.0);
-  const [avatarRotation, setAvatarRotation] = useState(0);
   const [cropPosition, setCropPosition] = useState({ x: 50, y: 50 });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -1046,7 +1045,7 @@ export default function ProfileView({
       setGalleryImage(reader.result);
       setAvatarSourceType('gallery_edit');
       setAvatarZoom(1.0);
-      setAvatarRotation(0);
+      
       setCropPosition({ x: 50, y: 50 });
     };
     reader.onerror = () => {
@@ -1068,7 +1067,7 @@ export default function ProfileView({
         setGalleryImage(dataUrl);
         setAvatarSourceType('gallery_edit');
         setAvatarZoom(1.0);
-        setAvatarRotation(0);
+        
         setCropPosition({ x: 50, y: 50 });
         window.dispatchEvent(new CustomEvent('toast', { detail: '📸 Frame captured! Now crop and zoom your photo.' }));
       }
@@ -1122,7 +1121,7 @@ export default function ProfileView({
             });
             if (isCover) { await onUpdateProfile({ coverImage: uploaded.downloadUrl }); setEditCover(uploaded.downloadUrl); }
             else { await onUpdateProfile({ avatar: uploaded.downloadUrl }); setEditAvatar(uploaded.downloadUrl); }
-            setIsAvatarModalOpen(false); setGalleryImage(null); setAvatarZoom(1); setAvatarRotation(0); setCropPosition({ x: 50, y: 50 });
+            setIsAvatarModalOpen(false); setGalleryImage(null); setAvatarZoom(1);  setCropPosition({ x: 50, y: 50 });
             window.dispatchEvent(new CustomEvent('toast', { detail: isCover ? 'Your cover photo has been uploaded and saved.' : 'Your profile photo has been uploaded and saved.' }));
           } catch (error) {
             const code = (error as { code?: string } | null)?.code;
@@ -1824,7 +1823,7 @@ export default function ProfileView({
               <div className="h-full w-full rounded-none bg-gradient-to-br from-[#25105a] via-[#120d2b] to-[#070914]" />
             )}
             <div className="absolute inset-0 rounded-none bg-gradient-to-b from-black/35 via-transparent to-black/35 pointer-events-none" />
-            {isOwnProfile && <button type="button" onClick={() => { setPhotoEditTarget('cover'); setAvatarSourceType('select'); setGalleryImage(null); setAvatarZoom(1); setAvatarRotation(0); setCropPosition({ x: 50, y: 50 }); setIsAvatarModalOpen(true); }} aria-label="Change cover photo" title="Change cover photo" className="absolute right-3 bottom-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white shadow-lg backdrop-blur-md transition hover:bg-violet-700"><Camera className="h-4 w-4" /></button>}
+            {isOwnProfile && <button type="button" onClick={() => { setPhotoEditTarget('cover'); setAvatarSourceType('select'); setGalleryImage(null); setAvatarZoom(1);  setCropPosition({ x: 50, y: 50 }); setIsAvatarModalOpen(true); }} aria-label="Change cover photo" title="Change cover photo" className="absolute right-3 bottom-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white shadow-lg backdrop-blur-md transition hover:bg-violet-700"><Camera className="h-4 w-4" /></button>}
             <div className="absolute left-4 -bottom-7">
               <div className="relative">
                 {currentUser.hasStory && <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-violet-500 via-violet-400 to-indigo-500 blur-[2px] opacity-75" />}
@@ -1835,7 +1834,7 @@ export default function ProfileView({
                 {isOwnProfile && (
                   <button
                     type="button"
-                    onClick={() => { setPhotoEditTarget('avatar'); setAvatarSourceType('select'); setGalleryImage(null); setAvatarZoom(1); setAvatarRotation(0); setCropPosition({ x: 50, y: 50 }); setIsAvatarModalOpen(true); }}
+                    onClick={() => { setPhotoEditTarget('avatar'); setAvatarSourceType('select'); setGalleryImage(null); setAvatarZoom(1);  setCropPosition({ x: 50, y: 50 }); setIsAvatarModalOpen(true); }}
                     aria-label="Change profile photo"
                     title="Change profile photo"
                     className="absolute bottom-0 right-0 z-30 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#080617] bg-violet-600 text-white shadow-lg transition-colors hover:bg-violet-500 focus-visible:outline-2 focus-visible:outline-violet-200 focus-visible:outline-offset-2"
@@ -3947,7 +3946,7 @@ export default function ProfileView({
                       src={galleryImage}
                       alt="Crop target"
                       className="absolute inset-0 h-full w-full object-cover transition-all duration-75"
-                      style={{ objectPosition: `${cropPosition.x}% ${cropPosition.y}%`, transform: `scale(${avatarZoom}) rotate(${avatarRotation}deg)` }}
+                      style={{ objectPosition: `${cropPosition.x}% ${cropPosition.y}%`, transform: `scale(${avatarZoom})` }}
                     />
                   </div>
 
@@ -3969,17 +3968,6 @@ export default function ProfileView({
                       onChange={(e) => setAvatarZoom(parseFloat(e.target.value))}
                       className="w-full accent-violet-500 bg-zinc-800 rounded-lg appearance-none h-1.5 cursor-pointer"
                     />
-                  </div>
-
-                  {/* Rotate Control */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono text-zinc-400 uppercase">Rotate photo</span>
-                    <button
-                      onClick={() => setAvatarRotation(prev => (prev + 90) % 360)}
-                      className="px-3 py-1.5 bg-white/5 border border-white/10 text-white font-mono text-[9px] uppercase font-bold rounded-lg hover:bg-white/10 cursor-pointer flex items-center gap-1"
-                    >
-                      <RefreshCw className="w-3 h-3 text-violet-400 animate-spin" /> Rotate 90°
-                    </button>
                   </div>
 
                   {/* Action Buttons */}
