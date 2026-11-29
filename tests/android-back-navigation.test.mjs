@@ -87,3 +87,26 @@ test('temporary navigation menu and report dialog support outside dismissal', as
   assert.match(app, /onClick=\{\(\) => \{ setShowAuthChoice\(false\); setPendingAuthAction\(null\); \}\}/);
   assert.match(app, /aria-labelledby="nexora-auth-choice-title"/);
 });
+
+
+test('Create uses distinct capture and gallery entries with a consistent nested Back path', async () => {
+  const app = await read('../src/App.tsx');
+  const composer = await read('../src/components/MediaCreationEngine.tsx');
+  const createStart = app.indexOf('NEXORA CREATE');
+  const createEnd = app.indexOf('NEXORA AI GLOBAL COMMAND CENTER MODAL');
+  assert.notEqual(createStart, -1, 'the global Create menu should exist');
+  assert.notEqual(createEnd, -1, 'the next global surface should follow Create');
+  const createMenu = app.slice(createStart, createEnd);
+
+  assert.match(createMenu, /setCreationInitialMode\('photo'\)/, 'Capture should open the camera');
+  assert.match(createMenu, /setCreationInitialMode\('carousel'\)/, 'Choose media should open the gallery');
+  assert.match(composer, /initialMode\?:[^;]*'carousel'/, 'the composer should accept gallery as an initial mode');
+  assert.match(composer, /initialMode === 'photo' \|\| initialMode === 'reel'/, 'gallery entry must not request camera permission');
+  assert.match(createMenu, /onClick=\{\(\) => \{ setIsNexoraStudioOpen\(true\); \}\}/, 'Studio should open above the Create menu without discarding it');
+  assert.ok(!createMenu.includes('setIsCreateMenuOpen(false); setIsNexoraStudioOpen(true)'), 'opening Studio must preserve the Create parent surface');
+
+  const studioBack = app.indexOf('if (isNexoraStudioOpen)');
+  const composerBack = app.indexOf('if (isCreatePostModalOpen)');
+  const menuBack = app.indexOf('if (isCreateMenuOpen)');
+  assert.ok(studioBack < composerBack && composerBack < menuBack, 'Back should unwind Studio, composer, then Create menu');
+});
