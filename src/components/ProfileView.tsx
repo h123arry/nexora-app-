@@ -3837,21 +3837,21 @@ export default function ProfileView({
                 <div className="flex flex-col gap-2 pt-2">
                   <button
                     onClick={() => {
-                      setAvatarSourceType('webcam');
-                      startWebcam();
+                      fileInputRef.current?.click();
                     }}
                     className="w-full min-h-12 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold tracking-wide transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-violet-950/30"
                   >
-                    <Camera className="w-4 h-4" /> Take Photo
+                    <ImageIcon className="w-4 h-4" /> Choose from gallery
                   </button>
 
                   <button
                     onClick={() => {
-                      fileInputRef.current?.click();
+                      setAvatarSourceType('webcam');
+                      startWebcam();
                     }}
                     className="w-full min-h-12 rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-zinc-100 text-sm font-semibold tracking-wide transition-all cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <ImageIcon className="w-4 h-4" /> Choose from your photos
+                    <Camera className="w-4 h-4" /> Take a photo
                   </button>
 
                   <button
