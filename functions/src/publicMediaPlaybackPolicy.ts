@@ -12,11 +12,9 @@ export function safeVideoRenditions(value: unknown, ownerId: string, mediaAssetI
   }).sort((a, b) => a.height - b.height);
 }
 
-export function chooseVideoRendition(renditions: Array<{ height: number; path: string }>) {
-  return renditions.find(item => item.height === 720)
-    || renditions.filter(item => item.height <= 720).at(-1)
-    || renditions[0]
-    || null;
+export function chooseVideoRendition(renditions: Array<{ height: number; path: string }>, preference: 'low' | 'balanced' | 'high' = 'balanced') {
+  const maximumHeight = preference === 'low' ? 360 : preference === 'high' ? 1080 : 720;
+  return renditions.filter(item => item.height <= maximumHeight).at(-1) || renditions[0] || null;
 }
 
 export function canResolvePublicPostMedia(
