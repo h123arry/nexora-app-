@@ -112,6 +112,29 @@ export default function MessageBubble({
     catch { window.dispatchEvent(new CustomEvent('toast', { detail: 'Could not copy this message on this device.' })); }
     onToggleContextMenu(null);
   };
+  const sharedData = message.customMediaData && typeof message.customMediaData === 'object' ? message.customMediaData as Record<string, unknown> : {};
+  const openSharedPost = () => {
+    const postId = [sharedData.postId, sharedData.id, sharedData.targetId].find(value => typeof value === 'string' && value.trim());
+    if (typeof postId === 'string') {
+      window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'feed' } }));
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId } })), 100);
+      return;
+    }
+    window.dispatchEvent(new CustomEvent('toast', { detail: 'This shared post does not include its original link.' }));
+  };
+  const openSharedProfile = () => {
+    const profileTarget = [sharedData.userId, sharedData.creatorId, sharedData.username, sharedData.creatorUsername].find(value => typeof value === 'string' && value.trim());
+    if (typeof profileTarget === 'string') { window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userIdOrUsername: profileTarget } })); return; }
+    window.dispatchEvent(new CustomEvent('toast', { detail: 'This shared profile does not include its account link.' }));
+  };
+  const openSharedLocation = () => {
+    const latitude = Number(sharedData.latitude); const longitude = Number(sharedData.longitude);
+    const hasCoordinates = Number.isFinite(latitude) && Number.isFinite(longitude) && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+    const address = [sharedData.locationName, sharedData.address].filter(value => typeof value === 'string' && value.trim()).join(', ');
+    const query = hasCoordinates ? String(latitude) + ',' + String(longitude) : address;
+    if (!query) { window.dispatchEvent(new CustomEvent('toast', { detail: 'This shared location does not include a map destination.' })); return; }
+    window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query), '_blank', 'noopener,noreferrer');
+  };
   const attemptedMediaPathRef = useRef('');
   useEffect(() => () => {
     if (privateVoiceUrl) URL.revokeObjectURL(privateVoiceUrl);
@@ -303,13 +326,13 @@ export default function MessageBubble({
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-lg bg-gradient-to-tr from-violet-600 via-pink-600 to-pink-500 flex items-center justify-center text-white text-[9px] shrink-0 font-bold uppercase tracking-wider">
+                  <div className="w-10 h-10 rounded-lg bg-gradient-to-tr from-[#7138FF] via-[#392079] to-[#111026] flex items-center justify-center text-white text-[9px] shrink-0 font-bold uppercase tracking-wider">
                     TXT
                   </div>
                 )}
                 <div className="min-w-0 flex-1 leading-tight text-left">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[8px] font-mono font-black text-pink-400 uppercase tracking-widest">⚡ STORY REPLY</span>
+                    <span className="text-[8px] font-mono font-black text-violet-200 uppercase tracking-widest">⚡ STORY REPLY</span>
                     <span className="text-[8px] text-zinc-500 font-mono">@{message.customMediaData.creatorUsername}</span>
                   </div>
                   <p className="text-[10px] text-zinc-300 truncate mt-0.5 max-w-[200px] italic">
@@ -345,7 +368,7 @@ export default function MessageBubble({
                 <p className="rounded-lg border border-[var(--nx-edge)] bg-black/20 px-3 py-2 text-xs text-[var(--nx-muted)]">This older voice message has no stored audio file.</p>
               )
             ) : message.customMediaType === 'sticker' && message.customMediaData?.emoji ? (
-              <div className="my-1 flex min-h-28 min-w-28 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/15 via-indigo-950/35 to-fuchsia-500/10 p-4" role="img" aria-label={message.customMediaData.label || 'Sticker'}>
+              <div className="my-1 flex min-h-28 min-w-28 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/15 via-indigo-950/35 to-violet-500/10 p-4" role="img" aria-label={message.customMediaData.label || 'Sticker'}>
                 <span className="select-none text-7xl drop-shadow-[0_5px_12px_rgba(0,0,0,0.35)]">{message.customMediaData.emoji}</span>
               </div>
             ) : message.mediaStoragePath && message.mediaType ? (
@@ -375,9 +398,7 @@ export default function MessageBubble({
             ) : message.customMediaType === 'share_post' && message.customMediaData ? (
               <div 
                 className="mb-1 p-3 rounded-2xl bg-black/40 hover:bg-black/60 border border-white/10 flex flex-col gap-2 cursor-pointer transition-all max-w-[280px]"
-                onClick={() => {
-                  window.dispatchEvent(new CustomEvent('toast', { detail: `🔍 Navigating to post by @${message.customMediaData?.creatorUsername}` }));
-                }}
+                onClick={openSharedPost}
               >
                 <div className="flex items-center gap-2">
                   <div className="w-5 h-5 rounded-full bg-violet-600 flex items-center justify-center text-[8px] font-black font-mono">
@@ -396,7 +417,7 @@ export default function MessageBubble({
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-full h-24 rounded-xl bg-gradient-to-tr from-violet-900/40 via-[#100b2b] to-pink-900/25 flex items-center justify-center border border-white/10">
+                  <div className="w-full h-24 rounded-xl bg-gradient-to-tr from-[#191333] via-[#100b2b] to-[#070611] flex items-center justify-center border border-white/10">
                     <span className="text-[10px] font-mono text-violet-400">📝 No Image Preview</span>
                   </div>
                 )}
@@ -409,14 +430,12 @@ export default function MessageBubble({
               </div>
             ) : message.customMediaType === 'share_reel' && message.customMediaData ? (
               <div 
-                className="mb-1 p-3 rounded-2xl bg-[#090518] hover:bg-[#120a2e] border border-pink-500/20 flex flex-col gap-2 cursor-pointer transition-all max-w-[240px]"
-                onClick={() => {
-                  window.dispatchEvent(new CustomEvent('toast', { detail: `📹 Loading immersive Reel by @${message.customMediaData?.creatorUsername}` }));
-                }}
+                className="mb-1 p-3 rounded-2xl bg-[#090518] hover:bg-[#120a2e] border border-violet-300/15 flex flex-col gap-2 cursor-pointer transition-all max-w-[240px]"
+                onClick={openSharedPost}
               >
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-pink-500 animate-pulse" />
-                  <span className="text-[9px] font-mono font-black text-pink-400 uppercase tracking-widest">⚡ Shared Reel</span>
+                  <span className="w-2 h-2 rounded-full bg-violet-400/80 animate-pulse" />
+                  <span className="text-[9px] font-mono font-black text-violet-200 uppercase tracking-widest">⚡ Shared Reel</span>
                 </div>
                 {message.customMediaData.mediaUrl ? (
                   <div className="relative rounded-xl overflow-hidden border border-white/10 aspect-3/4">
@@ -433,8 +452,8 @@ export default function MessageBubble({
                     </div>
                   </div>
                 ) : (
-                  <div className="w-full h-32 rounded-xl bg-gradient-to-tr from-pink-950/40 via-[#100b2b] to-violet-950/25 flex items-center justify-center border border-pink-500/10">
-                    <Play className="w-6 h-6 text-pink-500 animate-pulse" />
+                  <div className="w-full h-32 rounded-xl bg-gradient-to-tr from-[#17122D] via-[#100b2b] to-[#070611] flex items-center justify-center border border-violet-300/10">
+                    <Play className="w-6 h-6 text-violet-300" />
                   </div>
                 )}
                 <p className="text-[10px] text-zinc-300 line-clamp-1 text-left">
@@ -444,9 +463,7 @@ export default function MessageBubble({
             ) : message.customMediaType === 'share_profile' && message.customMediaData ? (
               <div 
                 className="mb-1 p-3 rounded-2xl bg-[#0b0825] hover:bg-[#130f3c] border border-white/10 flex flex-col gap-3 items-center cursor-pointer transition-all max-w-[240px]"
-                onClick={() => {
-                  window.dispatchEvent(new CustomEvent('toast', { detail: `👤 Viewing profile for @${message.customMediaData?.username}` }));
-                }}
+                onClick={openSharedProfile}
               >
                 <div className="text-center">
                   <img 
@@ -468,9 +485,7 @@ export default function MessageBubble({
             ) : message.customMediaType === 'share_location' && message.customMediaData ? (
               <div 
                 className="mb-1 p-3 rounded-2xl bg-zinc-950 hover:bg-zinc-900 border border-white/10 flex flex-col gap-2 cursor-pointer transition-all max-w-[240px]"
-                onClick={() => {
-                  window.dispatchEvent(new CustomEvent('toast', { detail: `📍 Opening ${message.customMediaData?.locationName} in Maps` }));
-                }}
+                onClick={openSharedLocation}
               >
                 <div className="flex items-center gap-1.5">
                   <div className="p-1 rounded bg-violet-500/20 text-violet-400">
@@ -483,8 +498,8 @@ export default function MessageBubble({
                 </div>
                 <div className="w-full h-20 rounded-xl bg-violet-950/20 border border-white/10 flex flex-col items-center justify-center relative overflow-hidden select-none">
                   <div className="absolute inset-0 opacity-10 bg-[linear-gradient(to_right,#808080_1px,transparent_1px),linear-gradient(to_bottom,#808080_1px,transparent_1px)] bg-[size:10px_10px]" />
-                  <div className="w-2.5 h-2.5 rounded-full bg-pink-500 animate-ping absolute" />
-                  <div className="w-2 h-2 rounded-full bg-pink-500 absolute" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-violet-400/80 animate-ping absolute" />
+                  <div className="w-2 h-2 rounded-full bg-violet-400/80 absolute" />
                   <span className="text-[8px] font-mono text-violet-400 mt-6 z-10 font-bold uppercase tracking-widest">
                     GPS LOCKED: {message.customMediaData.latitude}, {message.customMediaData.longitude}
                   </span>
