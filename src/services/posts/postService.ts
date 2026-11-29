@@ -53,7 +53,7 @@ export async function getPublicPostById(postId: string): Promise<Post | null> {
   if (!postId || postId.length > 150 || postId.includes('/')) return null;
   try {
     const snapshot = await getDoc(doc(db, path, postId));
-    if (!snapshot.exists() || snapshot.get('audience') !== 'public') return null;
+    if (!snapshot.exists() || snapshot.get('audience') !== 'public' || snapshot.get('isArchived') === true || snapshot.get('isDraft') === true) return null;
     const post = { id: snapshot.id, ...snapshot.data() } as Post;
     cacheManager.setPost(post.id, post);
     return post;
