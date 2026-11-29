@@ -292,6 +292,13 @@ export default function ExploreView({
           : searchFilterType === 'communities' ? directoryEntryCount
             : searchPeople.length + filteredPosts.length + filteredVideos.length + directoryEntryCount;
 
+  const openFeedPost = (postId: string) => {
+    if (!postId) return;
+    setSelectedTag(null);
+    setActiveTab('feed');
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId } })), 100);
+  };
+
   return (
     <div id="explore-view-master-panel" className="nx-page-shell space-y-5 pb-12 max-w-5xl mx-auto px-4 sm:px-6">
       
@@ -452,7 +459,7 @@ export default function ExploreView({
                       <button key={hit.id} type="button" onClick={() => {
                         if (hit.kind === 'person') onViewProfile?.(hit.targetId);
                         else if (hit.kind === 'hashtag') setSelectedTag(hit.targetId);
-                        else if (hit.kind === 'post' || hit.kind === 'video') setActiveTab('feed');
+                        else if (hit.kind === 'post' || hit.kind === 'video') openFeedPost(hit.targetId);
                         else if (hit.kind === 'live') setActiveTab('live');
                         else setActiveTab('communities');
                       }} className="nx-soft-card min-h-24 p-3 text-left transition-colors hover:border-violet-400/40">
@@ -552,6 +559,7 @@ export default function ExploreView({
                           <span className="text-[9px] font-mono text-violet-400 bg-violet-600/10 px-2 py-0.5 rounded-full border border-white/10">Post</span>
                         </div>
                         <p className="text-xs text-zinc-200 leading-relaxed font-sans">{post.content}</p>
+                        <button type="button" onClick={() => openFeedPost(post.id)} className="min-h-9 rounded-lg border border-violet-300/20 bg-violet-500/10 px-3 text-[10px] font-semibold text-violet-200 transition-colors hover:bg-violet-500/20">Open post</button>
                         {post.tags && post.tags.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 pt-1">
                             {post.tags.map(t => (
@@ -599,10 +607,7 @@ export default function ExploreView({
                           </div>
                         </div>
                         <button 
-                          onClick={() => {
-                            setSelectedTag(null);
-                            setActiveTab('feed');
-                          }}
+                          onClick={() => openFeedPost(video.id)}
                           className="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-[10px] font-mono font-bold uppercase transition-all shrink-0 cursor-pointer shadow-md"
                         >
                           Watch
@@ -698,7 +703,7 @@ export default function ExploreView({
           <div className="nx-surface rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm text-left">
             <div className="flex items-center justify-between border-b border-white/5 pb-3">
               <h3 className="text-sm font-sans font-semibold text-white flex items-center gap-2">
-                <Flame className="w-4 h-4 text-pink-500" /> Trending topics
+                <Flame className="w-4 h-4 text-violet-300" /> Trending topics
               </h3>
               <button 
                 onClick={() => setShowAllPulse(!showAllPulse)} 
@@ -788,11 +793,7 @@ export default function ExploreView({
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
                 {discoveryPosts.map(post => (
-                  <button key={post.id} type="button" onClick={() => {
-                    const topic = post.tags?.[0] || null;
-                    setSelectedTag(topic);
-                    setActiveTab('feed');
-                  }} aria-label={`Open post by @${post.username}`}
+                  <button key={post.id} type="button" onClick={() => openFeedPost(post.id)} aria-label={`Open post by @${post.username}`}
                     className="group relative aspect-[4/5] min-w-0 overflow-hidden rounded-xl bg-[#0B1424] text-left focus-visible:outline-2 focus-visible:outline-violet-300">
                     {post.image ? (
                       <img src={post.image} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" />
