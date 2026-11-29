@@ -631,7 +631,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
           {!isOwnPost && typeof post.views === 'number' && Number.isFinite(post.views) && post.views >= 0 && (
             <div className="pointer-events-none absolute bottom-3 left-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
               <Eye className="h-3.5 w-3.5 text-violet-200" />
-              <span>{post.views.toLocaleString()} views</span>
+              <span>{post.views.toLocaleString()}</span>
             </div>
           )}
         </div>
@@ -803,8 +803,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
             <div className="min-w-11 min-h-11 px-1 flex flex-col items-center justify-center gap-1 text-violet-200" aria-label={`${(post.views || 0).toLocaleString()} views`}>
               <Eye className="w-5 h-5" />
               <span className="text-[10px] font-mono font-bold">{(post.views || 0).toLocaleString()}</span>
-              <span className="text-[8px] font-mono text-zinc-400">Views</span>
-            </div>
+                          </div>
 
             {/* Repost */}
             <button
