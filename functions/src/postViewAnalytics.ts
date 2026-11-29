@@ -160,6 +160,6 @@ export const getPostViewAnalytics = onCall({ maxInstances: 10 }, async request =
     days,
     totalViews: Number.isSafeInteger(totalViews) && (totalViews as number) >= 0 ? totalViews as number : 0,
     points,
-    source: 'server_recorded_daily_text_post_views',
+    source: 'server_recorded_daily_post_views',
   };
 });
