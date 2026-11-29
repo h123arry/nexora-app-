@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { getVideoPreloadPlan, shouldLoadVideoPoster } from '../src/utils/videoPreloadPolicy';
+import { getVideoQualityPreference } from '../src/utils/videoQualityPolicy';
 
 const base = {
   isVideo: true,
@@ -251,4 +252,13 @@ test('Data Saver preloads only the next video and uses metadata-only preparation
     isReleased: true,
     preloadMode: 'none',
   });
+});
+
+
+test('video quality follows Data Saver and real connection capability', () => {
+  assert.equal(getVideoQualityPreference({ dataSaver: true, effectiveType: '4g', downlink: 20 }), 'low');
+  assert.equal(getVideoQualityPreference({ effectiveType: '3g', downlink: 5 }), 'low');
+  assert.equal(getVideoQualityPreference({ effectiveType: '4g', downlink: 4 }), 'balanced');
+  assert.equal(getVideoQualityPreference({ isWifi: true, effectiveType: '4g' }), 'high');
+  assert.equal(getVideoQualityPreference({ downlink: 10 }), 'high');
 });
