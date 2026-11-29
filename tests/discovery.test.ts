@@ -311,6 +311,6 @@ describe('feed deep-link post resolution', () => {
     assert.ok(feed.includes('getPublicPostById(postId)'));
     assert.ok(feed.includes("setFeedTab('posts')"));
     assert.ok(feed.includes('setLocalPosts(previous => [normalized, ...previous.filter(item => item.id !== postId)])'));
-    assert.ok(feed.includes("new CustomEvent('nexora-open-post'"));
+    assert.ok(feed.includes("window.addEventListener('nexora-open-post'"));
   });
 });
