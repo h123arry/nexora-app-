@@ -104,3 +104,24 @@ test('profile grid keeps the Midnight Luxury identity and opens cleanly on touch
   assert.ok(grid.includes('md:group-hover:opacity-100'), 'hover statistics should not stick over tapped mobile tiles');
   assert.ok(grid.includes('pointer-events-none absolute inset-0'), 'the statistics overlay must not intercept tile taps');
 });
+
+
+test('Create choices preserve their origin and gallery opens without requesting camera access', async () => {
+  const app = await read('../src/App.tsx');
+  const composer = await read('../src/components/MediaCreationEngine.tsx');
+  const start = app.indexOf('NEXORA CREATE');
+  const end = app.indexOf('NEXORA AI GLOBAL COMMAND CENTER MODAL', start);
+  assert.ok(start >= 0 && end > start, 'Create menu boundaries should exist');
+  const menu = app.slice(start, end);
+  assert.match(menu, /setCreationInitialMode\('photo'\)/, 'Capture opens camera mode');
+  assert.match(menu, /setCreationInitialMode\('carousel'\)/, 'Choose media opens gallery mode');
+  assert.match(composer, /initialMode\?:[^;]*'carousel'/, 'gallery is an accepted initial mode');
+  assert.match(composer, /initialMode === 'photo' \|\| initialMode === 'reel'/, 'gallery does not request camera permission');
+  assert.match(menu, /setCreationReturnToMenu\(true\)/, 'format choices remember the Create parent');
+  assert.match(app, /if \(creationReturnToMenu\) \{ setCreationReturnToMenu\(false\); setIsCreateMenuOpen\(true\); \}/);
+  assert.match(menu, /setStudioReturnToCreateMenu\(true\)/, 'Studio records its parent Create surface');
+  assert.match(app, /if \(studioReturnToCreateMenu\) \{ setStudioReturnToCreateMenu\(false\); setIsCreateMenuOpen\(true\); \}/);
+  assert.match(app, /setCreationReturnToMenu\(false\);\s*setPosts\(previous =>/);
+  assert.match(app, /const storyId = await \(file/);
+  assert.match(app, /setCreationReturnToMenu\(false\);\s*return storyId/);
+});
