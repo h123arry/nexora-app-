@@ -269,6 +269,8 @@ test('settings opens on a calm premium home and uses a mobile-first section flow
   assert.ok(settings.includes("initialSection = 'home'"));
   assert.ok(settings.includes("activeSection === 'home'"));
   assert.ok(settings.includes('Your experience'));
+  assert.ok(settings.includes('Data & media'));
+  assert.ok(settings.includes("activeSection === 'data'"));
   assert.ok(settings.includes('Security & support'));
   assert.ok(settings.includes('All settings'));
   assert.ok(!settings.includes('md:grid-cols-3'));
