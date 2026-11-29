@@ -1071,18 +1071,20 @@ export default function App() {
     if (showOnboarding) { completeOnboarding(); return true; }
     if (showDiagnosticsOverlay) { setShowDiagnosticsOverlay(false); return true; }
 
-    // 4. Return from viewed profile / nested user screen
-    if (viewedUser !== null) {
-      setViewedUser(null);
-      return true;
-    }
-
-    // 5. Navigation Stack History (Return through previous screens)
+    // 4. Restore the exact previous route first. This matters when a member
+    // opens another member's profile from an already-viewed profile.
     if (historyStack.length > 0) {
       const lastState = historyStack[historyStack.length - 1];
       setHistoryStack(prev => prev.slice(0, prev.length - 1));
       setActiveTab(lastState.tab);
       setViewedUser(lastState.viewedUser);
+      return true;
+    }
+
+    // 5. A profile opened without a prior in-app route falls back to the
+    // signed-in user's own profile before leaving the profile area.
+    if (viewedUser !== null) {
+      setViewedUser(null);
       return true;
     }
 
