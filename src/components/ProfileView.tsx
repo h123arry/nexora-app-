@@ -420,9 +420,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                     </div>
                   </div>
                   
-                  <p className="text-[10px] text-left text-zinc-300 italic truncate font-sans max-w-full">
-                    "{post.voiceTranscript || post.content}"
-                  </p>
+                  <div className="h-2" aria-hidden="true" />
                 </div>
               ) : (
                 <div className="h-full w-full bg-[#080713]" aria-hidden="true" />
@@ -3842,7 +3840,7 @@ export default function ProfileView({
                       setAvatarSourceType('webcam');
                       startWebcam();
                     }}
-                    className="w-full py-3 bg-violet-600 hover:bg-violet-500 text-white font-mono text-[11px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full min-h-12 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold tracking-wide transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-violet-950/30"
                   >
                     <Camera className="w-4 h-4" /> Take Photo
                   </button>
@@ -3851,14 +3849,21 @@ export default function ProfileView({
                     onClick={() => {
                       fileInputRef.current?.click();
                     }}
-                    className="w-full py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 font-mono text-[11px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full min-h-12 rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-zinc-100 text-sm font-semibold tracking-wide transition-all cursor-pointer flex items-center justify-center gap-2"
                   >
                     <ImageIcon className="w-4 h-4" /> Choose from your photos
                   </button>
 
                   <button
                     onClick={async () => {
-                      if (isSavingProfile) return;
+                      if (isSavingProfile || isSavingCoverPhoto) return;
+                      if (photoEditTarget === 'cover') {
+                        setIsSavingCoverPhoto(true);
+                        try { await onUpdateProfile({ coverImage: '' }); setEditCover(''); setIsAvatarModalOpen(false); setGalleryImage(null); window.dispatchEvent(new CustomEvent('toast', { detail: 'Cover photo removed.' })); }
+                        catch { window.dispatchEvent(new CustomEvent('toast', { detail: 'NEXORA could not remove your cover photo. Please try again.' })); }
+                        finally { setIsSavingCoverPhoto(false); }
+                        return;
+                      }
                       setIsSavingProfile(true);
                       try {
                         const fallbackAvatar = getDefaultAvatar(editName || editUsername);
@@ -3875,14 +3880,14 @@ export default function ProfileView({
                     }}
                     className="w-full py-3 bg-red-950/40 hover:bg-red-900/50 border border-red-900/25 text-red-400 font-mono text-[11px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <Trash2 className="w-4 h-4" /> Remove photo
+                    <Trash2 className="w-4 h-4" /> {photoEditTarget === 'cover' ? 'Remove cover photo' : 'Remove profile photo'}
                   </button>
 
                   <button
                     onClick={() => {
                       setIsAvatarModalOpen(false);
                     }}
-                    className="w-full py-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 font-mono text-[11px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer"
+                    className="w-full min-h-11 rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] text-zinc-300 text-sm font-medium transition-all cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -3990,10 +3995,10 @@ export default function ProfileView({
                     </button>
                     <button
                       onClick={handleSaveCroppedAvatar}
-                      disabled={isSavingProfile}
+                      disabled={isSavingProfile || isSavingCoverPhoto}
                       className="flex-1 py-2.5 bg-linear-to-r from-violet-600 to-violet-500 hover:brightness-110 text-white font-mono text-[10px] font-black uppercase rounded-lg transition-all cursor-pointer disabled:cursor-wait disabled:opacity-60"
                     >
-                      {isSavingProfile ? 'Uploading…' : 'Upload & Save Photo'}
+                      {isSavingProfile || isSavingCoverPhoto ? 'Uploading…' : photoEditTarget === 'cover' ? 'Save cover photo' : 'Save profile photo'}
                     </button>
                   </div>
                 </div>
