@@ -16,16 +16,36 @@ export function mergePendingActions(
   latestQueue: PendingAction[],
 ): PendingAction[] {
   const initialById = new Map(initialQueue.map(item => [item.id, item]));
-  const failedIds = new Set(failedActions.map(item => item.id));
-  const pendingDuringFlush = latestQueue.filter(item => {
-    const initial = initialById.get(item.id);
-    return !initial || item.timestamp > initial.timestamp || failedIds.has(item.id);
-  });
+  const failedById = new Map(failedActions.map(item => [item.id, item]));
   const mergedQueue = new Map<string, PendingAction>();
-  [...failedActions, ...pendingDuringFlush].forEach(item => mergedQueue.set(item.id, item));
+
+  for (const latest of latestQueue) {
+    const initial = initialById.get(latest.id);
+    const failed = failedById.get(latest.id);
+    const wasAddedDuringFlush = !initial;
+    const wasUpdatedDuringFlush = Boolean(initial && latest.timestamp > initial.timestamp);
+
+    if (wasAddedDuringFlush || wasUpdatedDuringFlush) {
+      // Preserve edits made during the flush, but carry forward the retry
+      // count from the failed attempt for the same action.
+      mergedQueue.set(latest.id, failed
+        ? { ...latest, retryCount: failed.retryCount }
+        : latest);
+    } else if (failed) {
+      // The unchanged snapshot must not overwrite the incremented retry count.
+      mergedQueue.set(latest.id, failed);
+    }
+    // Successful unchanged snapshot entries are intentionally removed.
+  }
+
+  // A failed action must survive even if another part of the app removed it
+  // from the live queue while the original snapshot was being processed.
+  for (const failed of failedActions) {
+    if (!mergedQueue.has(failed.id)) mergedQueue.set(failed.id, failed);
+  }
+
   return [...mergedQueue.values()];
 }
-
 
 /** Retain failed work indefinitely; retry limits must never delete user data. */
 export function retainFailedAction(action: PendingAction): PendingAction {
