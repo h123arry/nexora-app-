@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { getNearestMediaIndex, resolvePreservedMediaIndex } from '../src/utils/immersiveMediaViewerPolicy';
 
 test('preserves the currently viewed post when creator posts reorder', () => {
