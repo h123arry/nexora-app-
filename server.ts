@@ -171,7 +171,14 @@ app.get('/s/post/:postId', async (req, res) => {
     const snapshot = await serverDb.collection('posts').doc(postId).get();
     if (!snapshot.exists) return res.status(404).type('text').send('Post not found');
     const post = snapshot.data() || {};
-    if (post.audience !== 'public' || post.isArchived === true || post.isDraft === true) {
+    const hiddenStatuses = new Set(['deleted', 'hidden', 'removed', 'rejected', 'restricted', 'draft', 'private', 'suspended']);
+    const moderationStatuses = new Set(['deleted', 'hidden', 'rejected', 'restricted', 'removed', 'suspended']);
+    if (
+      post.audience !== 'public' || post.isArchived === true || post.isDraft === true
+      || post.deleted === true || post.isDeleted === true || post.hidden === true
+      || hiddenStatuses.has(String(post.status || '').toLowerCase())
+      || moderationStatuses.has(String(post.moderationStatus || '').toLowerCase())
+    ) {
       return res.status(404).type('text').send('Post not found');
     }
     const author = typeof post.name === 'string' && post.name.trim() ? post.name.trim().slice(0, 70) : 'A NEXORA creator';
