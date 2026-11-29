@@ -87,3 +87,14 @@ test('temporary navigation menu and report dialog support outside dismissal', as
   assert.match(app, /onClick=\{\(\) => \{ setShowAuthChoice\(false\); setPendingAuthAction\(null\); \}\}/);
   assert.match(app, /aria-labelledby="nexora-auth-choice-title"/);
 });
+
+
+test('Back restores the exact previous nested profile before falling back to the own profile', async () => {
+  const app = await read('../src/App.tsx');
+  const historyRestore = app.indexOf('if (historyStack.length > 0)');
+  const viewedProfileFallback = app.indexOf('if (viewedUser !== null)');
+  assert.notEqual(historyRestore, -1);
+  assert.notEqual(viewedProfileFallback, -1);
+  assert.ok(historyRestore < viewedProfileFallback, 'nested profile history must be restored before clearing the viewed profile');
+  assert.match(app, /setViewedUser\(lastState\.viewedUser\)/);
+});
