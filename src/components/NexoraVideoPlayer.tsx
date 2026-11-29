@@ -187,7 +187,13 @@ export default function NexoraVideoPlayer({
   const [qualityPreference, setQualityPreference] = useState<VideoQualityPreference>(readQualityPreference);
   useEffect(() => {
     const connection = typeof navigator !== 'undefined' ? (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection : undefined;
-    const updateQuality = () => setQualityPreference(readQualityPreference());
+    const updateQuality = () => {
+      const activeVideo = videoRef.current;
+      // Never replace a source while a viewer is watching or has paused mid-video.
+      // Apply a changed network preference at the next untouched playback start.
+      if (activeVideo && (!activeVideo.paused || activeVideo.currentTime > 0.25)) return;
+      setQualityPreference(readQualityPreference());
+    };
     connection?.addEventListener?.('change', updateQuality);
     window.addEventListener('nexora-data-saver-change', updateQuality);
     window.addEventListener('storage', updateQuality);
