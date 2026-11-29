@@ -24,3 +24,10 @@ test('snaps to the nearest full-screen page and clamps to available posts', () =
   assert.equal(getNearestMediaIndex(9000, 800, 4), 3);
   assert.equal(getNearestMediaIndex(200, 0, 4), 0);
 });
+
+
+test('profile immersive viewer uses restrained violet instead of pink for like actions', async () => {
+  const viewer = await readFile(new URL('../src/components/ImmersiveVideoViewer.tsx', import.meta.url), 'utf8');
+  assert.ok(viewer.includes("c.isLikedByUser ? 'text-violet-200' : 'text-violet-400/50'"));
+  assert.ok(!viewer.includes('hover:text-pink-400'));
+});
