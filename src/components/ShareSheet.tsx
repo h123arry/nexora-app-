@@ -73,7 +73,7 @@ export default function ShareSheet({
 
   if (!isOpen) return null;
 
-  const shareUrl = `${window.location.origin}/post/${post?.id || 'feed'}`;
+  const shareUrl = `${window.location.origin}/s/post/${post?.id || 'feed'}`;
 
   const handleToggleSelectRecipient = (chatId: string) => {
     setSelectedRecipients(prev => 
@@ -303,20 +303,24 @@ export default function ShareSheet({
     },
     { 
       id: 'system', 
-      name: 'More...', 
+      name: 'Share to apps', 
       bg: 'bg-zinc-800/80 hover:bg-zinc-700 border-zinc-700 text-zinc-200',
       icon: <Share2 className="w-5 h-5" />,
       action: async () => {
-        if (navigator.share) {
-          try {
-            await navigator.share({
-              title: post?.name ? `${post.name}'s Post on Nexora` : 'Nexora Post',
-              text: post?.content || 'Check out this post on Nexora.',
-              url: shareUrl,
-            });
-          } catch (err) {}
-        } else {
+        if (!navigator.share) {
           handleCopyLink();
+          return;
+        }
+        try {
+          await navigator.share({
+            title: post?.name ? `${post.name}'s post on NEXORA` : 'A post on NEXORA',
+            text: post?.content || 'Discover this post on NEXORA.',
+            url: shareUrl,
+          });
+        } catch (error) {
+          if (!(error instanceof Error && error.name === 'AbortError')) {
+            window.dispatchEvent(new CustomEvent('toast', { detail: 'Sharing is unavailable right now. You can still copy the link.' }));
+          }
         }
       }
     }
