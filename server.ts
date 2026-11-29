@@ -17,6 +17,7 @@ import { setPublicPostCommentReplyLike } from './server/postCommentReactions';
 import { setCreatorFollowStateForUser, SocialFollowError } from './server/socialFollow';
 import { evaluateProfileIdentityCooldown } from './server/profileIdentityPolicy';
 import { createPublicProfileProjection } from './src/services/firebase/publicProfileProjection';
+import { buildPostSharePreviewHtml } from './server/sharePreview';
 import { resolveServerFirebaseConfig } from './server/runtimeConfig';
 import { isAllowedApiOrigin, parseAllowedApiOrigins } from './server/corsPolicy';
 import { shapeWorldPulseAiContext } from './server/vohPulseContext';
@@ -158,6 +159,78 @@ const firebaseAdminApp = getApps().find(candidate => candidate.name === 'nexora-
     : initializeApp({ credential: getFirebaseAdminCredential(), projectId: firebaseProjectId }, 'nexora-api'));
 const serverDb = getFirestore(firebaseAdminApp, firestoreDatabaseId);
 const mediaBucket = firebaseStorageBucket ? getStorage(firebaseAdminApp).bucket(firebaseStorageBucket) : null;
+
+// Public, crawler-readable post previews. The /s route is intentionally separate
+// from the SPA route so social crawlers receive metadata before any JavaScript runs.
+app.get('/s/post/:postId', async (req, res) => {
+  const postId = typeof req.params.postId === 'string' ? req.params.postId : '';
+  if (!postId || postId.length > 150 || postId.includes('/')) {
+    return res.status(404).type('text').send('Post not found');
+  }
+  try {
+    const snapshot = await serverDb.collection('posts').doc(postId).get();
+    if (!snapshot.exists) return res.status(404).type('text').send('Post not found');
+    const post = snapshot.data() || {};
+    const hiddenStatuses = new Set(['deleted', 'hidden', 'removed', 'rejected', 'restricted', 'draft', 'private', 'suspended']);
+    const moderationStatuses = new Set(['deleted', 'hidden', 'rejected', 'restricted', 'removed', 'suspended']);
+    if (
+      post.audience !== 'public' || post.isArchived === true || post.isDraft === true
+      || post.deleted === true || post.isDeleted === true || post.hidden === true
+      || hiddenStatuses.has(String(post.status || '').toLowerCase())
+      || moderationStatuses.has(String(post.moderationStatus || '').toLowerCase())
+    ) {
+      return res.status(404).type('text').send('Post not found');
+    }
+    const author = typeof post.name === 'string' && post.name.trim() ? post.name.trim().slice(0, 70) : 'A NEXORA creator';
+    const body = typeof post.content === 'string' ? post.content.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
+    const description = body.slice(0, 240) || 'Discover conversations, creators and communities on NEXORA.';
+    const title = author + ' on NEXORA';
+    const mediaType = String(post.mediaType || post.type || '').toLowerCase();
+    const isVideo = !!post.videoUrl || mediaType === 'video' || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(String(post.media || ''));
+    const imageCandidates = isVideo
+      ? [post.videoThumbnailUrl, post.posterUrl, post.thumbnailUrl, post.thumbnail, post.image, Array.isArray(post.images) ? post.images[0] : '', post.avatar]
+      : [post.image, Array.isArray(post.images) ? post.images[0] : '', post.thumbnailUrl, post.thumbnail, post.avatar];
+    const media = imageCandidates.find((candidate: unknown) => typeof candidate === 'string' && candidate.startsWith('https://')) || '';
+    const destinationUrl = 'https://nexoraapp.com.ng/?tab=feed&post=' + encodeURIComponent(postId);
+    const shareUrl = 'https://nexoraapp.com.ng/s/post/' + encodeURIComponent(postId);
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+    res.type('html').send(buildPostSharePreviewHtml({ postId, title, description, imageUrl: media, shareUrl, destinationUrl }));
+  } catch (error) {
+    console.error('post_share_preview_failed', { postId, message: error instanceof Error ? error.message : 'unknown_error' });
+    res.status(503).type('text').send('Post preview temporarily unavailable');
+  }
+});
+
+app.get('/s/profile/:username', async (req, res) => {
+  const username = String(req.params.username || '').replace(/^@/, '').trim().toLowerCase();
+  if (!username || username.length > 80 || !/^[a-z0-9._-]+$/.test(username)) {
+    return res.status(404).type('text').send('Profile not found');
+  }
+  try {
+    const snapshot = await serverDb.collection('publicProfiles').where('username', '==', username).limit(1).get();
+    if (snapshot.empty) return res.status(404).type('text').send('Profile not found');
+    const profile = snapshot.docs[0].data() || {};
+    const displayName = typeof profile.name === 'string' && profile.name.trim() ? profile.name.trim().slice(0, 90) : '@' + username;
+    const bio = typeof profile.bio === 'string' ? profile.bio.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
+    const destinationUrl = 'https://nexoraapp.com.ng/?tab=profile&profile=' + encodeURIComponent(username);
+    const shareUrl = 'https://nexoraapp.com.ng/s/profile/' + encodeURIComponent(username);
+    const avatar = typeof profile.avatar === 'string' ? profile.avatar : '';
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+    res.type('html').send(buildPostSharePreviewHtml({
+      postId: 'profile-' + username,
+      title: displayName + ' (@' + username + ') on NEXORA',
+      description: bio || 'Connect with @' + username + ' on NEXORA, the world’s living social network.',
+      imageUrl: avatar,
+      shareUrl,
+      destinationUrl,
+    }));
+  } catch (error) {
+    console.error('profile_share_preview_failed', { username, message: error instanceof Error ? error.message : 'unknown_error' });
+    res.status(503).type('text').send('Profile preview temporarily unavailable');
+  }
+});
+
+
 
 const socialFollowHttpLimiter = rateLimit({
   windowMs: 60_000,

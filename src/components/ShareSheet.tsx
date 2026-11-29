@@ -24,6 +24,8 @@ interface ShareSheetProps {
     videoUrl?: string;
   };
   currentUser?: User;
+  profile?: User;
+  showFriends?: boolean;
   onSave?: () => void;
 }
 
@@ -33,6 +35,8 @@ export default function ShareSheet({
   onShare, 
   post,
   currentUser,
+  profile,
+  showFriends = true,
   onSave
 }: ShareSheetProps) {
   const [sentRecipients, setSentRecipients] = useState<string[]>([]);
@@ -73,7 +77,29 @@ export default function ShareSheet({
 
   if (!isOpen) return null;
 
-  const shareUrl = `${window.location.origin}/post/${post?.id || 'feed'}`;
+  const shareUrl = profile?.username
+    ? `https://nexoraapp.com.ng/s/profile/${encodeURIComponent(profile.username.replace(/^@/, ''))}`
+    : post?.id ? `https://nexoraapp.com.ng/s/post/${encodeURIComponent(post.id)}` : 'https://nexoraapp.com.ng';
+  const shareTitle = profile ? `${profile.name || profile.username} on NEXORA` : post?.name ? `${post.name}'s post on NEXORA` : 'NEXORA';
+  const shareText = profile ? (profile.bio || `Follow @${profile.username} on NEXORA.`) : (post?.content || 'Discover conversations, creators and communities on NEXORA.');
+
+  const handleShareToApps = async () => {
+    if (!navigator.share) {
+      handleCopyLink();
+      return;
+    }
+    try {
+      await navigator.share({
+        title: shareTitle,
+        text: shareText,
+        url: shareUrl,
+      });
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) {
+        window.dispatchEvent(new CustomEvent('toast', { detail: 'Sharing is unavailable right now. You can still copy the link.' }));
+      }
+    }
+  };
 
   const handleToggleSelectRecipient = (chatId: string) => {
     setSelectedRecipients(prev => 
@@ -102,18 +128,35 @@ export default function ShareSheet({
     window.dispatchEvent(new CustomEvent('toast', { detail: '🚀 Reposted successfully to your profile feed!' }));
   };
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(shareUrl);
-    setCopied(true);
-    window.dispatchEvent(new CustomEvent('toast', { detail: '🔗 Link copied to clipboard.' }));
-    setTimeout(() => setCopied(false), 2500);
+  const handleCopyLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const field = document.createElement('textarea');
+        field.value = shareUrl;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        const copiedSuccessfully = document.execCommand('copy');
+        field.remove();
+        if (!copiedSuccessfully) throw new Error('Clipboard unavailable');
+      }
+      setCopied(true);
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Link copied to clipboard.' }));
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Could not copy the link on this device. Use Share to apps instead.' }));
+    }
   };
 
   const handleCreateShareCard = async () => {
     if (creatingShareCard) return;
     setCreatingShareCard(true);
     try {
-      const blob = await renderPostShareCard({ name: post?.name || currentUser?.name, username: post?.username || currentUser?.username, content: post?.content });
+      const blob = await renderPostShareCard({ name: profile?.name || post?.name || currentUser?.name, username: profile?.username || post?.username || currentUser?.username, content: profile?.bio || post?.content });
       const file = new File([blob], 'nexora-share-card.png', { type: 'image/png' });
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ title: 'NEXORA post', text: 'Shared from NEXORA', files: [file] });
@@ -171,7 +214,7 @@ export default function ShareSheet({
         </svg>
       ),
       action: () => {
-        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(`Check out this post on Nexora: ${shareUrl}`)}`, '_blank');
+        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`, '_blank');
       }
     },
     { 
@@ -212,7 +255,7 @@ export default function ShareSheet({
         </svg>
       ),
       action: () => {
-        window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(`Check out this amazing post on Nexora!`)}`, '_blank');
+        window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`, '_blank');
       }
     },
     { 
@@ -238,7 +281,7 @@ export default function ShareSheet({
         </svg>
       ),
       action: () => {
-        window.open(`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(`Check out this post on Nexora`)}`, '_blank');
+        window.open(`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`, '_blank');
       }
     },
     { 
@@ -275,7 +318,7 @@ export default function ShareSheet({
       bg: 'bg-[#EA4335]/15 hover:bg-[#EA4335]/25 border-[#EA4335]/30 text-[#EA4335]',
       icon: <Mail className="w-5 h-5" />,
       action: () => {
-        window.open(`mailto:?subject=${encodeURIComponent('Check out this post on Nexora')}&body=${encodeURIComponent(`I thought you might enjoy this: ${shareUrl}`)}`, '_blank');
+        window.open(`mailto:?subject=${encodeURIComponent(shareTitle)}&body=${encodeURIComponent(`${shareText} ${shareUrl}`)}`, '_blank');
       }
     },
     { 
@@ -284,7 +327,7 @@ export default function ShareSheet({
       bg: 'bg-emerald-600/15 hover:bg-emerald-600/25 border-emerald-500/30 text-emerald-400',
       icon: <Smartphone className="w-5 h-5" />,
       action: () => {
-        window.open(`sms:?body=${encodeURIComponent(`Check out this post on Nexora: ${shareUrl}`)}`, '_blank');
+        window.open(`sms:?body=${encodeURIComponent(`${shareText} ${shareUrl}`)}`, '_blank');
       }
     },
     {
@@ -301,25 +344,6 @@ export default function ShareSheet({
       icon: <Link2 className="w-5 h-5" />,
       action: handleCopyLink
     },
-    { 
-      id: 'system', 
-      name: 'More...', 
-      bg: 'bg-zinc-800/80 hover:bg-zinc-700 border-zinc-700 text-zinc-200',
-      icon: <Share2 className="w-5 h-5" />,
-      action: async () => {
-        if (navigator.share) {
-          try {
-            await navigator.share({
-              title: post?.name ? `${post.name}'s Post on Nexora` : 'Nexora Post',
-              text: post?.content || 'Check out this post on Nexora.',
-              url: shareUrl,
-            });
-          } catch (err) {}
-        } else {
-          handleCopyLink();
-        }
-      }
-    }
   ];
 
   return (
@@ -345,7 +369,7 @@ export default function ShareSheet({
               <Share2 className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-sans font-bold text-base text-white tracking-tight">Share post</h3>
+              <h3 className="font-sans font-bold text-base text-white tracking-tight">{profile ? 'Share profile' : 'Share post'}</h3>
               <p className="text-[11px] text-zinc-400 font-mono">Send to a friend or share in another app</p>
             </div>
           </div>
@@ -357,6 +381,7 @@ export default function ShareSheet({
           </button>
         </div>
 
+        {showFriends && (
         <div className="mb-6">
           <span className="text-[11px] font-mono tracking-wider text-violet-400 font-bold uppercase mb-3 px-1 block">Send to friends</span>
           {realChats.length > 0 ? (
@@ -410,6 +435,18 @@ export default function ShareSheet({
             </div>
           )}
         </div>
+
+
+        )}
+
+        <button
+          type="button"
+          onClick={handleShareToApps}
+          className="w-full mb-5 flex items-center justify-center gap-2.5 rounded-2xl bg-violet-600 hover:bg-violet-500 px-4 py-3.5 text-sm font-bold text-white transition-colors"
+        >
+          <Share2 className="w-4 h-4" />
+          Share to apps
+        </button>
 
         {/* EXTERNAL SHARING APPS GRID */}
         <div className="mb-6">

@@ -15,6 +15,7 @@ import NexoraImagePlayer from './NexoraImagePlayer';
 import VohSummaryButton from './VohSummaryButton';
 import RelativeTime from './RelativeTime';
 import OriginAttributionPreviewModal from './OriginAttributionPreviewModal';
+import ShareSheet from './ShareSheet';
 
 interface FeedPostCardProps {
   post: Post;
@@ -121,6 +122,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
   setExpandedPostIds
 }) => {
   const reduceMotion = useReducedMotion();
+  const [isShareSheetOpen, setIsShareSheetOpen] = useState(false);
   const isCommentsOpen = activeCommentsPostId === post.id;
   const isOwnPost = currentUser && (post.userId === currentUser.id || post.username === currentUser.username);
   const hasMediaCaptionOverlay = Boolean(post.videoUrl);
@@ -488,7 +490,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                     <button
                       role="menuitem"
                       onClick={() => {
-                        const text = `${window.location.origin}/post/${post.id}`;
+                        const text = `https://nexoraapp.com.ng/s/post/${encodeURIComponent(post.id)}`;
                         navigator.clipboard.writeText(text);
                         setActiveDotsMenuPostId(null);
                         window.dispatchEvent(new CustomEvent('toast', { detail: '🔗 Link copied to clipboard!' }));
@@ -829,15 +831,10 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
             {/* Share */}
             <button
               type="button"
-              onClick={() => {
-                try {
-                  navigator.clipboard.writeText(`${window.location.origin}/post/${post.id}`);
-                  window.dispatchEvent(new CustomEvent('toast', { detail: '📋 Link copied!' }));
-                } catch (e) {}
-              }}
+              onClick={() => setIsShareSheetOpen(true)}
               className="min-w-11 min-h-11 px-1 flex flex-col items-center justify-center gap-1 group cursor-pointer"
               title="Share"
-              aria-label={`Copy link to post by ${post.name}`}
+              aria-label={`Share post by ${post.name}`}
             >
               <Send className="w-6 h-6 text-white" />
               <span className="text-[10px] font-mono font-bold">Share</span>
@@ -864,6 +861,15 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
           onClose={() => setOriginPreviewAssetId(null)}
         />
       )}
+      <ShareSheet
+        isOpen={isShareSheetOpen}
+        onClose={() => setIsShareSheetOpen(false)}
+        onShare={() => {}}
+        post={post}
+        currentUser={currentUser || undefined}
+        onSave={() => onSave(post.id)}
+        showFriends={false}
+      />
     </div>
   );
 };

@@ -4252,13 +4252,8 @@ export default function ProfileView({
         onShare={(recipientId) => {
           window.dispatchEvent(new CustomEvent('toast', { detail: '🚀 Profile shared successfully!' }));
         }}
-        post={{
-          id: currentUser.id,
-          username: currentUser.username,
-          name: currentUser.name,
-          tags: [],
-          likes: currentUser.followers || 0,
-        }}
+        profile={currentUser}
+        showFriends={false}
       />
       <ReportModal
         isOpen={isReportModalOpen}
