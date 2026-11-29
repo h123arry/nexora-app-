@@ -1931,7 +1931,7 @@ export default function ProfileView({
                 { label: 'Following', value: formatSecondaryStat(currentUser.following || 0) },
                 { label: 'Posts', value: formatSecondaryStat(getPostsCount()) },
               ].map((stat, index) => (
-                <button key={stat.label} type="button" onClick={() => { if (stat.label === 'Followers' || stat.label === 'Following') { setRelationsTab(stat.label === 'Followers' ? 'followers' : 'following'); setActivePanel('social-graph'); } else setProfileTab('media'); }} className="relative flex min-w-0 flex-col gap-0.5 bg-transparent px-1 py-2 text-center transition-colors hover:bg-violet-500/[0.06] focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-[-2px]">
+                <button key={stat.label} type="button" onClick={() => { if (stat.label === 'Followers' || stat.label === 'Following') { setRelationsTab(stat.label === 'Followers' ? 'followers' : 'following'); setActivePanel('social-graph'); } else setProfileTab('media'); }} className="relative flex min-w-0 flex-col gap-0.5 bg-transparent px-1 pt-2 pb-1 text-center transition-colors hover:bg-violet-500/[0.06] focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-[-2px]">
                   <span className="text-sm font-black leading-tight text-white sm:text-base">{stat.value}</span>
                   <span className="text-[10px] font-medium leading-tight text-zinc-300 sm:text-xs">{stat.label}</span>
                   {index < 2 && <span aria-hidden="true" className="pointer-events-none absolute right-0 top-1/2 h-4 w-px -translate-y-1/2 bg-white/10" />}
@@ -1943,7 +1943,7 @@ export default function ProfileView({
                 { label: 'Reputation', value: getSecondaryMetric('reputation') },
                 { label: 'Contributions', value: getSecondaryMetric('contributions') },
               ].map((stat, index) => (
-                <button key={stat.label} type="button" onClick={() => { if (stat.label === 'Sparks') setProfileTab('sparks'); }} className="relative flex min-w-0 flex-col gap-0.5 bg-transparent px-1 py-2 text-center transition-colors hover:bg-violet-500/[0.06] focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-[-2px]">
+                <button key={stat.label} type="button" onClick={() => { if (stat.label === 'Sparks') setProfileTab('sparks'); }} className="relative flex min-w-0 flex-col gap-0.5 bg-transparent px-1 pt-1 pb-2 text-center transition-colors hover:bg-violet-500/[0.06] focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-[-2px]">
                   <span className="text-sm font-black leading-tight text-white sm:text-base">{stat.value}</span>
                   <span className="text-[10px] font-medium leading-tight text-zinc-300 sm:text-xs">{stat.label}</span>
                   {index < 2 && <span aria-hidden="true" className="pointer-events-none absolute right-0 top-1/2 h-4 w-px -translate-y-1/2 bg-white/10" />}
