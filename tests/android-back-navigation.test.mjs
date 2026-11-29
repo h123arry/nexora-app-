@@ -125,3 +125,14 @@ test('Create choices preserve their origin and gallery opens without requesting 
   assert.match(app, /const storyId = await \(file/);
   assert.match(app, /setCreationReturnToMenu\(false\);\s*return storyId/);
 });
+
+
+test('Back restores nested profile history before falling back to the own profile', async () => {
+  const app = await read('../src/App.tsx');
+  const historyRestore = app.indexOf('if (historyStack.length > 0)');
+  const viewedProfileFallback = app.indexOf('if (viewedUser !== null)');
+  assert.notEqual(historyRestore, -1);
+  assert.notEqual(viewedProfileFallback, -1);
+  assert.ok(historyRestore < viewedProfileFallback, 'nested profile history must be restored before clearing the viewed profile');
+  assert.match(app, /setViewedUser\(lastState\.viewedUser\)/);
+});
