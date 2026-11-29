@@ -2919,8 +2919,16 @@ export default function App() {
             authenticatedUserId={firebaseUser?.uid || ''}
             onClose={handleCloseCreateModal}
             onAddPost={handleAddPost}
-            onPublishPost={handlePublishPost}
-            onPublishStory={handlePublishStory}
+            onPublishPost={async (...args) => {
+              const postId = await handlePublishPost(...args);
+              setCreationReturnToMenu(false);
+              return postId;
+            }}
+            onPublishStory={async (...args) => {
+              const storyId = await handlePublishStory(...args);
+              setCreationReturnToMenu(false);
+              return storyId;
+            }}
             theme={theme}
             isOffline={isOffline}
             initialMode={creationInitialMode}
