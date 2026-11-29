@@ -67,3 +67,11 @@ test('offline publishing retains local draft recovery and exposes upload retry',
   assert.match(composer, /Your draft is still safe to retry/);
   assert.match(composer, /Review and try again/);
 });
+
+
+test('native gallery uses video-sized limits when Android returns a generic MIME', () => {
+  assert.match(native, /String normalizedName = name\.toLowerCase\(java\.util\.Locale\.ROOT\)/);
+  assert.match(native, /boolean isVideoMedia =/);
+  assert.match(native, /normalizedName\.matches\("\.\*\\\\\.\(mp4\|m4v\|mov\|webm\|ogg\|ogv\)\$"\)/);
+  assert.match(native, /long maxBytes = isVideoMedia \? 250L \* 1024L \* 1024L : 12L \* 1024L \* 1024L/);
+});
