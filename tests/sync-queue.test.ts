@@ -34,4 +34,20 @@ describe('offline sync queue persistence', () => {
     const successful = action('successful');
     assert.deepEqual(mergePendingActions([failed, successful], [failed], [failed, successful]), [failed]);
   });
+
+  it('preserves the incremented retry count instead of the stale live-queue snapshot', () => {
+    const initial = action('retry');
+    const failed = retainFailedAction(initial);
+    const merged = mergePendingActions([initial], [failed], [initial]);
+    assert.equal(merged[0].retryCount, 1);
+  });
+
+  it('keeps a concurrent payload edit and the failed attempt retry count', () => {
+    const initial = action('retry');
+    const failed = retainFailedAction(initial);
+    const latest = { ...initial, payload: { id: 'retry', content: 'edited during sync' }, timestamp: 2 };
+    const merged = mergePendingActions([initial], [failed], [latest]);
+    assert.equal(merged[0].payload.content, 'edited during sync');
+    assert.equal(merged[0].retryCount, 1);
+  });
 });
