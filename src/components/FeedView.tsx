@@ -1937,7 +1937,7 @@ export default function FeedView({
               onClick={handleApplyPendingPosts}
               className="flex items-center gap-2 px-4 py-2 rounded-full bg-violet-600 hover:bg-violet-500 text-white text-[10px] font-mono font-bold shadow-lg shadow-violet-950/50 border border-violet-400/20 cursor-pointer backdrop-blur-md transition-all uppercase tracking-widest"
             >
-              <Sparkles className="w-3.5 h-3.5 text-pink-300 animate-pulse shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-violet-300 animate-pulse shrink-0" />
               <span>{pendingPosts.length} New {pendingPosts.length === 1 ? 'Post' : 'Posts'} available</span>
             </button>
           </motion.div>
@@ -2031,7 +2031,7 @@ export default function FeedView({
                   {isActive && (
                     <motion.div
                       layoutId="activeFeedTab"
-                      className="absolute bottom-0 inset-x-0 h-[2.5px] bg-linear-to-r from-violet-500 to-pink-500 rounded-full"
+                      className="absolute bottom-0 inset-x-0 h-[2.5px] bg-linear-to-r from-violet-500 to-[#A78BFA] rounded-full"
                       transition={{ type: "spring", stiffness: 400, damping: 32 }}
                     />
                   )}
@@ -2051,11 +2051,11 @@ export default function FeedView({
                   window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'nida' } }));
                 }
               }}
-              className="hidden sm:inline-flex nx-icon-button text-fuchsia-300"
+              className="hidden sm:inline-flex nx-icon-button text-violet-300"
               title="VOH AI"
               aria-label="Open VOH AI"
             >
-              <Sparkles className="w-4.5 h-4.5 text-fuchsia-400 group-hover:scale-110 transition-transform" />
+              <Sparkles className="w-4.5 h-4.5 text-violet-300 group-hover:scale-110 transition-transform" />
             </button>
 
             {/* Direct Messages Quick Trigger */}
@@ -2067,13 +2067,13 @@ export default function FeedView({
                   window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'inbox' } }));
                 }
               }}
-              className="relative hidden sm:inline-flex nx-icon-button text-blue-300"
+              className="relative hidden sm:inline-flex nx-icon-button text-violet-300"
               title="Messages"
               aria-label="Direct Messages"
             >
-              <MessageCircle className="w-4.5 h-4.5 text-zinc-300 group-hover:text-blue-300 transition-colors" />
+              <MessageCircle className="w-4.5 h-4.5 text-zinc-300 group-hover:text-violet-300 transition-colors" />
               {unreadMessagesCount > 0 && (
-                <span className="absolute top-1 right-1 min-w-[15px] h-3.5 px-0.5 rounded-full bg-blue-500 text-white text-[9px] font-mono font-bold flex items-center justify-center shadow-xs">
+                <span className="absolute top-1 right-1 min-w-[15px] h-3.5 px-0.5 rounded-full bg-violet-600 text-white text-[9px] font-mono font-bold flex items-center justify-center shadow-xs">
                   {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
                 </span>
               )}
@@ -2167,14 +2167,14 @@ export default function FeedView({
                 onClick={() => setFeedTab('reels')}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-white/5 text-zinc-200 transition-colors text-[11px] font-semibold cursor-pointer"
               >
-                <span className="text-pink-400">🎬</span>
+                <span className="text-violet-300">🎬</span>
                 <span>Reel</span>
               </button>
               <button
                 onClick={() => window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'live' } }))}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-white/5 text-zinc-200 transition-colors text-[11px] font-semibold cursor-pointer"
               >
-                <span className="text-cyan-400">🔴</span>
+                <span className="text-violet-300">●</span>
                 <span>Live</span>
               </button>
             </div>
@@ -2208,7 +2208,7 @@ export default function FeedView({
               </div>
               <div className="w-48 h-1 bg-white/10 rounded-full overflow-hidden mb-2">
                 <motion.div 
-                  className="h-full bg-linear-to-r from-violet-500 to-pink-400"
+                  className="h-full bg-linear-to-r from-violet-500 to-[#A78BFA]"
                   animate={pullState === 'refreshing' && !reduceMotion ? { x: [-192, 192] } : { width: `${(pullY / 50) * 100}%` }}
                   transition={reduceMotion ? { duration: 0 } : pullState === 'refreshing' ? { repeat: Infinity, duration: 1, ease: 'linear' } : { duration: 0.1 }}
                 />
@@ -2247,10 +2247,10 @@ export default function FeedView({
           <div className="p-6 md:p-8 rounded-3xl bg-[#09071c]/50 border border-white/10 text-center py-10 space-y-6 mx-4 md:mx-0 relative overflow-hidden">
             {/* Glowing aesthetic backdrop lights */}
             <div className="absolute top-0 right-0 w-24 h-24 bg-violet-600/10 rounded-full blur-2xl" />
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-pink-500/10 rounded-full blur-2xl" />
+            <div className="absolute bottom-0 left-0 w-24 h-24 bg-violet-600/10 rounded-full blur-2xl" />
             
             <div className="space-y-3 relative z-10">
-              <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-violet-600 to-pink-500 flex items-center justify-center mx-auto shadow-lg shadow-violet-500/10">
+              <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-[#7138FF] via-[#392079] to-[#111026] flex items-center justify-center mx-auto shadow-lg shadow-violet-500/10">
                 <Globe className="w-6 h-6 text-white animate-pulse" />
               </div>
               <h4 className="text-base font-sans font-extrabold text-white tracking-wide">{localPosts.length === 0 ? 'No posts yet' : 'No posts match these filters'}</h4>
@@ -2277,7 +2277,7 @@ export default function FeedView({
               )}
               {localPosts.length === 0 && <button
                 onClick={() => onOpenCreate ? onOpenCreate(null, '') : setComposerOpen(true)}
-                className="px-5 py-2.5 bg-linear-to-r from-violet-600 to-pink-500 hover:brightness-110 text-white rounded-xl text-xs font-mono font-bold cursor-pointer transition-all hover:shadow-lg hover:shadow-violet-500/20 active:scale-95"
+                className="px-5 py-2.5 bg-linear-to-r from-[#7138FF] to-[#3B16B8] hover:brightness-110 text-white rounded-xl text-xs font-mono font-bold cursor-pointer transition-all hover:shadow-lg hover:shadow-violet-500/20 active:scale-95"
               >
                 + Create your first post
               </button>}
