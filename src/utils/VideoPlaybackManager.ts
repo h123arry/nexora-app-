@@ -181,7 +181,10 @@ class VideoPlaybackManager {
 
     // Retrieve and restore saved position if any
     const savedPos = this.getPosition(url);
-    if (savedPos > 0 && Math.abs(videoElement.currentTime - savedPos) > 1.0) {
+    // A live element already has the authoritative position. Restore persisted
+    // progress only when a newly loaded element is still at its initial position;
+    // otherwise a stale checkpoint can rewind playback every time the user resumes.
+    if (savedPos > 0 && videoElement.currentTime <= 0.25 && Math.abs(videoElement.currentTime - savedPos) > 1.0) {
       if (Number.isFinite(videoElement.duration) && videoElement.duration > 0 && savedPos < videoElement.duration - 2) {
         videoElement.currentTime = savedPos;
       }

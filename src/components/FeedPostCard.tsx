@@ -573,7 +573,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                   <p className="text-sm text-slate-100 font-sans leading-relaxed whitespace-pre-wrap select-all">
                     {displayContent}
                   </p>
-                  {post.isQuoteRepost && post.sourcePostContent && (
+                  {(post.isQuoteRepost || Boolean(post.sourcePostContent)) && post.sourcePostContent && (
                     <div className="mt-3 rounded-2xl border border-violet-400/20 bg-[#0d0a20] p-3">
                       <p className="text-[10px] font-semibold text-violet-200">{post.sourceAuthorName || 'Original creator'} <span className="font-normal text-violet-300/70">@{post.sourceAuthorUsername || 'member'}</span></p>
                       <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-zinc-300">{post.sourcePostContent}</p>

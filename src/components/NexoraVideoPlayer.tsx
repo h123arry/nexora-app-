@@ -562,13 +562,12 @@ export default function NexoraVideoPlayer({
     if (!videoRef.current) return;
     setDuration(videoRef.current.duration);
     
-    // Read saved positions
+    // Restore a checkpoint only for a newly loaded element. Never overwrite a
+    // live playback position during pause/resume or a metadata refresh.
     const savedPos = globalVideoPlaybackManager.getPosition(finalVideoUrl);
-    if (savedPos > 0) {
-      if (savedPos < videoRef.current.duration - 2) {
-        videoRef.current.currentTime = savedPos;
-        setCurrentTime(savedPos);
-      }
+    if (videoRef.current.currentTime <= 0.25 && savedPos > 0 && savedPos < videoRef.current.duration - 2) {
+      videoRef.current.currentTime = savedPos;
+      setCurrentTime(savedPos);
     }
   };
 
@@ -761,11 +760,8 @@ export default function NexoraVideoPlayer({
         setCurrentTime(0);
         setShowPostRoll(false);
       }
-      // If muted because of autoplay, let's unmute on user's direct play request!
-      if (autoplayBlocked && isMuted) {
-        handleVolumeToggle(false);
-      }
-      
+      // Keep the existing media element and its currentTime when resuming.
+      // The playback manager now restores saved progress only for a fresh element.
       globalVideoPlaybackManager.play(playerId, videoRef.current, finalVideoUrl)
         .then((played) => {
           if (played) {
@@ -941,6 +937,15 @@ export default function NexoraVideoPlayer({
     if (!element) return;
 
     const onTouchStart = (e: TouchEvent) => {
+      const target = e.target;
+      // Buttons, menus, inputs and sheets own their taps. Do not also interpret
+      // their touch events as video pause/spark/seek gestures.
+      if (target instanceof Element && target.closest(
+        'button, a, input, textarea, select, [role="button"], [data-video-gesture-ignore]'
+      )) {
+        touchStartRef.current = null;
+        return;
+      }
       touchStartTimeRef.current = Date.now();
       const touch = e.touches[0];
       touchStartRef.current = { x: touch.clientX, y: touch.clientY };
@@ -958,6 +963,13 @@ export default function NexoraVideoPlayer({
 
     const onTouchEnd = (e: TouchEvent) => {
       if (!touchStartRef.current) return;
+      const target = e.target;
+      if (target instanceof Element && target.closest(
+        'button, a, input, textarea, select, [role="button"], [data-video-gesture-ignore]'
+      )) {
+        touchStartRef.current = null;
+        return;
+      }
       const duration = Date.now() - touchStartTimeRef.current;
       const endTouch = e.changedTouches[0];
       const deltaX = Math.abs(endTouch.clientX - touchStartRef.current.x);

@@ -109,6 +109,7 @@ import IncomingDirectCallListener from './components/IncomingDirectCallListener'
 
 export default function App() {
   const { firebaseUser, user: firebaseProfile, initializing: authInitializing, error: authError, retryProfileLoad, logout } = useFirebase();
+  const commentRequestIdsRef = useRef(new Map<string, string>());
   useEffect(() => {
     const connection = (navigator as Navigator & {
       connection?: EventTarget & { saveData?: boolean };
@@ -2018,9 +2019,14 @@ export default function App() {
       }
       // Reuse one idempotency key across retries so a timed-out response cannot
       // create duplicate comments if Firestore committed the first request.
-      const commentId = `comment-${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+      const requestKey = `${postId}:${commentContent}`;
+      let commentId = commentRequestIdsRef.current.get(requestKey);
+      if (!commentId) {
+        commentId = `comment-${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+        commentRequestIdsRef.current.set(requestKey, commentId);
+      }
       let result: Awaited<ReturnType<typeof addPublicPostCommentDb>> | null = null;
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
@@ -2039,6 +2045,7 @@ export default function App() {
         }
       }
       if (!result) throw new Error('NEXORA could not confirm that your comment was saved. Please retry.');
+      commentRequestIdsRef.current.delete(requestKey);
       if (result.created) {
         const targetPost = posts.find(post => post.id === postId);
         if (targetPost) void addHelpfulCommentDb(currentUser.id, result.comment.id, targetPost.userId);
