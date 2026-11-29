@@ -954,7 +954,7 @@ export default function App() {
 
   const [isUniversalSearchOpen, setIsUniversalSearchOpen] = useState(false);
   const [universalSearchInitialQuery, setUniversalSearchInitialQuery] = useState('');
-  const [settingsInitialSection, setSettingsInitialSection] = useState<'account' | 'privacy' | 'notifications' | 'appearance' | 'security' | 'connected' | 'about' | 'beta' | 'origin'>('account');
+  const [settingsInitialSection, setSettingsInitialSection] = useState<'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'security' | 'connected' | 'about' | 'beta' | 'origin'>('home');
 
   // Pause any playing videos immediately when switching main tabs
   useEffect(() => {
@@ -1155,7 +1155,7 @@ export default function App() {
     window.addEventListener('changeTab', handleChangeTab);
     const handleOpenSettingsSection = (event: Event) => {
       const section = (event as CustomEvent<{ section?: string }>).detail?.section;
-      if (section && ['account', 'privacy', 'notifications', 'appearance', 'security', 'connected', 'about', 'beta', 'origin'].includes(section)) {
+      if (section && ['home', 'account', 'privacy', 'notifications', 'appearance', 'data', 'security', 'connected', 'about', 'beta', 'origin'].includes(section)) {
         setSettingsInitialSection(section as typeof settingsInitialSection);
       }
     };

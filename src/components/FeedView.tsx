@@ -1801,6 +1801,24 @@ export default function FeedView({
     const connection = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
     return Boolean(connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType));
   });
+  const [isDataSaver, setIsDataSaver] = useState(() => {
+    try { return window.localStorage.getItem('nexora-data-saver') === 'true'; }
+    catch { return false; }
+  });
+  useEffect(() => {
+    const syncDataSaver = (event?: Event) => {
+      if (event instanceof StorageEvent && event.key !== 'nexora-data-saver') return;
+      try { setIsDataSaver(window.localStorage.getItem('nexora-data-saver') === 'true'); }
+      catch { setIsDataSaver(false); }
+    };
+    window.addEventListener('storage', syncDataSaver);
+    window.addEventListener('nexora-data-saver-change', syncDataSaver);
+    return () => {
+      window.removeEventListener('storage', syncDataSaver);
+      window.removeEventListener('nexora-data-saver-change', syncDataSaver);
+    };
+  }, []);
+
   const [isConstrainedDevice] = useState(() => {
     if (typeof navigator === 'undefined') return false;
     return getDevicePerformanceProfile({
@@ -2445,6 +2463,7 @@ export default function FeedView({
             activeVideoIndex,
             isSlowConnection: isConnectionSlow,
             isConstrainedDevice,
+            isDataSaver,
             isOffline,
           });
           const { shouldPreload, isReleased, preloadMode } = preloadPlan;

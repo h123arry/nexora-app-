@@ -145,3 +145,16 @@ test('R2 playback prefers a valid 720p rendition and falls back to the immutable
   }, 'user_123', 'asset-456'), original);
   assert.equal(selectR2VideoPlaybackPath({ storagePath: 'users/other/media/asset-456', kind: 'video', status: 'ready' }, 'user_123', 'asset-456'), null);
 });
+
+
+test('R2 playback selects quality matched to the viewer connection preference', () => {
+  const asset = { storagePath: 'users/user_123/media/asset-789', kind: 'video', status: 'ready', renditions: [
+    { height: 360, mp4Path: 'processed/user_123/asset-789/1795090000000/360p/video.mp4' },
+    { height: 720, mp4Path: 'processed/user_123/asset-789/1795090000000/720p/video.mp4' },
+    { height: 1080, mp4Path: 'processed/user_123/asset-789/1795090000000/1080p/video.mp4' },
+  ] };
+  assert.match(selectR2VideoPlaybackPath(asset, 'user_123', 'asset-789', 'low') || '', /360p/);
+  assert.match(selectR2VideoPlaybackPath(asset, 'user_123', 'asset-789', 'balanced') || '', /720p/);
+  assert.match(selectR2VideoPlaybackPath(asset, 'user_123', 'asset-789', 'high') || '', /1080p/);
+  assert.match(selectR2MediaDeliveryPath(asset, 'user_123', 'asset-789', 'low') || '', /360p/);
+});

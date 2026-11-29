@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { recordReelReplay, recordReelSignal } from '../services/reels/reelsRanking';
 import { getCreditedWatchDelta } from '../utils/watchTimePolicy';
 import { shouldLoadVideoPoster } from '../utils/videoPreloadPolicy';
+import { getVideoQualityPreference, type VideoQualityPreference } from '../utils/videoQualityPolicy';
 import { hasAnalyticsObservationConsent, trackClientObservation } from '../services/analyticsService';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../services/firebase/config';
@@ -177,6 +178,27 @@ export default function NexoraVideoPlayer({
   const serverWatchSessionId = useRef(`vw_${post.id}_${Math.random().toString(36).slice(2, 18)}`).current;
 
   const resolvedUrl = useResolvedUrl(videoUrl);
+  const readQualityPreference = () => {
+    const connection = typeof navigator !== 'undefined' ? (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection : undefined;
+    let dataSaver = false;
+    try { dataSaver = typeof localStorage !== 'undefined' && localStorage.getItem('nexora-data-saver') === 'true'; } catch { /* Use network capability when storage is unavailable. */ }
+    return getVideoQualityPreference({ dataSaver, saveData: connection?.saveData, effectiveType: connection?.effectiveType, downlink: connection?.downlink, isWifi: connection?.type === 'wifi' || connection?.effectiveType === 'wifi' });
+  };
+  const [qualityPreference, setQualityPreference] = useState<VideoQualityPreference>(readQualityPreference);
+  useEffect(() => {
+    const connection = typeof navigator !== 'undefined' ? (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection : undefined;
+    const updateQuality = () => {
+      const activeVideo = videoRef.current;
+      // Never replace a source while a viewer is watching or has paused mid-video.
+      // Apply a changed network preference at the next untouched playback start.
+      if (activeVideo && (!activeVideo.paused || activeVideo.currentTime > 0.25)) return;
+      setQualityPreference(readQualityPreference());
+    };
+    connection?.addEventListener?.('change', updateQuality);
+    window.addEventListener('nexora-data-saver-change', updateQuality);
+    window.addEventListener('storage', updateQuality);
+    return () => { connection?.removeEventListener?.('change', updateQuality); window.removeEventListener('nexora-data-saver-change', updateQuality); window.removeEventListener('storage', updateQuality); };
+  }, []);
   // R2 gateway URLs already resolve the correct generation-scoped MP4 rendition
   // on the API server. Do not ask the Firebase Storage callable to look for an
   // R2 object in the separate Firebase Storage bucket.
@@ -188,7 +210,12 @@ export default function NexoraVideoPlayer({
   const playbackRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playbackRetryAttemptRef = useRef(0);
   const wasPlayingBeforeFailureRef = useRef(false);
-  const finalVideoUrl = safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(processedPlaybackUrl || originalResolvedUrl));
+  const normalizedPlaybackUrl = safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(processedPlaybackUrl || originalResolvedUrl));
+  const finalVideoUrl = (() => {
+    if (!isR2GatewayMedia || !normalizedPlaybackUrl) return normalizedPlaybackUrl;
+    try { const url = new URL(normalizedPlaybackUrl, window.location.origin); url.searchParams.set('quality', qualityPreference); return url.toString(); }
+    catch { return normalizedPlaybackUrl; }
+  })();
 
   // Resolve a short-lived, server-signed rendition only for visible/nearby public posts.
   // The callable verifies current post audience, media ID and owner before signing.
@@ -198,8 +225,8 @@ export default function NexoraVideoPlayer({
     setProcessedPlaybackUrl(null);
     if (!post.mediaAssetId || isR2GatewayMedia || !((isActive ?? true) || shouldPreload)) return () => { cancelled = true; };
     const resolvePlayback = httpsCallable<
-      { postId: string; mediaAssetId: string },
-      { ready: boolean; playbackUrl?: string }
+      { postId: string; mediaAssetId: string; qualityPreference: VideoQualityPreference },
+      { ready: boolean; playbackUrl?: string; renditionHeight?: number }
     >(getFunctions(app), 'getPublicPostPlayback');
     const retryResolution = () => {
       if (cancelled) return;
@@ -207,7 +234,7 @@ export default function NexoraVideoPlayer({
         if (!cancelled) setPlaybackRefreshKey(key => key + 1);
       }, 2500);
     };
-    void resolvePlayback({ postId: post.id, mediaAssetId: post.mediaAssetId })
+    void resolvePlayback({ postId: post.id, mediaAssetId: post.mediaAssetId, qualityPreference })
       .then(result => {
         if (cancelled) return;
         if (result.data.ready && typeof result.data.playbackUrl === 'string') {
@@ -221,7 +248,7 @@ export default function NexoraVideoPlayer({
       cancelled = true;
       if (readinessRetry) clearTimeout(readinessRetry);
     };
-  }, [post.id, post.mediaAssetId, videoUrl, isR2GatewayMedia, isActive, shouldPreload, playbackRefreshKey]);
+  }, [post.id, post.mediaAssetId, videoUrl, isR2GatewayMedia, isActive, shouldPreload, playbackRefreshKey, qualityPreference]);
   const posterUrl = safeMediaDeliveryUrl(normalizeMediaDeliveryUrl((post as any).videoThumbnailUrl || (post as any).posterUrl || post.image || post.images?.[0]));
 
   // Connection & Speed playback status states

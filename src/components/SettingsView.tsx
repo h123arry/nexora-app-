@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import type { ConfirmationResult } from 'firebase/auth';
 import { motion } from 'motion/react';
-import { Sliders, User, Lock, Bell, Palette, ShieldCheck, Link2, Info, Bug, Scale } from 'lucide-react';
+import { User, Lock, Bell, Palette, ShieldCheck, Link2, Info, Bug, Scale, ChevronRight, ArrowLeft, Signal } from 'lucide-react';
 import { User as UserType, ThemeMood } from '../types';
 import { SettingsService } from '../services/firebase/settingsService';
 import { SecurityNotificationService } from '../services/firebase/securityNotificationService';
@@ -20,7 +20,7 @@ interface SettingsViewProps {
   setTheme: (theme: ThemeMood) => void;
   onUpdateProfile?: (updatedData: Partial<UserType>) => void;
   onOpenProfile?: () => void;
-  initialSection?: 'account' | 'privacy' | 'notifications' | 'appearance' | 'security' | 'connected' | 'about' | 'beta' | 'origin';
+  initialSection?: 'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'security' | 'connected' | 'about' | 'beta' | 'origin';
 }
 
 export default function SettingsView({
@@ -29,9 +29,9 @@ export default function SettingsView({
   setTheme,
   onUpdateProfile,
   onOpenProfile,
-  initialSection = 'account'
+  initialSection = 'home'
 }: SettingsViewProps) {
-  const [activeSection, setActiveSection] = useState<'account' | 'privacy' | 'notifications' | 'appearance' | 'security' | 'connected' | 'about' | 'beta' | 'origin'>(initialSection);
+  const [activeSection, setActiveSection] = useState<'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'security' | 'connected' | 'about' | 'beta' | 'origin'>(initialSection);
   const [showPrivacyDetails, setShowPrivacyDetails] = useState(false);
   const [isPrivateAccount, setIsPrivateAccount] = useState(false);
   const [allowDms, setAllowDms] = useState(true);
@@ -41,6 +41,10 @@ export default function SettingsView({
   const [settingsError, setSettingsError] = useState('');
   const [settingsReady, setSettingsReady] = useState(false);
   const [soundPreferences, setSoundPreferences] = useState<SoundPreferences>(() => readSoundPreferences());
+  const [dataSaver, setDataSaver] = useState(() => {
+    try { return window.localStorage.getItem('nexora-data-saver') === 'true'; }
+    catch { return false; }
+  });
   const [revokingSessions, setRevokingSessions] = useState(false);
   const [sessionRevokeError, setSessionRevokeError] = useState('');
   const [linkedProviders, setLinkedProviders] = useState<string[]>(() => AuthService.getLinkedProviders());
@@ -63,7 +67,7 @@ export default function SettingsView({
   useEffect(() => {
     const handleOpenSettingsSection = (event: Event) => {
       const section = (event as CustomEvent<{ section?: string }>).detail?.section;
-      if (section && ['account', 'privacy', 'notifications', 'appearance', 'security', 'connected', 'about', 'beta', 'origin'].includes(section)) {
+      if (section && ['home', 'account', 'privacy', 'notifications', 'appearance', 'data', 'security', 'connected', 'about', 'beta', 'origin'].includes(section)) {
         setActiveSection(section as typeof activeSection);
       }
     };
@@ -257,6 +261,7 @@ export default function SettingsView({
     { id: 'privacy', label: 'Privacy', icon: Lock, desc: 'Public visibility & permissions' },
     { id: 'notifications', label: 'Notifications', icon: Bell, desc: 'Push alerts & email summaries' },
     { id: 'appearance', label: 'Appearance', icon: Palette, desc: 'Theme, contrast & font sizing' },
+    { id: 'data', label: 'Data & media', icon: Signal, desc: 'Video quality and data usage' },
     { id: 'security', label: 'Security', icon: ShieldCheck, desc: 'Sign-in checks and devices' },
     { id: 'connected', label: 'Connected Accounts', icon: Link2, desc: 'Connected apps' },
     { id: 'about', label: 'About Nexora', icon: Info, desc: 'Platform version & legal info' },
@@ -264,58 +269,70 @@ export default function SettingsView({
     { id: 'origin', label: 'NEXORA Origin', icon: Scale, desc: 'Attribution, corrections & disputes' }
   ];
 
+  const settingsGroups = [
+    { title: 'Your account', ids: ['account', 'privacy', 'connected'] },
+    { title: 'Your experience', ids: ['notifications', 'appearance', 'data'] },
+    { title: 'Security & support', ids: ['security', 'beta', 'origin', 'about'] },
+  ];
+
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6 pb-28 sm:pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-linear-to-r from-zinc-900 via-purple-950/20 to-black border border-white/10 backdrop-blur-xl shadow-md text-left">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-2xl bg-zinc-800 text-violet-400 border border-white/10">
-            <Sliders className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-sans font-black tracking-tight text-white flex items-center gap-2">
-              Settings & Preferences
-            </h1>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Manage your Nexora account configuration, privacy controls, and app customization
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pb-28 sm:pb-12 text-left">
+      <header className="mb-6 pt-2">
+        {activeSection === 'home' ? (
+          <>
+            <p className="text-[10px] font-semibold tracking-[0.24em] text-violet-300/75 uppercase">NEXORA</p>
+            <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-white">Settings</h1>
+            <p className="mt-1 text-sm text-zinc-400">Make NEXORA feel right for you.</p>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => setActiveSection('home')} className="mb-4 inline-flex items-center gap-2 text-xs font-medium text-zinc-400 transition hover:text-white">
+              <ArrowLeft className="h-4 w-4" /> All settings
+            </button>
+            <h1 className="text-2xl font-semibold tracking-tight text-white">{sections.find(section => section.id === activeSection)?.label || 'Settings'}</h1>
+            <p className="mt-1 text-sm text-zinc-400">{sections.find(section => section.id === activeSection)?.desc}</p>
+          </>
+        )}
+      </header>
 
-      {/* Main settings grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
-        {/* Navigation Sidebar */}
-        <div className="md:col-span-1 space-y-2">
-          {sections.map(section => {
-            const Icon = section.icon;
-            const isActive = activeSection === section.id;
-            return (
-              <button
-                key={section.id}
-                onClick={() => setActiveSection(section.id as any)}
-                className={`w-full p-3.5 rounded-2xl border transition-all text-left flex items-center justify-between cursor-pointer ${
-                  isActive
-                    ? 'bg-violet-600/25 border-white/10 text-white font-bold shadow-md shadow-violet-500/10'
-                    : 'bg-white/5 border-white/5 hover:bg-white/10 text-zinc-400 hover:text-white'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className={`p-2 rounded-xl shrink-0 ${isActive ? 'bg-violet-600 text-white' : 'bg-white/5 text-zinc-400'}`}>
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-sans block truncate">{section.label}</span>
-                    <span className="text-[10px] text-zinc-500 font-sans block truncate">{section.desc}</span>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+      {activeSection === 'home' ? (
+        <div className="space-y-7">
+          <button type="button" onClick={() => onOpenProfile?.()} className="group flex w-full items-center gap-4 rounded-2xl border border-white/[0.08] bg-[#0B1220] p-4 text-left transition hover:border-violet-400/25 hover:bg-[#0D1525]">
+            <img src={currentUser.avatar || '/nexora-mark.png'} alt="" className="h-14 w-14 rounded-full object-cover ring-1 ring-white/10" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-white">{currentUser.name}</span>
+              <span className="mt-0.5 block truncate text-xs text-zinc-400">@{currentUser.username}</span>
+              <span className="mt-2 block text-[11px] font-medium text-violet-300">Edit profile</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition group-hover:translate-x-0.5 group-hover:text-violet-300" />
+          </button>
 
-        {/* Section Content Panel */}
-        <div className="md:col-span-2 p-6 rounded-3xl nx-surface shadow-md space-y-6">
+          {settingsGroups.map(group => (
+            <section key={group.title} className="space-y-2">
+              <h2 className="px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">{group.title}</h2>
+              <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#090F1B] divide-y divide-white/[0.06]">
+                {sections.filter(section => group.ids.includes(section.id)).map(section => {
+                  const Icon = section.icon;
+                  return (
+                    <button key={section.id} type="button" onClick={() => setActiveSection(section.id as typeof activeSection)} className="group flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-white/[0.035]">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.045] text-zinc-300 transition group-hover:bg-violet-500/10 group-hover:text-violet-200">
+                        <Icon className="h-[17px] w-[17px]" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-medium text-zinc-100">{section.label}</span>
+                        <span className="mt-0.5 block text-[11px] text-zinc-500">{section.desc}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-violet-300" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          <p className="px-1 text-center text-[10px] tracking-wide text-zinc-600">NEXORA · Your space, your choices</p>
+        </div>
+      ) : (
+        <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="rounded-2xl border border-white/[0.07] bg-[#090F1B] p-4 sm:p-6 space-y-6">
           {activeSection === 'origin' && (
             <div className="space-y-3">
               <div>
@@ -429,6 +446,34 @@ export default function SettingsView({
                     <span className="text-xs">{t.label}</span>
                   </button>
                 ))}
+              </div>
+
+            </div>
+          )}
+
+          {activeSection === 'data' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-white">Data & media</h3>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">Keep videos clear while making mobile data go further.</p>
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <p className="text-[13px] font-medium text-white">Automatic video quality</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">NEXORA selects 360p, 720p or 1080p based on your connection. Higher quality stays available on fast networks.</p>
+              </div>
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-white">Data Saver</p>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-400">Prefer lower video quality and prepare fewer videos ahead. Your current playback will not be interrupted.</p>
+                </div>
+                <button type="button" aria-label="Data Saver" aria-pressed={dataSaver} onClick={() => {
+                  const next = !dataSaver;
+                  setDataSaver(next);
+                  try { window.localStorage.setItem('nexora-data-saver', String(next)); } catch { /* Keep this device preference in memory for this session. */ }
+                  window.dispatchEvent(new Event('nexora-data-saver-change'));
+                }} className={'h-6 w-11 shrink-0 rounded-full p-1 transition-colors ' + (dataSaver ? 'bg-violet-600' : 'bg-zinc-700')}>
+                  <span className={'block h-4 w-4 rounded-full bg-white transition-transform ' + (dataSaver ? 'translate-x-5' : 'translate-x-0')} />
+                </button>
               </div>
             </div>
           )}
@@ -591,8 +636,9 @@ export default function SettingsView({
           {settingsError && <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-200">{settingsError}</p>}
           {!settingsReady && <p role="status" className="text-[10px] text-zinc-500">Loading your saved account settings…</p>}
           {savingSetting && <p role="status" className="text-[10px] text-violet-300">Saving {savingSetting.replace(/([A-Z])/g, ' $1').toLowerCase()}…</p>}
-        </div>
-      </div>
+
+        </motion.div>
+      )}
       <Suspense fallback={null}>
         <PrivacySettingsModal
           isOpen={showPrivacyDetails}

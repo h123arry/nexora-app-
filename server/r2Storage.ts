@@ -215,7 +215,7 @@ export function isCurrentPublicProfileMedia(
 }
 
 /** Choose an R2 rendition only when it is scoped to the exact owner and asset. Originals remain the safe fallback during/after processing. */
-export function selectR2VideoPlaybackPath(asset: Record<string, unknown>, ownerId: string, mediaId: string): string | null {
+export function selectR2VideoPlaybackPath(asset: Record<string, unknown>, ownerId: string, mediaId: string, preference: 'low' | 'balanced' | 'high' = 'balanced'): string | null {
   const original = asset.storagePath;
   if (typeof original !== 'string' || original !== `users/${ownerId}/media/${mediaId}`) return null;
   if (asset.kind !== 'video' || asset.status !== 'ready' || !Array.isArray(asset.renditions)) return original;
@@ -238,17 +238,16 @@ export function selectR2VideoPlaybackPath(asset: Record<string, unknown>, ownerI
       || item.mp4Path.includes(String.fromCharCode(92))) return [];
     return [{ height: item.height as number, path: item.mp4Path as string }];
   }).sort((a, b) => a.height - b.height);
-  return (renditions.find(item => item.height === 720)
-    || renditions.filter(item => item.height <= 720).at(-1)
-    || renditions[0])?.path || original;
+  const maximumHeight = preference === 'low' ? 360 : preference === 'high' ? 1080 : 720;
+  return (renditions.filter(item => item.height <= maximumHeight).at(-1) || renditions[0])?.path || original;
 }
 
 
 /** Prefer a generation-matched, bandwidth-friendly WebP for public images. */
-export function selectR2MediaDeliveryPath(asset: Record<string, unknown>, ownerId: string, mediaId: string): string | null {
+export function selectR2MediaDeliveryPath(asset: Record<string, unknown>, ownerId: string, mediaId: string, preference: 'low' | 'balanced' | 'high' = 'balanced'): string | null {
   const original = asset.storagePath;
   if (typeof original !== 'string' || original !== `users/${ownerId}/media/${mediaId}`) return null;
-  if (asset.kind === 'video') return selectR2VideoPlaybackPath(asset, ownerId, mediaId);
+  if (asset.kind === 'video') return selectR2VideoPlaybackPath(asset, ownerId, mediaId, preference);
   if (asset.kind !== 'image' || asset.status !== 'ready' || !Array.isArray(asset.imageVariants)) return original;
   const generation = String(asset.generation || '');
   if (!/^\d{1,32}$/.test(generation)) return original;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { getVideoPreloadPlan, shouldLoadVideoPoster } from '../src/utils/videoPreloadPolicy';
+import { getVideoQualityPreference } from '../src/utils/videoQualityPolicy';
 
 const base = {
   isVideo: true,
@@ -225,4 +226,57 @@ test('profile video tiles prefer the uploaded post cover image before opening a 
   assert.ok(profile.includes('|| post.image\n            || post.images?.find(Boolean)'));
   assert.ok(profile.includes('if (!repairVideoPosters) return;'));
   assert.ok(profile.includes('const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || post.image'));
+});
+
+
+test('Data Saver preloads only the next video and uses metadata-only preparation', () => {
+  assert.deepEqual(getVideoPreloadPlan({
+    ...base,
+    isActive: false,
+    isDataSaver: true,
+    postVideoIndex: 2,
+    activeVideoIndex: 1,
+  }), {
+    shouldPreload: true,
+    isReleased: false,
+    preloadMode: 'metadata',
+  });
+  assert.deepEqual(getVideoPreloadPlan({
+    ...base,
+    isActive: false,
+    isDataSaver: true,
+    postVideoIndex: 0,
+    activeVideoIndex: 1,
+  }), {
+    shouldPreload: false,
+    isReleased: true,
+    preloadMode: 'none',
+  });
+});
+
+
+test('video quality follows Data Saver and real connection capability', () => {
+  assert.equal(getVideoQualityPreference({ dataSaver: true, effectiveType: '4g', downlink: 20 }), 'low');
+  assert.equal(getVideoQualityPreference({ effectiveType: '3g', downlink: 5 }), 'low');
+  assert.equal(getVideoQualityPreference({ effectiveType: '4g', downlink: 4 }), 'balanced');
+  assert.equal(getVideoQualityPreference({ isWifi: true, effectiveType: '4g' }), 'high');
+  assert.equal(getVideoQualityPreference({ downlink: 10 }), 'high');
+});
+
+
+test('settings opens on a calm premium home and uses a mobile-first section flow', async () => {
+  const settings = await readFile(new URL('../src/components/SettingsView.tsx', import.meta.url), 'utf8');
+  assert.ok(settings.includes("initialSection = 'home'"));
+  assert.ok(settings.includes("activeSection === 'home'"));
+  assert.ok(settings.includes('Your experience'));
+  assert.ok(settings.includes('Data & media'));
+  assert.ok(settings.includes("activeSection === 'data'"));
+  assert.ok(settings.includes('Security & support'));
+  assert.ok(settings.includes('All settings'));
+  assert.ok(!settings.includes('md:grid-cols-3'));
+});
+
+test('network quality changes never replace a video source mid-watch', async () => {
+  const player = await readFile(new URL('../src/components/NexoraVideoPlayer.tsx', import.meta.url), 'utf8');
+  assert.ok(player.includes('if (activeVideo && (!activeVideo.paused || activeVideo.currentTime > 0.25)) return;'));
 });

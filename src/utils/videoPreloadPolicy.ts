@@ -10,6 +10,7 @@ export interface VideoPreloadPlanInput {
   isSlowConnection: boolean;
   isOffline?: boolean;
   isConstrainedDevice?: boolean;
+  isDataSaver?: boolean;
 }
 
 export interface VideoPreloadPlan {
@@ -41,8 +42,16 @@ export function getVideoPreloadPlan(input: VideoPreloadPlanInput): VideoPreloadP
       && input.postVideoIndex !== input.activeVideoIndex
     : input.activePostIndex >= 0
       && Math.abs(input.postIndex - input.activePostIndex) <= 2;
+  const preloadDistance = input.isDataSaver ? 1 : 2;
+  const preloadPositionDistance = hasActiveVideo
+    ? Math.abs(input.postVideoIndex - input.activeVideoIndex)
+    : Math.abs(input.postIndex - input.activePostIndex);
+  const isNextVideo = !hasActiveVideo || input.postVideoIndex > input.activeVideoIndex;
+  const isWithinEffectivePreloadWindow = isWithinPreloadWindow
+    && (input.isDataSaver ? isNextVideo : true)
+    && preloadPositionDistance <= preloadDistance;
   const isReleased = input.activePostIndex < 0
-    || !isWithinPreloadWindow;
+    || !isWithinEffectivePreloadWindow;
 
   if (input.isOffline) {
     // Offline mode suppresses speculative requests, but distant players must
@@ -50,12 +59,12 @@ export function getVideoPreloadPlan(input: VideoPreloadPlanInput): VideoPreloadP
     return { shouldPreload: false, isReleased, preloadMode: 'none' };
   }
 
-  const shouldPreload = isWithinPreloadWindow;
+  const shouldPreload = isWithinEffectivePreloadWindow;
   return {
     shouldPreload,
     isReleased,
     preloadMode: shouldPreload
-      ? (input.isSlowConnection || input.isConstrainedDevice ? 'metadata' : 'auto')
+      ? (input.isDataSaver || input.isSlowConnection || input.isConstrainedDevice ? 'metadata' : 'auto')
       : 'none',
   };
 }
