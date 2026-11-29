@@ -319,5 +319,14 @@ test('video player refreshes the displayed view total from the authoritative ser
   assert.match(player, /const payload = result\.data as \{ counted\?: boolean; views\?: number \}/);
   assert.match(player, /Number\.isSafeInteger\(payload\?\.views\)/);
   assert.match(player, /setDisplayedViews\(payload\.views as number\)/);
-  assert.match(player, /formatPostViews\(displayedViews\)\}\s*views/);
+  assert.match(player, /<span>\{formatPostViews\(displayedViews\)\}<\/span>/);
+});
+
+
+test('post view counters show the eye icon and count without a visible Views label', async () => {
+  const card = await read('../src/components/FeedPostCard.tsx');
+  const imagePlayer = await read('../src/components/NexoraImagePlayer.tsx');
+  assert.match(card, /<Eye className="w-5 h-5" \/>/);
+  assert.doesNotMatch(card, /<span className="text-\[8px\] font-mono text-zinc-400">Views<\/span>/);
+  assert.match(imagePlayer, /<Eye className="w-5 h-5 sm:w-6 sm:h-6 text-violet-200" \/>/);
 });

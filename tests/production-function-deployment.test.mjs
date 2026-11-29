@@ -14,6 +14,9 @@ test('production deployment includes critical live messaging, account lifecycle 
     'respondToDirectCall',
     'endDirectCall',
     'getDirectCallToken',
+    'recordPublicVideoView',
+    'recordPublicTextPostView',
+    'getPostViewAnalytics',
   ]) assert.ok(allowlist.includes(`functions:${name}`), `missing production deployment for ${name}`);
 
   for (const source of [
@@ -25,6 +28,10 @@ test('production deployment includes critical live messaging, account lifecycle 
     'functions/src/directCallTransport.ts',
     'functions/src/directCallPolicy.ts',
     'functions/src/directCallPushPolicy.ts',
+    'functions/src/videoWatchAnalytics.ts',
+    'functions/src/videoWatchAnalyticsPolicy.ts',
+    'functions/src/postViewAnalytics.ts',
+    'functions/src/postViewAnalyticsPolicy.ts',
   ]) assert.ok(workflow.includes(`- '${source}'`), `missing production deployment trigger for ${source}`);
 
   for (const name of ['createGroupChat', 'processAccountLifecycleRequest', 'startDirectCall', 'getDirectCallToken']) {

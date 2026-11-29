@@ -512,14 +512,14 @@ export default function FeedView({
   const qualifiedPostViewsInFlightRef = useRef(new Set<string>());
 
   useEffect(() => {
-    const isTextAnalyticsPost = Boolean(analyticsPost
-      && !analyticsPost.videoUrl
-      && !analyticsPost.image
-      && !(analyticsPost.images && analyticsPost.images.length > 0)
+    const isEligibleAnalyticsPost = Boolean(analyticsPost
       && !analyticsPost.isVoice
       && !analyticsPost.voiceAudioUrl
-      && !analyticsPost.opportunityType);
-    if (!analyticsPost || !isTextAnalyticsPost) {
+      && !analyticsPost.opportunityType
+      && !analyticsPost.isBroadcastPost
+      && !analyticsPost.isArchived
+      && !analyticsPost.isDraft);
+    if (!analyticsPost || !isEligibleAnalyticsPost) {
       setPostViewAnalytics(null);
       setPostViewAnalyticsError(false);
       return;
