@@ -151,8 +151,7 @@ interface MediaGridProps {
   gridPosts: Post[];
   pinnedPostIds: string[];
   onSelectPost: (post: Post) => void;
-  repairVideoPosters?: boolean;
-  ownerId?: string;
+   ownerId?: string;
 }
 
 /**
@@ -215,7 +214,7 @@ function createRemoteVideoPoster(videoUrl: string): Promise<Blob | null> {
   });
 }
 
-const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVideoPosters = false, ownerId }: MediaGridProps) => {
+const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, ownerId }: MediaGridProps) => {
   const attemptedPosterRepairs = useRef(new Set<string>());
   const temporaryPosterUrls = useRef<string[]>([]);
   const [repairedPosters, setRepairedPosters] = useState<Record<string, string>>({});
@@ -2073,7 +2072,6 @@ export default function ProfileView({
                   gridPosts={orderedGridPosts} 
                   pinnedPostIds={pinnedPostIdsList} 
                   onSelectPost={(post) => setSelectedGridPost(post)}
-                  repairVideoPosters={true}
                   ownerId={currentUser.id}
                 />
               </div>
