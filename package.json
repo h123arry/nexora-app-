@@ -54,9 +54,9 @@
     "motion": "^12.23.24",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@capacitor/core": "^8.6.0",
-    "@capacitor/android": "^8.6.0",
-    "@capacitor/ios": "^8.6.0",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "express-rate-limit": "^7.5.0"
   },
   "devDependencies": {
@@ -71,7 +71,7 @@
     "tsx": "^4.23.15",
     "typescript": "~5.8.2",
     "vite": "^6.2.3",
-    "@capacitor/cli": "^8.6.0",
+    "@capacitor/cli": "^8.6.3",
     "@capacitor/assets": "^4.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^5.0.4",
