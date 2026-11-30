@@ -229,15 +229,17 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
   }, []);
 
   useEffect(() => {
-    if (!repairVideoPosters) return;
+    // Every profile should render a real frame when a video has no dedicated
+    // poster. Only the authenticated owner may persist a repaired poster.
     let active = true;
     const repairMissingPosters = async () => {
       for (const post of gridPosts) {
         const mediaType = String((post as any).mediaType || (post as any).type || '').toLowerCase();
         const videoSource = post.videoUrl || (typeof post.media === 'string' && (mediaType === 'video' || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(post.media)) ? post.media : '');
-        const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || post.image || post.images?.find(Boolean);
-        if (!videoSource || savedPoster || attemptedPosterRepairs.current.has(post.id)) continue;
-        attemptedPosterRepairs.current.add(post.id);
+        const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl;
+        const repairKey = `${post.id}:${videoSource}`;
+        if (!videoSource || savedPoster || attemptedPosterRepairs.current.has(repairKey)) continue;
+        attemptedPosterRepairs.current.add(repairKey);
         try {
           const posterBlob = await createRemoteVideoPoster(normalizeMediaDeliveryUrl(videoSource));
           if (!posterBlob || !active) continue;
@@ -289,12 +291,12 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
         const isVideo = !!post.videoUrl || (mediaType === 'video' && !!mediaUrl) || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(mediaUrl);
         const videoSource = post.videoUrl || (isVideo ? mediaUrl : '');
         // Resolve actual uploaded media and saved posters across legacy and current post schemas.
+        // Video tiles must never fall back to post.image/images: legacy posts can
+        // store caption cards or generated text artwork there, not a video frame.
         const thumbnail = isVideo
           ? (post as any).videoThumbnailUrl
             || (post as any).posterUrl
             || repairedPosters[post.id]
-            || post.image
-            || post.images?.find(Boolean)
           : post.image || post.images?.find(Boolean) || (post as any).thumbnailUrl || (post as any).thumbnail || mediaUrl;
         const voiceAudioUrl = post.voiceAudioUrl || (post as any).audioUrl;
         const isMultiImage = !isVideo && (post.images?.filter(Boolean).length || 0) > 1;
@@ -347,7 +349,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                       loading="lazy"
                       decoding="async"
                       className="relative z-10 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" 
-                      alt={post.content || 'Video thumbnail'}
+                      alt="Video thumbnail"
                       referrerPolicy="no-referrer"
                       onError={(event) => { event.currentTarget.style.display = 'none'; }}
                     />
@@ -2071,7 +2073,7 @@ export default function ProfileView({
                   gridPosts={orderedGridPosts} 
                   pinnedPostIds={pinnedPostIdsList} 
                   onSelectPost={(post) => setSelectedGridPost(post)}
-                  repairVideoPosters={isOwnProfile && isLoggedIn}
+                  repairVideoPosters={true}
                   ownerId={currentUser.id}
                 />
               </div>
