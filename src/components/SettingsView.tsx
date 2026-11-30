@@ -315,8 +315,8 @@ export default function SettingsView({
   })).filter(group => group.sections.length > 0);
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pb-28 sm:pb-12 text-left">
-      <header className="mb-6 pt-2">
+    <div className="w-full max-w-none mx-0 px-0 pb-28 sm:pb-12 text-left">
+      <header className="mb-5 px-4 pt-2 sm:px-6">
         {activeSection === 'home' ? (
           <>
             <p className="text-[10px] font-semibold tracking-[0.24em] text-violet-300/75 uppercase">NEXORA</p>
@@ -335,9 +335,9 @@ export default function SettingsView({
       </header>
 
       {activeSection === 'home' ? (
-        <div className="space-y-7">
-          <button type="button" onClick={() => onOpenProfile?.()} className="group flex w-full items-center gap-4 rounded-2xl border border-white/[0.08] bg-[#0B1220] p-4 text-left transition hover:border-violet-400/25 hover:bg-[#0D1525]">
-            <img src={currentUser.avatar || '/nexora-mark.png'} alt="" className="h-14 w-14 rounded-full object-cover ring-1 ring-white/10" />
+        <div className="space-y-6">
+          <button type="button" onClick={() => onOpenProfile?.()} className="group flex w-full items-center gap-4 border-y border-white/[0.07] bg-white/[0.015] px-4 py-4 text-left transition hover:bg-white/[0.035] sm:px-6">
+            <img src={currentUser.avatar || '/nexora-mark.png'} alt="" className="h-12 w-12 rounded-full object-cover ring-1 ring-white/10" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-white">{currentUser.name}</span>
               <span className="mt-0.5 block truncate text-xs text-zinc-400">@{currentUser.username}</span>
@@ -346,7 +346,7 @@ export default function SettingsView({
             <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition group-hover:translate-x-0.5 group-hover:text-violet-300" />
           </button>
 
-          <label className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#090F1B] px-4 py-3.5 transition focus-within:border-violet-400/35">
+          <label className="mx-4 flex items-center gap-3 border-b border-white/[0.10] bg-transparent px-1 py-3.5 transition focus-within:border-violet-400/35 sm:mx-6">
             <Search className="h-4 w-4 shrink-0 text-zinc-500" />
             <input
               type="search"
@@ -364,14 +364,14 @@ export default function SettingsView({
           </label>
 
           {visibleSettingsGroups.length > 0 ? visibleSettingsGroups.map(group => (
-            <section key={group.title} className="space-y-2">
-              <h2 className="px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">{group.title}</h2>
-              <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#090F1B] divide-y divide-white/[0.06]">
+            <section key={group.title} className="space-y-0">
+              <h2 className="px-4 pb-2 pt-5 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500 sm:px-6">{group.title}</h2>
+              <div className="w-full divide-y divide-white/[0.07] border-y border-white/[0.07] bg-transparent">
                 {group.sections.map(section => {
                   const Icon = section.icon;
                   return (
-                    <button key={section.id} type="button" onClick={() => { setActiveSection(section.id as typeof activeSection); setSettingsSearch(''); }} className="group flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-white/[0.035] active:bg-white/[0.06]">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.045] text-zinc-300 transition group-hover:bg-violet-500/10 group-hover:text-violet-200">
+                    <button key={section.id} type="button" onClick={() => { setActiveSection(section.id as typeof activeSection); setSettingsSearch(''); }} className="group flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-white/[0.035] active:bg-white/[0.06] sm:px-6">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition group-hover:text-violet-200">
                         <Icon className="h-[17px] w-[17px]" />
                       </span>
                       <span className="min-w-0 flex-1">
@@ -385,17 +385,17 @@ export default function SettingsView({
               </div>
             </section>
           )) : (
-            <div className="rounded-2xl border border-white/[0.07] bg-[#090F1B] px-5 py-8 text-center">
+            <div className="mx-4 border-y border-white/[0.07] px-5 py-8 text-center sm:mx-6">
               <Search className="mx-auto h-5 w-5 text-zinc-600" />
               <p className="mt-3 text-sm font-medium text-zinc-200">No settings found</p>
               <p className="mt-1 text-xs text-zinc-500">Try another word or browse all settings.</p>
               <button type="button" onClick={() => setSettingsSearch('')} className="mt-4 text-xs font-semibold text-violet-300 hover:text-violet-200">Show all settings</button>
             </div>
           )}
-          <p className="px-1 text-center text-[10px] tracking-wide text-zinc-600">NEXORA · Your space, your choices</p>
+          <p className="px-4 pt-5 text-center text-[10px] tracking-wide text-zinc-600 sm:px-6">NEXORA · Your space, your choices</p>
         </div>
       ) : (
-        <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="rounded-2xl border border-white/[0.07] bg-[#090F1B] p-4 sm:p-6 space-y-6">
+        <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="w-full space-y-6">
           {activeSection === 'origin' && (
             <div className="space-y-3">
               <div>
@@ -695,8 +695,10 @@ export default function SettingsView({
                 { label: 'Security alerts', value: securityAlerts, description: 'Important sign-in and account security activity', change: (value: boolean) => { setSecurityAlerts(value); void saveSetting('security alerts', () => SettingsService.updateNotifications(currentUser.id, { securityAlerts: value })); } },
               ].map(item => (
                 <div key={item.label} className="flex items-center justify-between gap-4 rounded-2xl border border-white/5 bg-white/5 p-3.5">
-                  <span className="block text-xs font-bold text-white">{item.label}</span>
-                  {item.description && <span className="mt-1 block text-[10px] text-zinc-400">{item.description}</span>}
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold text-white">{item.label}</span>
+                    {item.description && <span className="mt-1 block text-[10px] leading-relaxed text-zinc-400">{item.description}</span>}
+                  </div>
                   <button type="button" disabled={!settingsReady || savingSetting !== null} aria-pressed={item.value} onClick={() => item.change(!item.value)} className={'h-6 w-11 shrink-0 rounded-full p-1 transition-colors disabled:opacity-40 ' + (item.value ? 'bg-violet-600' : 'bg-zinc-700')}>
                     <span className={'block h-4 w-4 rounded-full bg-white transition-transform ' + (item.value ? 'translate-x-5' : 'translate-x-0')} />
                   </button>
