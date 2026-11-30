@@ -268,12 +268,33 @@ test('settings opens on a calm premium home and uses a mobile-first section flow
   const settings = await readFile(new URL('../src/components/SettingsView.tsx', import.meta.url), 'utf8');
   assert.ok(settings.includes("initialSection = 'home'"));
   assert.ok(settings.includes("activeSection === 'home'"));
-  assert.ok(settings.includes('Your experience'));
+  assert.ok(settings.includes('Account & connections'));
+  assert.ok(settings.includes('Privacy & safety'));
+  assert.ok(settings.includes('Your NEXORA experience'));
+  assert.ok(settings.includes('Creator & platform'));
   assert.ok(settings.includes('Data & media'));
+  assert.ok(settings.includes('Feed & content'));
+  assert.ok(settings.includes("activeSection === 'feed'"));
+  assert.ok(settings.includes('Personalized recommendations'));
+  assert.ok(settings.includes('Sensitive content filter'));
+  assert.ok(settings.includes('Sparks & gifts'));
+  assert.ok(settings.includes('Comments & replies'));
+  assert.ok(settings.includes('New followers'));
+  assert.ok(settings.includes('Security alerts'));
+  assert.ok(settings.includes('Reading size'));
+  assert.ok(settings.includes('Reduce motion'));
+  assert.ok(settings.includes("SettingsService.updateAppearance(currentUser.id, { reducedMotion: next })"));
+  assert.ok(settings.includes("SettingsService.updateFeed(currentUser.id, { tab: next })"));
+  assert.ok(settings.includes("SettingsService.updateContent(currentUser.id, { sensitiveContentFilter: next })"));
   assert.ok(settings.includes("activeSection === 'data'"));
-  assert.ok(settings.includes('Security & support'));
+  assert.ok(settings.includes('Search settings'));
+  assert.ok(settings.includes('No settings found'));
   assert.ok(settings.includes('All settings'));
+  assert.ok(settings.includes('max-w-none mx-0 px-0'));
+  assert.ok(settings.includes('divide-y divide-white/[0.07] border-y'));
+  assert.ok(settings.includes('w-full space-y-6'));
   assert.ok(!settings.includes('md:grid-cols-3'));
+  assert.ok(!settings.includes('rounded-2xl border border-white/[0.07] bg-[#090F1B] p-4 sm:p-6 space-y-6'));
 });
 
 test('network quality changes never replace a video source mid-watch', async () => {
