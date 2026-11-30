@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import type { ConfirmationResult } from 'firebase/auth';
 import { motion } from 'motion/react';
-import { User, Lock, Bell, Palette, ShieldCheck, Link2, Info, Bug, Scale, ChevronRight, ArrowLeft, Signal, Search, X } from 'lucide-react';
+import { User, Lock, Bell, Palette, ShieldCheck, Link2, Info, Bug, Scale, ChevronRight, ArrowLeft, Signal, Search, X, SlidersHorizontal } from 'lucide-react';
 import { User as UserType, ThemeMood } from '../types';
 import { SettingsService } from '../services/firebase/settingsService';
 import { SecurityNotificationService } from '../services/firebase/securityNotificationService';
@@ -20,7 +20,7 @@ interface SettingsViewProps {
   setTheme: (theme: ThemeMood) => void;
   onUpdateProfile?: (updatedData: Partial<UserType>) => void;
   onOpenProfile?: () => void;
-  initialSection?: 'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'security' | 'connected' | 'about' | 'beta' | 'origin';
+  initialSection?: 'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'feed' | 'security' | 'connected' | 'about' | 'beta' | 'origin';
 }
 
 export default function SettingsView({
@@ -31,8 +31,13 @@ export default function SettingsView({
   onOpenProfile,
   initialSection = 'home'
 }: SettingsViewProps) {
-  const [activeSection, setActiveSection] = useState<'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'security' | 'connected' | 'about' | 'beta' | 'origin'>(initialSection);
+  const [activeSection, setActiveSection] = useState<'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'feed' | 'security' | 'connected' | 'about' | 'beta' | 'origin'>(initialSection);
   const [settingsSearch, setSettingsSearch] = useState('');
+  const [feedTab, setFeedTab] = useState<'posts' | 'following' | 'friends' | 'trending' | 'reels'>('posts');
+  const [sensitiveContentFilter, setSensitiveContentFilter] = useState(true);
+  const [recommendationsPersonalization, setRecommendationsPersonalization] = useState(true);
+  const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md');
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [showPrivacyDetails, setShowPrivacyDetails] = useState(false);
   const [isPrivateAccount, setIsPrivateAccount] = useState(false);
   const [allowDms, setAllowDms] = useState(true);
@@ -68,7 +73,7 @@ export default function SettingsView({
   useEffect(() => {
     const handleOpenSettingsSection = (event: Event) => {
       const section = (event as CustomEvent<{ section?: string }>).detail?.section;
-      if (section && ['home', 'account', 'privacy', 'notifications', 'appearance', 'data', 'security', 'connected', 'about', 'beta', 'origin'].includes(section)) {
+      if (section && ['home', 'account', 'privacy', 'notifications', 'appearance', 'data', 'feed', 'security', 'connected', 'about', 'beta', 'origin'].includes(section)) {
         setActiveSection(section as typeof activeSection);
       }
     };
@@ -85,6 +90,11 @@ export default function SettingsView({
       setAllowDms(settings.privacy.allowDms);
       setPushNotifications(settings.notifications.pushEnabled);
       setEmailDigests(settings.notifications.emailDigests);
+      setFeedTab(settings.feed.tab);
+      setSensitiveContentFilter(settings.content.sensitiveContentFilter);
+      setRecommendationsPersonalization(settings.privacy.recommendationsPersonalization);
+      setFontSize(settings.appearance.fontSize as 'sm' | 'md' | 'lg');
+      setReducedMotion(settings.appearance.reducedMotion);
       setSettingsReady(true);
     }).catch(() => {
       if (active) setSettingsError('Could not load your saved settings. Try reopening this screen.');
@@ -146,6 +156,11 @@ export default function SettingsView({
         setAllowDms(latest.privacy.allowDms);
         setPushNotifications(latest.notifications.pushEnabled);
         setEmailDigests(latest.notifications.emailDigests);
+        setFeedTab(latest.feed.tab);
+        setSensitiveContentFilter(latest.content.sensitiveContentFilter);
+        setRecommendationsPersonalization(latest.privacy.recommendationsPersonalization);
+        setFontSize(latest.appearance.fontSize as 'sm' | 'md' | 'lg');
+        setReducedMotion(latest.appearance.reducedMotion);
       } catch { /* Keep the last known values and show the save error. */ }
     } finally { setSavingSetting(null); }
   };
@@ -263,6 +278,7 @@ export default function SettingsView({
     { id: 'notifications', label: 'Notifications', icon: Bell, desc: 'Push alerts & email summaries' },
     { id: 'appearance', label: 'Appearance', icon: Palette, desc: 'Theme, contrast & font sizing' },
     { id: 'data', label: 'Data & media', icon: Signal, desc: 'Video quality and data usage' },
+    { id: 'feed', label: 'Feed & content', icon: SlidersHorizontal, desc: 'Your feed, recommendations and content filters' },
     { id: 'security', label: 'Security', icon: ShieldCheck, desc: 'Sign-in checks and devices' },
     { id: 'connected', label: 'Connected Accounts', icon: Link2, desc: 'Connected apps' },
     { id: 'about', label: 'About Nexora', icon: Info, desc: 'Platform version & legal info' },
@@ -273,7 +289,7 @@ export default function SettingsView({
   const settingsGroups = [
     { title: 'Account & connections', ids: ['account', 'connected'] },
     { title: 'Privacy & safety', ids: ['privacy', 'security'] },
-    { title: 'Your NEXORA experience', ids: ['notifications', 'appearance', 'data'] },
+    { title: 'Your NEXORA experience', ids: ['notifications', 'appearance', 'feed', 'data'] },
     { title: 'Creator & platform', ids: ['origin', 'beta', 'about'] },
   ];
   const normalizedSettingsSearch = settingsSearch.trim().toLowerCase();
@@ -480,6 +496,85 @@ export default function SettingsView({
                 ))}
               </div>
 
+            </div>
+          )}
+
+
+          {activeSection === 'feed' && (
+            <div className="space-y-5">
+              <div>
+                <h3 className="text-sm font-semibold text-white">Your feed, your way</h3>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">Choose where you land and how NEXORA personalizes what you discover. These preferences are saved to your account.</p>
+              </div>
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Default feed</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {[
+                    { id: 'posts', label: 'For You' },
+                    { id: 'following', label: 'Following' },
+                    { id: 'friends', label: 'Friends' },
+                    { id: 'trending', label: 'Trending' },
+                    { id: 'reels', label: 'Reels' },
+                  ].map(option => (
+                    <button key={option.id} type="button" disabled={!settingsReady || savingSetting !== null}
+                      onClick={() => {
+                        const previous = feedTab;
+                        const next = option.id as typeof feedTab;
+                        setFeedTab(next);
+                        void saveSetting('default feed', async () => {
+                          try { await SettingsService.updateFeed(currentUser.id, { tab: next }); }
+                          catch (error) { setFeedTab(previous); throw error; }
+                        });
+                      }}
+                      aria-pressed={feedTab === option.id}
+                      className={'rounded-xl border px-3 py-3 text-xs font-medium transition disabled:opacity-50 ' + (feedTab === option.id ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/[0.07] bg-white/[0.025] text-zinc-400 hover:bg-white/[0.05]')}>
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-white">Personalized recommendations</p>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-400">Allow your activity to help shape suggested posts and creators.</p>
+                </div>
+                <button type="button" disabled={!settingsReady || savingSetting !== null} aria-label="Personalized recommendations" aria-pressed={recommendationsPersonalization}
+                  onClick={() => {
+                    const previous = recommendationsPersonalization;
+                    const next = !previous;
+                    setRecommendationsPersonalization(next);
+                    void saveSetting('recommendations', async () => {
+                      try { await SettingsService.updatePrivacy(currentUser.id, { recommendationsPersonalization: next }); }
+                      catch (error) { setRecommendationsPersonalization(previous); throw error; }
+                    });
+                  }}
+                  className={'h-6 w-11 shrink-0 rounded-full p-1 transition-colors disabled:opacity-50 ' + (recommendationsPersonalization ? 'bg-violet-600' : 'bg-zinc-700')}>
+                  <span className={'block h-4 w-4 rounded-full bg-white transition-transform ' + (recommendationsPersonalization ? 'translate-x-5' : 'translate-x-0')} />
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-white">Sensitive content filter</p>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-400">Keep potentially sensitive content out of your discovery experience where supported.</p>
+                </div>
+                <button type="button" disabled={!settingsReady || savingSetting !== null} aria-label="Sensitive content filter" aria-pressed={sensitiveContentFilter}
+                  onClick={() => {
+                    const previous = sensitiveContentFilter;
+                    const next = !previous;
+                    setSensitiveContentFilter(next);
+                    void saveSetting('content filter', async () => {
+                      try { await SettingsService.updateContent(currentUser.id, { sensitiveContentFilter: next }); }
+                      catch (error) { setSensitiveContentFilter(previous); throw error; }
+                    });
+                  }}
+                  className={'h-6 w-11 shrink-0 rounded-full p-1 transition-colors disabled:opacity-50 ' + (sensitiveContentFilter ? 'bg-violet-600' : 'bg-zinc-700')}>
+                  <span className={'block h-4 w-4 rounded-full bg-white transition-transform ' + (sensitiveContentFilter ? 'translate-x-5' : 'translate-x-0')} />
+                </button>
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <p className="text-[13px] font-medium text-white">Tune what you see</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">Use Not interested, Mute and Block on posts or profiles to refine your feed. Your existing choices are respected across feed loading.</p>
+              </div>
             </div>
           )}
 
