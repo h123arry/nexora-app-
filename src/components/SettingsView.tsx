@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import type { ConfirmationResult } from 'firebase/auth';
 import { motion } from 'motion/react';
-import { User, Lock, Bell, Palette, ShieldCheck, Link2, Info, Bug, Scale, ChevronRight, ArrowLeft, Signal } from 'lucide-react';
+import { User, Lock, Bell, Palette, ShieldCheck, Link2, Info, Bug, Scale, ChevronRight, ArrowLeft, Signal, Search, X } from 'lucide-react';
 import { User as UserType, ThemeMood } from '../types';
 import { SettingsService } from '../services/firebase/settingsService';
 import { SecurityNotificationService } from '../services/firebase/securityNotificationService';
@@ -32,6 +32,7 @@ export default function SettingsView({
   initialSection = 'home'
 }: SettingsViewProps) {
   const [activeSection, setActiveSection] = useState<'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'security' | 'connected' | 'about' | 'beta' | 'origin'>(initialSection);
+  const [settingsSearch, setSettingsSearch] = useState('');
   const [showPrivacyDetails, setShowPrivacyDetails] = useState(false);
   const [isPrivateAccount, setIsPrivateAccount] = useState(false);
   const [allowDms, setAllowDms] = useState(true);
@@ -270,10 +271,17 @@ export default function SettingsView({
   ];
 
   const settingsGroups = [
-    { title: 'Your account', ids: ['account', 'privacy', 'connected'] },
-    { title: 'Your experience', ids: ['notifications', 'appearance', 'data'] },
-    { title: 'Security & support', ids: ['security', 'beta', 'origin', 'about'] },
+    { title: 'Account & connections', ids: ['account', 'connected'] },
+    { title: 'Privacy & safety', ids: ['privacy', 'security'] },
+    { title: 'Your NEXORA experience', ids: ['notifications', 'appearance', 'data'] },
+    { title: 'Creator & platform', ids: ['origin', 'beta', 'about'] },
   ];
+  const normalizedSettingsSearch = settingsSearch.trim().toLowerCase();
+  const visibleSettingsGroups = settingsGroups.map(group => ({
+    ...group,
+    sections: sections.filter(section => group.ids.includes(section.id)
+      && (!normalizedSettingsSearch || `${section.label} ${section.desc} ${group.title}`.toLowerCase().includes(normalizedSettingsSearch))),
+  })).filter(group => group.sections.length > 0);
 
   return (
     <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pb-28 sm:pb-12 text-left">
@@ -307,14 +315,31 @@ export default function SettingsView({
             <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition group-hover:translate-x-0.5 group-hover:text-violet-300" />
           </button>
 
-          {settingsGroups.map(group => (
+          <label className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#090F1B] px-4 py-3.5 transition focus-within:border-violet-400/35">
+            <Search className="h-4 w-4 shrink-0 text-zinc-500" />
+            <input
+              type="search"
+              value={settingsSearch}
+              onChange={event => setSettingsSearch(event.target.value)}
+              placeholder="Search settings"
+              aria-label="Search settings"
+              className="min-w-0 flex-1 bg-transparent text-[13px] text-white outline-none placeholder:text-zinc-600"
+            />
+            {settingsSearch && (
+              <button type="button" onClick={() => setSettingsSearch('')} aria-label="Clear settings search" className="rounded-full p-1 text-zinc-500 transition hover:bg-white/5 hover:text-white">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </label>
+
+          {visibleSettingsGroups.length > 0 ? visibleSettingsGroups.map(group => (
             <section key={group.title} className="space-y-2">
               <h2 className="px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">{group.title}</h2>
               <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#090F1B] divide-y divide-white/[0.06]">
-                {sections.filter(section => group.ids.includes(section.id)).map(section => {
+                {group.sections.map(section => {
                   const Icon = section.icon;
                   return (
-                    <button key={section.id} type="button" onClick={() => setActiveSection(section.id as typeof activeSection)} className="group flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-white/[0.035]">
+                    <button key={section.id} type="button" onClick={() => { setActiveSection(section.id as typeof activeSection); setSettingsSearch(''); }} className="group flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-white/[0.035] active:bg-white/[0.06]">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.045] text-zinc-300 transition group-hover:bg-violet-500/10 group-hover:text-violet-200">
                         <Icon className="h-[17px] w-[17px]" />
                       </span>
@@ -328,7 +353,14 @@ export default function SettingsView({
                 })}
               </div>
             </section>
-          ))}
+          )) : (
+            <div className="rounded-2xl border border-white/[0.07] bg-[#090F1B] px-5 py-8 text-center">
+              <Search className="mx-auto h-5 w-5 text-zinc-600" />
+              <p className="mt-3 text-sm font-medium text-zinc-200">No settings found</p>
+              <p className="mt-1 text-xs text-zinc-500">Try another word or browse all settings.</p>
+              <button type="button" onClick={() => setSettingsSearch('')} className="mt-4 text-xs font-semibold text-violet-300 hover:text-violet-200">Show all settings</button>
+            </div>
+          )}
           <p className="px-1 text-center text-[10px] tracking-wide text-zinc-600">NEXORA · Your space, your choices</p>
         </div>
       ) : (
