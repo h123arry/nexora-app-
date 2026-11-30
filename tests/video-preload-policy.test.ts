@@ -268,10 +268,14 @@ test('settings opens on a calm premium home and uses a mobile-first section flow
   const settings = await readFile(new URL('../src/components/SettingsView.tsx', import.meta.url), 'utf8');
   assert.ok(settings.includes("initialSection = 'home'"));
   assert.ok(settings.includes("activeSection === 'home'"));
-  assert.ok(settings.includes('Your experience'));
+  assert.ok(settings.includes('Account & connections'));
+  assert.ok(settings.includes('Privacy & safety'));
+  assert.ok(settings.includes('Your NEXORA experience'));
+  assert.ok(settings.includes('Creator & platform'));
   assert.ok(settings.includes('Data & media'));
   assert.ok(settings.includes("activeSection === 'data'"));
-  assert.ok(settings.includes('Security & support'));
+  assert.ok(settings.includes('Search settings'));
+  assert.ok(settings.includes('No settings found'));
   assert.ok(settings.includes('All settings'));
   assert.ok(!settings.includes('md:grid-cols-3'));
 });
