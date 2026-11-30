@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import type { ConfirmationResult } from 'firebase/auth';
 import { motion } from 'motion/react';
-import { User, Lock, Bell, Palette, ShieldCheck, Link2, Info, Bug, Scale, ChevronRight, ArrowLeft, Signal, Search, X, SlidersHorizontal, Activity, MessageCircle } from 'lucide-react';
+import { User, Lock, Bell, Palette, ShieldCheck, Link2, Info, Bug, Scale, ChevronRight, ArrowLeft, Signal, Search, X, SlidersHorizontal, Activity, MessageCircle, Accessibility, HelpCircle } from 'lucide-react';
 import { User as UserType, ThemeMood } from '../types';
 import { SettingsService } from '../services/firebase/settingsService';
 import { ActivityService } from '../services/activityService';
@@ -21,7 +21,7 @@ interface SettingsViewProps {
   setTheme: (theme: ThemeMood) => void;
   onUpdateProfile?: (updatedData: Partial<UserType>) => void;
   onOpenProfile?: () => void;
-  initialSection?: 'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'feed' | 'security' | 'connected' | 'about' | 'beta' | 'origin' | 'activity' | 'messaging';
+  initialSection?: 'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'feed' | 'security' | 'connected' | 'about' | 'beta' | 'origin' | 'activity' | 'messaging' | 'accessibility' | 'help';
 }
 
 export default function SettingsView({
@@ -32,7 +32,7 @@ export default function SettingsView({
   onOpenProfile,
   initialSection = 'home'
 }: SettingsViewProps) {
-  const [activeSection, setActiveSection] = useState<'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'feed' | 'security' | 'connected' | 'about' | 'beta' | 'origin' | 'activity' | 'messaging'>(initialSection);
+  const [activeSection, setActiveSection] = useState<'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'feed' | 'security' | 'connected' | 'about' | 'beta' | 'origin' | 'activity' | 'messaging' | 'accessibility' | 'help'>(initialSection);
   const [settingsSearch, setSettingsSearch] = useState('');
   const [feedTab, setFeedTab] = useState<'posts' | 'following' | 'friends' | 'trending' | 'reels'>('posts');
   const [sensitiveContentFilter, setSensitiveContentFilter] = useState(true);
@@ -82,7 +82,7 @@ export default function SettingsView({
   useEffect(() => {
     const handleOpenSettingsSection = (event: Event) => {
       const section = (event as CustomEvent<{ section?: string }>).detail?.section;
-      if (section && ['home', 'account', 'privacy', 'notifications', 'appearance', 'data', 'feed', 'security', 'connected', 'about', 'beta', 'origin', 'activity', 'messaging'].includes(section)) {
+      if (section && ['home', 'account', 'privacy', 'notifications', 'appearance', 'data', 'feed', 'security', 'connected', 'about', 'beta', 'origin', 'activity', 'messaging', 'accessibility', 'help'].includes(section)) {
         setActiveSection(section as typeof activeSection);
       }
     };
@@ -306,6 +306,8 @@ export default function SettingsView({
     { id: 'account', label: 'Account', icon: User, desc: 'Profile details & account identity' },
     { id: 'activity', label: 'Your activity', icon: Activity, desc: 'Your contributions and recent activity' },
     { id: 'messaging', label: 'Messaging', icon: MessageCircle, desc: 'Muted conversations and blocked accounts' },
+    { id: 'accessibility', label: 'Accessibility', icon: Accessibility, desc: 'Reading comfort and motion preferences' },
+    { id: 'help', label: 'Help & support', icon: HelpCircle, desc: 'Get help, report a problem and stay safe' },
     { id: 'privacy', label: 'Privacy', icon: Lock, desc: 'Public visibility & permissions' },
     { id: 'notifications', label: 'Notifications', icon: Bell, desc: 'Push alerts & email summaries' },
     { id: 'appearance', label: 'Appearance', icon: Palette, desc: 'Theme, contrast & font sizing' },
@@ -321,6 +323,7 @@ export default function SettingsView({
   const settingsGroups = [
     { title: 'Account & connections', ids: ['account', 'connected'] },
     { title: 'Your activity & conversations', ids: ['activity', 'messaging'] },
+    { title: 'Accessibility & support', ids: ['accessibility', 'help'] },
     { title: 'Privacy & safety', ids: ['privacy', 'security'] },
     { title: 'Your NEXORA experience', ids: ['notifications', 'appearance', 'feed', 'data'] },
     { title: 'Creator & platform', ids: ['origin', 'beta', 'about'] },
@@ -516,6 +519,63 @@ export default function SettingsView({
             </div>
           )}
 
+          {activeSection === 'accessibility' && (
+            <div className="space-y-5">
+              <div>
+                <h3 className="text-sm font-semibold text-white">Accessibility</h3>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">Adjust reading comfort and reduce decorative motion where supported. Preferences are saved to your account.</p>
+              </div>
+              <div className="space-y-3 border-t border-white/[0.07] pt-4">
+                <div><p className="text-[13px] font-medium text-white">Reading size</p><p className="mt-1 text-xs text-zinc-400">Choose a comfortable text size where supported.</p></div>
+                <div className="grid grid-cols-3 gap-2">
+                  {([{ id: 'sm', label: 'Small' }, { id: 'md', label: 'Default' }, { id: 'lg', label: 'Large' }] as const).map(option => (
+                    <button key={option.id} type="button" disabled={!settingsReady || savingSetting !== null} aria-pressed={fontSize === option.id}
+                      onClick={() => { const previous = fontSize; setFontSize(option.id); void saveSetting('reading size', async () => { try { await SettingsService.updateAppearance(currentUser.id, { fontSize: option.id }); } catch (error) { setFontSize(previous); throw error; } }); }}
+                      className={'rounded-xl border px-3 py-2.5 text-xs transition disabled:opacity-50 ' + (fontSize === option.id ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/[0.07] bg-white/[0.025] text-zinc-400')}>
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <div><p className="text-[13px] font-medium text-white">Reduce motion</p><p className="mt-1 text-xs text-zinc-400">Reduce decorative movement where supported.</p></div>
+                <button type="button" disabled={!settingsReady || savingSetting !== null} aria-label="Reduce motion" aria-pressed={reducedMotion}
+                  onClick={() => { const previous = reducedMotion; const next = !previous; setReducedMotion(next); void saveSetting('reduced motion', async () => { try { await SettingsService.updateAppearance(currentUser.id, { reducedMotion: next }); } catch (error) { setReducedMotion(previous); throw error; } }); }}
+                  className={'h-6 w-11 shrink-0 rounded-full p-1 transition-colors disabled:opacity-50 ' + (reducedMotion ? 'bg-violet-600' : 'bg-zinc-700')}>
+                  <span className={'block h-4 w-4 rounded-full bg-white transition-transform ' + (reducedMotion ? 'translate-x-5' : 'translate-x-0')} />
+                </button>
+              </div>
+
+            </div>
+          )}
+
+          {activeSection === 'help' && (
+            <div className="space-y-5">
+              <div>
+                <h3 className="text-sm font-semibold text-white">How can we help?</h3>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">Find the right place to get support without leaving your NEXORA settings.</p>
+              </div>
+              <div className="divide-y divide-white/[0.07] border-y border-white/[0.08]">
+                <button type="button" onClick={() => setActiveSection('beta')} className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-white/[0.035] sm:px-6">
+                  <Bug className="h-4 w-4 shrink-0 text-zinc-400" />
+                  <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-white">Report a problem</span><span className="mt-1 block text-[10px] text-zinc-500">Send a useful bug report with steps and device context</span></span>
+                  <ChevronRight className="h-4 w-4 text-zinc-500" />
+                </button>
+                <button type="button" onClick={() => setActiveSection('privacy')} className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-white/[0.035] sm:px-6">
+                  <Lock className="h-4 w-4 shrink-0 text-zinc-400" />
+                  <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-white">Privacy and safety</span><span className="mt-1 block text-[10px] text-zinc-500">Review who can reach you and how your profile is seen</span></span>
+                  <ChevronRight className="h-4 w-4 text-zinc-500" />
+                </button>
+                <button type="button" onClick={() => setActiveSection('security')} className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-white/[0.035] sm:px-6">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-zinc-400" />
+                  <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-white">Account security</span><span className="mt-1 block text-[10px] text-zinc-500">Protect your sign-in and review session controls</span></span>
+                  <ChevronRight className="h-4 w-4 text-zinc-500" />
+                </button>
+              </div>
+              <p className="px-4 text-[10px] leading-relaxed text-zinc-500">For impersonation, harmful content or account abuse, use the Report and Block actions on the relevant profile or post. NEXORA does not display a support response-time promise here.</p>
+            </div>
+          )}
+
           {activeSection === 'origin' && (
             <div className="space-y-3">
               <div>
@@ -607,7 +667,7 @@ export default function SettingsView({
             <div className="space-y-5">
               <div>
                 <h3 className="text-sm font-semibold text-white">Make NEXORA feel like yours</h3>
-                <p className="mt-1 text-xs leading-relaxed text-zinc-400">Choose a visual style and comfortable reading settings. Your choices are saved to your account.</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">Choose a visual style for NEXORA. Your choice is saved to your account.</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {[
@@ -631,26 +691,6 @@ export default function SettingsView({
                     {theme === t.id && <span className="mt-2 block text-[10px] text-violet-200">Currently selected</span>}
                   </button>
                 ))}
-              </div>
-              <div className="space-y-3 border-t border-white/[0.07] pt-4">
-                <div><p className="text-[13px] font-medium text-white">Reading size</p><p className="mt-1 text-xs text-zinc-400">Choose a comfortable text size where supported.</p></div>
-                <div className="grid grid-cols-3 gap-2">
-                  {([{ id: 'sm', label: 'Small' }, { id: 'md', label: 'Default' }, { id: 'lg', label: 'Large' }] as const).map(option => (
-                    <button key={option.id} type="button" disabled={!settingsReady || savingSetting !== null} aria-pressed={fontSize === option.id}
-                      onClick={() => { const previous = fontSize; setFontSize(option.id); void saveSetting('reading size', async () => { try { await SettingsService.updateAppearance(currentUser.id, { fontSize: option.id }); } catch (error) { setFontSize(previous); throw error; } }); }}
-                      className={'rounded-xl border px-3 py-2.5 text-xs transition disabled:opacity-50 ' + (fontSize === option.id ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/[0.07] bg-white/[0.025] text-zinc-400')}>
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                <div><p className="text-[13px] font-medium text-white">Reduce motion</p><p className="mt-1 text-xs text-zinc-400">Reduce decorative movement where supported.</p></div>
-                <button type="button" disabled={!settingsReady || savingSetting !== null} aria-label="Reduce motion" aria-pressed={reducedMotion}
-                  onClick={() => { const previous = reducedMotion; const next = !previous; setReducedMotion(next); void saveSetting('reduced motion', async () => { try { await SettingsService.updateAppearance(currentUser.id, { reducedMotion: next }); } catch (error) { setReducedMotion(previous); throw error; } }); }}
-                  className={'h-6 w-11 shrink-0 rounded-full p-1 transition-colors disabled:opacity-50 ' + (reducedMotion ? 'bg-violet-600' : 'bg-zinc-700')}>
-                  <span className={'block h-4 w-4 rounded-full bg-white transition-transform ' + (reducedMotion ? 'translate-x-5' : 'translate-x-0')} />
-                </button>
               </div>
             </div>
           )}
