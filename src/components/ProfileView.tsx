@@ -159,7 +159,7 @@ interface MediaGridProps {
  * anonymous canvas access; otherwise we leave the post untouched and retry
  * only after a later profile visit.
  */
-function createRemoteVideoPoster(videoUrl: string): Promise<Blob | null> {
+function createRemoteVideoPoster(videoUrl: string, preferredTimeSeconds?: number): Promise<Blob | null> {
   return new Promise(resolve => {
     const video = document.createElement('video');
     video.crossOrigin = 'anonymous';
@@ -186,7 +186,9 @@ function createRemoteVideoPoster(videoUrl: string): Promise<Blob | null> {
         return;
       }
       try {
-        video.currentTime = Math.min(0.5, Math.max(0.08, video.duration * 0.08));
+        const fallbackTime = Math.min(video.duration * 0.35, Math.max(0.08, video.duration * 0.08));
+        const requestedTime = Number.isFinite(preferredTimeSeconds) ? Number(preferredTimeSeconds) : fallbackTime;
+        video.currentTime = Math.min(Math.max(0.08, video.duration - 0.12), Math.max(0.08, requestedTime));
       } catch {
         finish(null);
       }
@@ -255,6 +257,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, ownerId 
               await updateDoc(doc(db, 'posts', post.id), {
                 videoThumbnailUrl: uploaded.downloadUrl,
                 posterUrl: uploaded.downloadUrl,
+                videoThumbnailSource: 'auto',
               });
               setRepairedPosters(current => ({ ...current, [post.id]: uploaded.downloadUrl }));
             }
@@ -267,6 +270,42 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, ownerId 
     void repairMissingPosters();
     return () => { active = false; };
   }, [posterRepairSignature, ownerId]);
+  // After a meaningful watch, refresh only automatically generated thumbnails.
+  // Creator-uploaded covers are never replaced. The extracted frame is persisted once
+  // and remains static until another qualified watch supplies a better frame.
+  useEffect(() => {
+    const handleQualifiedWatch = async (event: Event) => {
+      const detail = (event as CustomEvent).detail || {};
+      const post = gridPosts.find(item => item.id === detail.postId);
+      if (!post || !ownerId || post.userId !== ownerId || auth.currentUser?.uid !== ownerId) return;
+      if (post.image || post.images?.find(Boolean)) return;
+      const existingPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl;
+      if (existingPoster && (post as any).videoThumbnailSource !== 'auto') return;
+      const videoSource = post.videoUrl || (typeof post.media === 'string' ? post.media : '');
+      if (!videoSource || !Number.isFinite(Number(detail.currentTime))) return;
+      try {
+        const blob = await createRemoteVideoPoster(normalizeMediaDeliveryUrl(videoSource), Number(detail.currentTime));
+        if (!blob || auth.currentUser?.uid !== ownerId) return;
+        const uploaded = await uploadMediaFile({
+          file: new File([blob], `profile-poster-${post.id}.jpg`, { type: 'image/jpeg' }),
+          userId: ownerId,
+          fileName: `profile-poster-${post.id}.jpg`,
+        });
+        if (auth.currentUser?.uid !== ownerId) return;
+        await updateDoc(doc(db, 'posts', post.id), {
+          videoThumbnailUrl: uploaded.downloadUrl,
+          posterUrl: uploaded.downloadUrl,
+          videoThumbnailSource: 'auto',
+        });
+        setRepairedPosters(current => ({ ...current, [post.id]: uploaded.downloadUrl }));
+      } catch (error) {
+        console.warn('[ProfileMedia] Could not refresh the watched video frame:', post.id, error);
+      }
+    };
+    window.addEventListener('nexora:qualified-video-watch', handleQualifiedWatch);
+    return () => window.removeEventListener('nexora:qualified-video-watch', handleQualifiedWatch);
+  }, [gridPosts, ownerId]);
+
   if (gridPosts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center text-center py-20 px-6 w-full col-span-full">
