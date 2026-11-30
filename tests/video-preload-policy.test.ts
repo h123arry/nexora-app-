@@ -273,6 +273,12 @@ test('settings opens on a calm premium home and uses a mobile-first section flow
   assert.ok(settings.includes('Your NEXORA experience'));
   assert.ok(settings.includes('Creator & platform'));
   assert.ok(settings.includes('Data & media'));
+  assert.ok(settings.includes('Feed & content'));
+  assert.ok(settings.includes("activeSection === 'feed'"));
+  assert.ok(settings.includes('Personalized recommendations'));
+  assert.ok(settings.includes('Sensitive content filter'));
+  assert.ok(settings.includes("SettingsService.updateFeed(currentUser.id, { tab: next })"));
+  assert.ok(settings.includes("SettingsService.updateContent(currentUser.id, { sensitiveContentFilter: next })"));
   assert.ok(settings.includes("activeSection === 'data'"));
   assert.ok(settings.includes('Search settings'));
   assert.ok(settings.includes('No settings found'));
