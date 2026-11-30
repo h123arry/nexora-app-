@@ -43,6 +43,10 @@ export default function SettingsView({
   const [allowDms, setAllowDms] = useState(true);
   const [pushNotifications, setPushNotifications] = useState(true);
   const [emailDigests, setEmailDigests] = useState(false);
+  const [sparksAlerts, setSparksAlerts] = useState(true);
+  const [commentsAlerts, setCommentsAlerts] = useState(true);
+  const [followsAlerts, setFollowsAlerts] = useState(true);
+  const [securityAlerts, setSecurityAlerts] = useState(true);
   const [savingSetting, setSavingSetting] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState('');
   const [settingsReady, setSettingsReady] = useState(false);
@@ -90,6 +94,10 @@ export default function SettingsView({
       setAllowDms(settings.privacy.allowDms);
       setPushNotifications(settings.notifications.pushEnabled);
       setEmailDigests(settings.notifications.emailDigests);
+      setSparksAlerts(settings.notifications.sparksAlerts);
+      setCommentsAlerts(settings.notifications.commentsAlerts);
+      setFollowsAlerts(settings.notifications.followsAlerts);
+      setSecurityAlerts(settings.notifications.securityAlerts);
       setFeedTab(settings.feed.tab);
       setSensitiveContentFilter(settings.content.sensitiveContentFilter);
       setRecommendationsPersonalization(settings.privacy.recommendationsPersonalization);
@@ -159,6 +167,10 @@ export default function SettingsView({
         setAllowDms(latest.privacy.allowDms);
         setPushNotifications(latest.notifications.pushEnabled);
         setEmailDigests(latest.notifications.emailDigests);
+        setSparksAlerts(latest.notifications.sparksAlerts);
+        setCommentsAlerts(latest.notifications.commentsAlerts);
+        setFollowsAlerts(latest.notifications.followsAlerts);
+        setSecurityAlerts(latest.notifications.securityAlerts);
         setFeedTab(latest.feed.tab);
         setSensitiveContentFilter(latest.content.sensitiveContentFilter);
         setRecommendationsPersonalization(latest.privacy.recommendationsPersonalization);
@@ -472,8 +484,11 @@ export default function SettingsView({
           )}
 
           {activeSection === 'appearance' && (
-            <div className="space-y-4">
-              <h3 className="text-sm font-bold text-white pb-3 border-b border-white/5">Theme & Atmosphere</h3>
+            <div className="space-y-5">
+              <div>
+                <h3 className="text-sm font-semibold text-white">Make NEXORA feel like yours</h3>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">Choose a visual style and comfortable reading settings. Your choices are saved to your account.</p>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { id: 'neon-cyber', label: 'Violet', color: 'bg-violet-600' },
@@ -481,27 +496,44 @@ export default function SettingsView({
                   { id: 'emerald-glass', label: 'Emerald', color: 'bg-emerald-600' },
                   { id: 'platinum-light', label: 'Ivory Platinum', color: 'bg-slate-200' }
                 ].map(t => (
-                  <button
-                    key={t.id}
+                  <button key={t.id} type="button" disabled={!settingsReady || savingSetting !== null}
                     onClick={() => {
+                      const previous = theme;
                       setTheme(t.id as ThemeMood);
-                      void saveSetting('theme', () => SettingsService.updateAppearance(currentUser.id, { theme: t.id }));
+                      void saveSetting('theme', async () => {
+                        try { await SettingsService.updateAppearance(currentUser.id, { theme: t.id }); }
+                        catch (error) { setTheme(previous); throw error; }
+                      });
                     }}
-                    className={`p-3 rounded-2xl border transition-all text-left flex items-center gap-3 cursor-pointer ${
-                      theme === t.id
-                        ? 'bg-violet-600/30 border-violet-500 text-white font-bold'
-                        : 'bg-white/5 border-white/5 text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    <div className={`w-4 h-4 rounded-full ${t.color}`} />
-                    <span className="text-xs">{t.label}</span>
+                    aria-pressed={theme === t.id}
+                    className={'rounded-2xl border p-3 text-left transition disabled:opacity-50 ' + (theme === t.id ? 'border-violet-400/40 bg-violet-500/15 text-white' : 'border-white/[0.07] bg-white/[0.025] text-zinc-400 hover:bg-white/[0.05]')}>
+                    <span className="flex items-center gap-3"><span className={'h-4 w-4 rounded-full ' + t.color} /><span className="text-xs font-medium">{t.label}</span></span>
+                    {theme === t.id && <span className="mt-2 block text-[10px] text-violet-200">Currently selected</span>}
                   </button>
                 ))}
               </div>
-
+              <div className="space-y-3 border-t border-white/[0.07] pt-4">
+                <div><p className="text-[13px] font-medium text-white">Reading size</p><p className="mt-1 text-xs text-zinc-400">Choose a comfortable text size where supported.</p></div>
+                <div className="grid grid-cols-3 gap-2">
+                  {([{ id: 'sm', label: 'Small' }, { id: 'md', label: 'Default' }, { id: 'lg', label: 'Large' }] as const).map(option => (
+                    <button key={option.id} type="button" disabled={!settingsReady || savingSetting !== null} aria-pressed={fontSize === option.id}
+                      onClick={() => { const previous = fontSize; setFontSize(option.id); void saveSetting('reading size', async () => { try { await SettingsService.updateAppearance(currentUser.id, { fontSize: option.id }); } catch (error) { setFontSize(previous); throw error; } }); }}
+                      className={'rounded-xl border px-3 py-2.5 text-xs transition disabled:opacity-50 ' + (fontSize === option.id ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/[0.07] bg-white/[0.025] text-zinc-400')}>
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+                <div><p className="text-[13px] font-medium text-white">Reduce motion</p><p className="mt-1 text-xs text-zinc-400">Reduce decorative movement where supported.</p></div>
+                <button type="button" disabled={!settingsReady || savingSetting !== null} aria-label="Reduce motion" aria-pressed={reducedMotion}
+                  onClick={() => { const previous = reducedMotion; const next = !previous; setReducedMotion(next); void saveSetting('reduced motion', async () => { try { await SettingsService.updateAppearance(currentUser.id, { reducedMotion: next }); } catch (error) { setReducedMotion(previous); throw error; } }); }}
+                  className={'h-6 w-11 shrink-0 rounded-full p-1 transition-colors disabled:opacity-50 ' + (reducedMotion ? 'bg-violet-600' : 'bg-zinc-700')}>
+                  <span className={'block h-4 w-4 rounded-full bg-white transition-transform ' + (reducedMotion ? 'translate-x-5' : 'translate-x-0')} />
+                </button>
+              </div>
             </div>
           )}
-
 
           {activeSection === 'feed' && (
             <div className="space-y-5">
@@ -656,10 +688,15 @@ export default function SettingsView({
               <p className="text-xs text-zinc-400">These preferences are saved to your Nexora account. Actual delivery still depends on the relevant provider being configured.</p>
               {[
                 { label: 'Push notifications', value: pushNotifications, change: (value: boolean) => toggleNotification('pushEnabled', value) },
-                { label: 'Email digests', value: emailDigests, change: (value: boolean) => toggleNotification('emailDigests', value) },
+                { label: 'Email digests', value: emailDigests, description: 'A summary of important activity by email', change: (value: boolean) => toggleNotification('emailDigests', value) },
+                { label: 'Sparks & gifts', value: sparksAlerts, description: 'When someone sparks your content or sends a gift', change: (value: boolean) => { setSparksAlerts(value); void saveSetting('sparks alerts', () => SettingsService.updateNotifications(currentUser.id, { sparksAlerts: value })); } },
+                { label: 'Comments & replies', value: commentsAlerts, description: 'New comments and replies on your content', change: (value: boolean) => { setCommentsAlerts(value); void saveSetting('comments alerts', () => SettingsService.updateNotifications(currentUser.id, { commentsAlerts: value })); } },
+                { label: 'New followers', value: followsAlerts, description: 'When someone follows your profile', change: (value: boolean) => { setFollowsAlerts(value); void saveSetting('follows alerts', () => SettingsService.updateNotifications(currentUser.id, { followsAlerts: value })); } },
+                { label: 'Security alerts', value: securityAlerts, description: 'Important sign-in and account security activity', change: (value: boolean) => { setSecurityAlerts(value); void saveSetting('security alerts', () => SettingsService.updateNotifications(currentUser.id, { securityAlerts: value })); } },
               ].map(item => (
                 <div key={item.label} className="flex items-center justify-between gap-4 rounded-2xl border border-white/5 bg-white/5 p-3.5">
-                  <span className="text-xs font-bold text-white">{item.label}</span>
+                  <span className="block text-xs font-bold text-white">{item.label}</span>
+                  {item.description && <span className="mt-1 block text-[10px] text-zinc-400">{item.description}</span>}
                   <button type="button" disabled={!settingsReady || savingSetting !== null} aria-pressed={item.value} onClick={() => item.change(!item.value)} className={'h-6 w-11 shrink-0 rounded-full p-1 transition-colors disabled:opacity-40 ' + (item.value ? 'bg-violet-600' : 'bg-zinc-700')}>
                     <span className={'block h-4 w-4 rounded-full bg-white transition-transform ' + (item.value ? 'translate-x-5' : 'translate-x-0')} />
                   </button>
