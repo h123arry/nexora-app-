@@ -277,6 +277,13 @@ test('settings opens on a calm premium home and uses a mobile-first section flow
   assert.ok(settings.includes("activeSection === 'feed'"));
   assert.ok(settings.includes('Personalized recommendations'));
   assert.ok(settings.includes('Sensitive content filter'));
+  assert.ok(settings.includes('Sparks & gifts'));
+  assert.ok(settings.includes('Comments & replies'));
+  assert.ok(settings.includes('New followers'));
+  assert.ok(settings.includes('Security alerts'));
+  assert.ok(settings.includes('Reading size'));
+  assert.ok(settings.includes('Reduce motion'));
+  assert.ok(settings.includes("SettingsService.updateAppearance(currentUser.id, { reducedMotion: next })"));
   assert.ok(settings.includes("SettingsService.updateFeed(currentUser.id, { tab: next })"));
   assert.ok(settings.includes("SettingsService.updateContent(currentUser.id, { sensitiveContentFilter: next })"));
   assert.ok(settings.includes("activeSection === 'data'"));
