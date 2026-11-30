@@ -151,7 +151,16 @@ interface MediaGridProps {
   gridPosts: Post[];
   pinnedPostIds: string[];
   onSelectPost: (post: Post) => void;
+  repairVideoPosters?: boolean;
   ownerId?: string;
+}
+
+/** A post caption is not a media URL. Never feed arbitrary text into an image src. */
+function isUsablePosterReference(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const candidate = value.trim();
+  return /^(https?:\\/\\/|blob:|data:image\\/|\\/)/i.test(candidate)
+    || candidate.startsWith('db-media://');
 }
 
 /**
@@ -216,7 +225,7 @@ function createRemoteVideoPoster(videoUrl: string, preferredTimeSeconds?: number
   });
 }
 
-const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, ownerId }: MediaGridProps) => {
+const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVideoPosters = false, ownerId }: MediaGridProps) => {
   const attemptedPosterRepairs = useRef(new Set<string>());
   const temporaryPosterUrls = useRef<string[]>([]);
   const [repairedPosters, setRepairedPosters] = useState<Record<string, string>>({});
@@ -230,14 +239,15 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, ownerId 
   }, []);
 
   useEffect(() => {
-    // Every profile should render a real frame when a video has no dedicated
-    // poster. Only the authenticated owner may persist a repaired poster.
+    if (!repairVideoPosters) return;
+    // Repair missing posters only on the creator's own profile. Public viewers
+    // use the saved poster or the native video-frame fallback without uploads.
     let active = true;
     const repairMissingPosters = async () => {
       for (const post of gridPosts) {
         const mediaType = String((post as any).mediaType || (post as any).type || '').toLowerCase();
         const videoSource = post.videoUrl || (typeof post.media === 'string' && (mediaType === 'video' || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(post.media)) ? post.media : '');
-        const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || post.image || post.images?.find(Boolean);
+        const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || (isUsablePosterReference(post.image) ? post.image : '') || post.images?.find(isUsablePosterReference);
         const repairKey = `${post.id}:${videoSource}`;
         if (!videoSource || savedPoster || attemptedPosterRepairs.current.has(repairKey)) continue;
         attemptedPosterRepairs.current.add(repairKey);
@@ -269,7 +279,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, ownerId 
     };
     void repairMissingPosters();
     return () => { active = false; };
-  }, [posterRepairSignature, ownerId]);
+  }, [posterRepairSignature, ownerId, repairVideoPosters]);
   // After a meaningful watch, refresh only automatically generated thumbnails.
   // Creator-uploaded covers are never replaced. The extracted frame is persisted once
   // and remains static until another qualified watch supplies a better frame.
@@ -334,8 +344,8 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, ownerId 
         const thumbnail = isVideo
           ? (post as any).videoThumbnailUrl
             || (post as any).posterUrl
-            || post.image
-            || post.images?.find(Boolean)
+            || (isUsablePosterReference(post.image) ? post.image : '')
+            || post.images?.find(isUsablePosterReference)
             || repairedPosters[post.id]
           : post.image || post.images?.find(Boolean) || (post as any).thumbnailUrl || (post as any).thumbnail || mediaUrl;
         const voiceAudioUrl = post.voiceAudioUrl || (post as any).audioUrl;
@@ -2112,6 +2122,7 @@ export default function ProfileView({
                   gridPosts={orderedGridPosts} 
                   pinnedPostIds={pinnedPostIdsList} 
                   onSelectPost={(post) => setSelectedGridPost(post)}
+                  repairVideoPosters={isOwnProfile}
                   ownerId={currentUser.id}
                 />
               </div>
