@@ -97,7 +97,10 @@ export default function SettingsView({
       setReducedMotion(settings.appearance.reducedMotion);
       setSettingsReady(true);
     }).catch(() => {
-      if (active) setSettingsError('Could not load your saved settings. Try reopening this screen.');
+      if (active) {
+        setSettingsError('Could not load your saved settings. Some controls may show their last available values.');
+        setSettingsReady(true);
+      }
     });
     setLinkedProviders(AuthService.getLinkedProviders());
     return () => { active = false; };
