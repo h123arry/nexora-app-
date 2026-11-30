@@ -290,7 +290,11 @@ test('settings opens on a calm premium home and uses a mobile-first section flow
   assert.ok(settings.includes('Search settings'));
   assert.ok(settings.includes('No settings found'));
   assert.ok(settings.includes('All settings'));
+  assert.ok(settings.includes('max-w-none mx-0 px-0'));
+  assert.ok(settings.includes('divide-y divide-white/[0.07] border-y'));
+  assert.ok(settings.includes('w-full space-y-6'));
   assert.ok(!settings.includes('md:grid-cols-3'));
+  assert.ok(!settings.includes('rounded-2xl border border-white/[0.07] bg-[#090F1B] p-4 sm:p-6 space-y-6'));
 });
 
 test('network quality changes never replace a video source mid-watch', async () => {
