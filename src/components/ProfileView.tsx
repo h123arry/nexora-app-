@@ -151,7 +151,7 @@ interface MediaGridProps {
   gridPosts: Post[];
   pinnedPostIds: string[];
   onSelectPost: (post: Post) => void;
-   ownerId?: string;
+  ownerId?: string;
 }
 
 /**
