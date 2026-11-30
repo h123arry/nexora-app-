@@ -687,7 +687,7 @@ export default function SettingsView({
               <h3 className="text-sm font-bold text-white pb-3 border-b border-white/5">Notification Preferences</h3>
               <p className="text-xs text-zinc-400">These preferences are saved to your Nexora account. Actual delivery still depends on the relevant provider being configured.</p>
               {[
-                { label: 'Push notifications', value: pushNotifications, change: (value: boolean) => toggleNotification('pushEnabled', value) },
+                { label: 'Push notifications', value: pushNotifications, description: 'Allow NEXORA to send alerts on this device', change: (value: boolean) => toggleNotification('pushEnabled', value) },
                 { label: 'Email digests', value: emailDigests, description: 'A summary of important activity by email', change: (value: boolean) => toggleNotification('emailDigests', value) },
                 { label: 'Sparks & gifts', value: sparksAlerts, description: 'When someone sparks your content or sends a gift', change: (value: boolean) => { setSparksAlerts(value); void saveSetting('sparks alerts', () => SettingsService.updateNotifications(currentUser.id, { sparksAlerts: value })); } },
                 { label: 'Comments & replies', value: commentsAlerts, description: 'New comments and replies on your content', change: (value: boolean) => { setCommentsAlerts(value); void saveSetting('comments alerts', () => SettingsService.updateNotifications(currentUser.id, { commentsAlerts: value })); } },
