@@ -266,7 +266,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, ownerId 
     };
     void repairMissingPosters();
     return () => { active = false; };
-  }, [posterRepairSignature, ownerId, repairVideoPosters]);
+  }, [posterRepairSignature, ownerId]);
   if (gridPosts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center text-center py-20 px-6 w-full col-span-full">
