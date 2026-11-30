@@ -342,32 +342,31 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, ownerId 
               {isVideo ? (
                 <div className="w-full h-full bg-slate-950 relative overflow-hidden">
                   <div className="absolute inset-0 z-0 bg-gradient-to-tr from-violet-950/15 via-[#0a0521]/15 to-[#2c0b3d]/10 pointer-events-none" />
-                  {thumbnail ? (
-                    <img 
-                      src={normalizeMediaDeliveryUrl(thumbnail)} 
+                  <video
+                    src={videoSource ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(videoSource)) : undefined}
+                    className="absolute inset-0 w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
+                    preload="metadata"
+                    muted
+                    playsInline
+                    controls={false}
+                    disablePictureInPicture
+                    aria-hidden="true"
+                    onLoadedMetadata={(event) => {
+                      const video = event.currentTarget;
+                      if (Number.isFinite(video.duration) && video.duration > 0) {
+                        try { video.currentTime = Math.min(0.12, video.duration * 0.02); } catch { /* frame preview only */ }
+                      }
+                    }}
+                  />
+                  {thumbnail && (
+                    <img
+                      src={normalizeMediaDeliveryUrl(thumbnail)}
                       loading="lazy"
                       decoding="async"
-                      className="relative z-10 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" 
+                      className="absolute inset-0 z-10 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
                       alt="Video thumbnail"
                       referrerPolicy="no-referrer"
                       onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                    />
-                  ) : (
-                    <video
-                      src={videoSource ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(videoSource)) : undefined}
-                      className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity relative z-10"
-                      preload="metadata"
-                      muted
-                      playsInline
-                      controls={false}
-                      disablePictureInPicture
-                      aria-hidden="true"
-                      onLoadedMetadata={(event) => {
-                        const video = event.currentTarget;
-                        if (Number.isFinite(video.duration) && video.duration > 0) {
-                          try { video.currentTime = Math.min(0.12, video.duration * 0.02); } catch { /* frame preview only */ }
-                        }
-                      }}
                     />
                   )}
                   <div className="absolute top-2 right-2 p-1.5 bg-black/60 backdrop-blur-md rounded-full z-20">
