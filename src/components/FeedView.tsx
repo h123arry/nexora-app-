@@ -2039,7 +2039,8 @@ export default function FeedView({
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
         {/* STAGE 1 — HOME FEED NAVIGATION HEADER */}
-        <div className="nx-feed-header sticky top-0 z-30 backdrop-blur-xl border-b border-white/10">
+        <div className="nx-feed-header relative z-30 backdrop-blur-xl">
+          {/* The brand scrolls naturally out of view; only feed categories remain pinned. */}
           {/* Brand row */}
           <div className="flex items-center justify-between gap-3 px-4 sm:px-7 pt-2.5 pb-1 sm:pt-4 sm:pb-2">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -2052,7 +2053,7 @@ export default function FeedView({
             <span className={`hidden items-center gap-1.5 text-[10px] font-semibold sm:flex ${isOffline ? 'text-amber-300/80' : 'text-emerald-300/80'}`}><span className={`h-1.5 w-1.5 rounded-full ${isOffline ? 'bg-amber-400' : 'bg-emerald-400'}`} />{isOffline ? 'Offline' : currentUser.id === 'public_explore_session' || currentUser.id === 'public_explore_session' ? 'Preview feed' : 'Online'}</span>
           </div>
           {/* Categories + utilities row */}
-          <div className="flex items-center justify-between gap-1.5 px-3 sm:px-6 py-1 sm:gap-2 sm:py-2">
+          <div className="nx-feed-category-row sticky top-0 z-40 flex items-center justify-between gap-1.5 px-3 sm:px-6 py-1 sm:gap-2 sm:py-2">
           {/* Left: Feed Categories (Exact Order: Posts, Following, Friends, Trending, Reels) */}
           <div role="group" aria-label="Feed categories" className="relative flex flex-1 min-w-0 items-center gap-2 sm:gap-7 overflow-x-auto overscroll-x-contain scrollbar-none pr-3 sm:pr-2 py-0.5 sm:py-1 after:pointer-events-none after:content-[''] after:absolute after:right-0 after:top-0 after:bottom-0 after:w-5 after:bg-gradient-to-l after:from-zinc-950/90 after:to-transparent sm:after:hidden">
             {([
