@@ -289,7 +289,11 @@ test('settings opens on a calm premium home and uses a mobile-first section flow
   assert.ok(settings.includes("activeSection === 'data'"));
   assert.ok(settings.includes("activeSection === 'activity'"));
   assert.ok(settings.includes("activeSection === 'messaging'"));
+  assert.ok(settings.includes("activeSection === 'accessibility'"));
+  assert.ok(settings.includes("activeSection === 'help'"));
   assert.ok(settings.includes('Your activity'));
+  assert.ok(settings.includes('Help & support'));
+  assert.ok(settings.includes('Reading size'));
   assert.ok(settings.includes('Muted conversations'));
   assert.ok(settings.includes('Blocked accounts'));
   assert.ok(settings.includes('ActivityService.getUserActivityEvents(currentUser.id)'));
