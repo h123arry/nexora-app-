@@ -18,7 +18,7 @@ import { shouldLoadVideoPoster } from '../utils/videoPreloadPolicy';
 import { getVideoQualityPreference, type VideoQualityPreference } from '../utils/videoQualityPolicy';
 import { hasAnalyticsObservationConsent, trackClientObservation } from '../services/analyticsService';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '../services/firebase/config';
+import { app, auth } from '../services/firebase/config';
 import { playNexoraSound } from '../services/soundExperience';
 import { getPublicVideoViewRetryDelayMs } from '../services/videoViewRetryPolicy';
 
@@ -682,7 +682,10 @@ export default function NexoraVideoPlayer({
       recordReelSignal(post.id, { watchedSeconds: Math.floor(creditedWatchSecondsRef.current) }, currentUser?.id);
       // Public view totals are essential product metrics, not optional analytics.
       // The server stores only a per-viewer/post/day marker and aggregate count.
-      if (currentUser?.id) {
+      // Use Firebase's authenticated identity for the server callable. The
+      // local profile cache can briefly be stale during auth restoration.
+      const authenticatedUid = auth.currentUser?.uid;
+      if (authenticatedUid) {
         publicViewRequestInFlightRef.current = true;
         lastPublicViewAttemptAtRef.current = Date.now();
         const recordPublicView = httpsCallable(getFunctions(app), 'recordPublicVideoView');

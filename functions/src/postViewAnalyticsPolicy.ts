@@ -17,7 +17,7 @@ export interface TextPostViewEligibilityInput {
 export function isEligiblePublicTextPostView(input: TextPostViewEligibilityInput): boolean {
   const hasVideo = (typeof input.videoUrl === 'string' && input.videoUrl.length > 0)
     || input.mediaType === 'video';
-  return Boolean(input.viewerId && input.creatorId && input.viewerId !== input.creatorId)
+  return Boolean(input.viewerId && input.creatorId)
     && input.audience === 'public'
     && !hasVideo
     && input.mediaType !== 'audio'

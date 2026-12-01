@@ -13,9 +13,9 @@ const base = {
   audience: 'public',
 };
 
-test('qualifies public text and image posts viewed by another account', () => {
+test('qualifies public text and image posts, including genuine creator views', () => {
   assert.equal(isEligiblePublicTextPostView(base), true);
-  assert.equal(isEligiblePublicTextPostView({ ...base, viewerId: 'creator-1' }), false);
+  assert.equal(isEligiblePublicTextPostView({ ...base, viewerId: 'creator-1' }), true);
   assert.equal(isEligiblePublicTextPostView({ ...base, audience: 'followers' }), false);
   assert.equal(isEligiblePublicTextPostView({ ...base, image: 'image.jpg' }), true);
   assert.equal(isEligiblePublicTextPostView({ ...base, images: ['image.jpg'] }), true);
