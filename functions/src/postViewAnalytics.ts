@@ -63,10 +63,7 @@ export const recordPublicTextPostView = onCall({ maxInstances: 20 }, async reque
       isArchived: post.isArchived,
       isDraft: post.isDraft,
     });
-    if (!eligible) {
-      if (creatorId === uid) return { counted: false, reason: 'creator_view', views: Number(post.views) || 0 };
-      throw new HttpsError('not-found', 'This public text post is unavailable.');
-    }
+    if (!eligible) throw new HttpsError('not-found', 'This public text post is unavailable.');
 
     const [viewerSnap, creatorSnap] = await Promise.all([
       tx.get(db.collection('users').doc(uid)),
