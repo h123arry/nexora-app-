@@ -288,9 +288,10 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
       const detail = (event as CustomEvent).detail || {};
       const post = gridPosts.find(item => item.id === detail.postId);
       if (!post || !ownerId || post.userId !== ownerId || auth.currentUser?.uid !== ownerId) return;
-      if (post.image || post.images?.find(Boolean)) return;
+      const creatorCover = isUsablePosterReference(post.image) || post.images?.some(isUsablePosterReference);
+      if (creatorCover) return;
       const existingPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl;
-      if (existingPoster && (post as any).videoThumbnailSource !== 'auto') return;
+      if (isUsablePosterReference(existingPoster) && (post as any).videoThumbnailSource !== 'auto') return;
       const videoSource = post.videoUrl || (typeof post.media === 'string' ? post.media : '');
       if (!videoSource || !Number.isFinite(Number(detail.currentTime))) return;
       try {
