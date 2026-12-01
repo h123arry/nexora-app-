@@ -334,6 +334,7 @@ export default function NexoraVideoPlayer({
   const lastObservedMediaTimeRef = useRef<number | null>(null);
   const creditedWatchSecondsRef = useRef(0);
   const lastWatchSignalWriteRef = useRef(0);
+  const profilePosterCandidateDispatchedRef = useRef(false);
   const [showPlayStateIndicator, setShowPlayStateIndicator] = useState<'play' | 'pause' | null>(null);
 
   const handleVolumeToggle = (forcedMute?: boolean) => {
@@ -588,6 +589,12 @@ export default function NexoraVideoPlayer({
     lastObservedMediaTimeRef.current = time;
     if (creditedDelta > 0) {
       creditedWatchSecondsRef.current = Math.min(3600, creditedWatchSecondsRef.current + creditedDelta);
+      if (!profilePosterCandidateDispatchedRef.current && creditedWatchSecondsRef.current >= 8) {
+        profilePosterCandidateDispatchedRef.current = true;
+        window.dispatchEvent(new CustomEvent('nexora:qualified-video-watch', {
+          detail: { postId: post.id, currentTime: time },
+        }));
+      }
       if (creditedWatchSecondsRef.current - lastWatchSignalWriteRef.current >= 3) {
         lastWatchSignalWriteRef.current = creditedWatchSecondsRef.current;
         recordReelSignal(post.id, { watchedSeconds: Math.floor(creditedWatchSecondsRef.current) }, currentUser?.id);

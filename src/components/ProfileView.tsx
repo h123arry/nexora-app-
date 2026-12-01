@@ -155,12 +155,20 @@ interface MediaGridProps {
   ownerId?: string;
 }
 
+/** A post caption is not a media URL. Never feed arbitrary text into an image src. */
+function isUsablePosterReference(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const candidate = value.trim();
+  return /^(https?:\/\/|blob:|data:image\/|\/)/i.test(candidate)
+    || candidate.startsWith('db-media://');
+}
+
 /**
  * Extract a representative frame from a remote video. The source must permit
  * anonymous canvas access; otherwise we leave the post untouched and retry
  * only after a later profile visit.
  */
-function createRemoteVideoPoster(videoUrl: string): Promise<Blob | null> {
+function createRemoteVideoPoster(videoUrl: string, preferredTimeSeconds?: number): Promise<Blob | null> {
   return new Promise(resolve => {
     const video = document.createElement('video');
     video.crossOrigin = 'anonymous';
@@ -187,7 +195,9 @@ function createRemoteVideoPoster(videoUrl: string): Promise<Blob | null> {
         return;
       }
       try {
-        video.currentTime = Math.min(0.5, Math.max(0.08, video.duration * 0.08));
+        const fallbackTime = Math.min(video.duration * 0.35, Math.max(0.08, video.duration * 0.08));
+        const requestedTime = Number.isFinite(preferredTimeSeconds) ? Number(preferredTimeSeconds) : fallbackTime;
+        video.currentTime = Math.min(Math.max(0.08, video.duration - 0.12), Math.max(0.08, requestedTime));
       } catch {
         finish(null);
       }
@@ -230,14 +240,17 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
 
   useEffect(() => {
     if (!repairVideoPosters) return;
+    // Repair missing posters only on the creator's own profile. Public viewers
+    // use the saved poster or the native video-frame fallback without uploads.
     let active = true;
     const repairMissingPosters = async () => {
       for (const post of gridPosts) {
         const mediaType = String((post as any).mediaType || (post as any).type || '').toLowerCase();
         const videoSource = post.videoUrl || (typeof post.media === 'string' && (mediaType === 'video' || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(post.media)) ? post.media : '');
-        const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || post.image || post.images?.find(Boolean);
-        if (!videoSource || savedPoster || attemptedPosterRepairs.current.has(post.id)) continue;
-        attemptedPosterRepairs.current.add(post.id);
+        const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || (isUsablePosterReference(post.image) ? post.image : '') || post.images?.find(isUsablePosterReference);
+        const repairKey = `${post.id}:${videoSource}`;
+        if (!videoSource || savedPoster || attemptedPosterRepairs.current.has(repairKey)) continue;
+        attemptedPosterRepairs.current.add(repairKey);
         try {
           const posterBlob = await createRemoteVideoPoster(normalizeMediaDeliveryUrl(videoSource));
           if (!posterBlob || !active) continue;
@@ -254,6 +267,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
               await updateDoc(doc(db, 'posts', post.id), {
                 videoThumbnailUrl: uploaded.downloadUrl,
                 posterUrl: uploaded.downloadUrl,
+                videoThumbnailSource: 'auto',
               });
               setRepairedPosters(current => ({ ...current, [post.id]: uploaded.downloadUrl }));
             }
@@ -266,6 +280,43 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
     void repairMissingPosters();
     return () => { active = false; };
   }, [posterRepairSignature, ownerId, repairVideoPosters]);
+  // After a meaningful watch, refresh only automatically generated thumbnails.
+  // Creator-uploaded covers are never replaced. The extracted frame is persisted once
+  // and remains static until another qualified watch supplies a better frame.
+  useEffect(() => {
+    const handleQualifiedWatch = async (event: Event) => {
+      const detail = (event as CustomEvent).detail || {};
+      const post = gridPosts.find(item => item.id === detail.postId);
+      if (!post || !ownerId || post.userId !== ownerId || auth.currentUser?.uid !== ownerId) return;
+      const creatorCover = isUsablePosterReference(post.image) || post.images?.some(isUsablePosterReference);
+      if (creatorCover) return;
+      const existingPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl;
+      if (isUsablePosterReference(existingPoster) && (post as any).videoThumbnailSource !== 'auto') return;
+      const videoSource = post.videoUrl || (typeof post.media === 'string' ? post.media : '');
+      if (!videoSource || !Number.isFinite(Number(detail.currentTime))) return;
+      try {
+        const blob = await createRemoteVideoPoster(normalizeMediaDeliveryUrl(videoSource), Number(detail.currentTime));
+        if (!blob || auth.currentUser?.uid !== ownerId) return;
+        const uploaded = await uploadMediaFile({
+          file: new File([blob], `profile-poster-${post.id}.jpg`, { type: 'image/jpeg' }),
+          userId: ownerId,
+          fileName: `profile-poster-${post.id}.jpg`,
+        });
+        if (auth.currentUser?.uid !== ownerId) return;
+        await updateDoc(doc(db, 'posts', post.id), {
+          videoThumbnailUrl: uploaded.downloadUrl,
+          posterUrl: uploaded.downloadUrl,
+          videoThumbnailSource: 'auto',
+        });
+        setRepairedPosters(current => ({ ...current, [post.id]: uploaded.downloadUrl }));
+      } catch (error) {
+        console.warn('[ProfileMedia] Could not refresh the watched video frame:', post.id, error);
+      }
+    };
+    window.addEventListener('nexora:qualified-video-watch', handleQualifiedWatch);
+    return () => window.removeEventListener('nexora:qualified-video-watch', handleQualifiedWatch);
+  }, [gridPosts, ownerId]);
+
   if (gridPosts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center text-center py-20 px-6 w-full col-span-full">
@@ -289,12 +340,14 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
         const isVideo = !!post.videoUrl || (mediaType === 'video' && !!mediaUrl) || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(mediaUrl);
         const videoSource = post.videoUrl || (isVideo ? mediaUrl : '');
         // Resolve actual uploaded media and saved posters across legacy and current post schemas.
+        // Video tiles must never fall back to post.image/images: legacy posts can
+        // store caption cards or generated text artwork there, not a video frame.
         const thumbnail = isVideo
           ? (post as any).videoThumbnailUrl
             || (post as any).posterUrl
+            || (isUsablePosterReference(post.image) ? post.image : '')
+            || post.images?.find(isUsablePosterReference)
             || repairedPosters[post.id]
-            || post.image
-            || post.images?.find(Boolean)
           : post.image || post.images?.find(Boolean) || (post as any).thumbnailUrl || (post as any).thumbnail || mediaUrl;
         const voiceAudioUrl = post.voiceAudioUrl || (post as any).audioUrl;
         const isMultiImage = !isVideo && (post.images?.filter(Boolean).length || 0) > 1;
@@ -341,32 +394,31 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
               {isVideo ? (
                 <div className="w-full h-full bg-slate-950 relative overflow-hidden">
                   <div className="absolute inset-0 z-0 bg-gradient-to-tr from-violet-950/15 via-[#0a0521]/15 to-[#2c0b3d]/10 pointer-events-none" />
-                  {thumbnail ? (
-                    <img 
-                      src={normalizeMediaDeliveryUrl(thumbnail)} 
+                  <video
+                    src={videoSource ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(videoSource)) : undefined}
+                    className="absolute inset-0 w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
+                    preload="metadata"
+                    muted
+                    playsInline
+                    controls={false}
+                    disablePictureInPicture
+                    aria-hidden="true"
+                    onLoadedMetadata={(event) => {
+                      const video = event.currentTarget;
+                      if (Number.isFinite(video.duration) && video.duration > 0) {
+                        try { video.currentTime = Math.min(0.12, video.duration * 0.02); } catch { /* frame preview only */ }
+                      }
+                    }}
+                  />
+                  {thumbnail && (
+                    <img
+                      src={normalizeMediaDeliveryUrl(thumbnail)}
                       loading="lazy"
                       decoding="async"
-                      className="relative z-10 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" 
-                      alt={post.content || 'Video thumbnail'}
+                      className="absolute inset-0 z-10 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
+                      alt="Video thumbnail"
                       referrerPolicy="no-referrer"
                       onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                    />
-                  ) : (
-                    <video
-                      src={videoSource ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(videoSource)) : undefined}
-                      className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity relative z-10"
-                      preload="metadata"
-                      muted
-                      playsInline
-                      controls={false}
-                      disablePictureInPicture
-                      aria-hidden="true"
-                      onLoadedMetadata={(event) => {
-                        const video = event.currentTarget;
-                        if (Number.isFinite(video.duration) && video.duration > 0) {
-                          try { video.currentTime = Math.min(0.12, video.duration * 0.02); } catch { /* frame preview only */ }
-                        }
-                      }}
                     />
                   )}
                   <div className="absolute top-2 right-2 p-1.5 bg-black/60 backdrop-blur-md rounded-full z-20">
@@ -2071,7 +2123,7 @@ export default function ProfileView({
                   gridPosts={orderedGridPosts} 
                   pinnedPostIds={pinnedPostIdsList} 
                   onSelectPost={(post) => setSelectedGridPost(post)}
-                  repairVideoPosters={isOwnProfile && isLoggedIn}
+                  repairVideoPosters={isOwnProfile}
                   ownerId={currentUser.id}
                 />
               </div>
