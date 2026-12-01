@@ -159,7 +159,7 @@ interface MediaGridProps {
 function isUsablePosterReference(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const candidate = value.trim();
-  return /^(https?:\\/\\/|blob:|data:image\\/|\\/)/i.test(candidate)
+  return /^(https?:\/\/|blob:|data:image\/|\/)/i.test(candidate)
     || candidate.startsWith('db-media://');
 }
 
