@@ -146,7 +146,7 @@ test('profile video posters persist in post fields and are not revoked on effect
   const profile = await readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8');
   assert.ok(profile.includes('temporaryPosterUrls = useRef<string[]>([])'));
   assert.ok(profile.includes('temporaryPosterUrls.current.forEach(url => URL.revokeObjectURL(url))'));
-  assert.ok(profile.includes('const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || post.image'));
+  assert.ok(profile.includes('const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || (isUsablePosterReference(post.image) ? post.image : \'\') || post.images?.find(isUsablePosterReference)'));
   assert.ok(profile.includes('videoThumbnailUrl: uploaded.downloadUrl,'));
   assert.ok(profile.includes('posterUrl: uploaded.downloadUrl,'));
   assert.ok(!profile.includes('objectUrls.forEach(url => URL.revokeObjectURL(url))'));
@@ -223,9 +223,11 @@ test('does not load posters for released cards even if marked nearby', () => {
 
 test('profile video tiles prefer the uploaded post cover image before opening a video fallback', async () => {
   const profile = await readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8');
-  assert.ok(profile.includes('|| post.image\n            || post.images?.find(Boolean)'));
+  assert.ok(profile.includes('(isUsablePosterReference(post.image) ? post.image : \'\') || post.images?.find(isUsablePosterReference)'));
+  assert.ok(profile.includes('function isUsablePosterReference(value: unknown)'));
+  assert.ok(!profile.includes('|| post.image\n            || post.images?.find(Boolean)'));
   assert.ok(profile.includes('if (!repairVideoPosters) return;'));
-  assert.ok(profile.includes('const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || post.image'));
+  assert.ok(profile.includes('const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || (isUsablePosterReference(post.image) ? post.image : \'\') || post.images?.find(isUsablePosterReference)'));
 });
 
 
