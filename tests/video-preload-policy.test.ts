@@ -225,6 +225,8 @@ test('profile video tiles prefer the uploaded post cover image before opening a 
   const profile = await readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8');
   assert.ok(profile.includes('(isUsablePosterReference(post.image) ? post.image : \'\') || post.images?.find(isUsablePosterReference)'));
   assert.ok(profile.includes('function isUsablePosterReference(value: unknown)'));
+  assert.ok(profile.includes('const creatorCover = isUsablePosterReference(post.image) || post.images?.some(isUsablePosterReference)'));
+  assert.ok(profile.includes('if (isUsablePosterReference(existingPoster) && (post as any).videoThumbnailSource !== \'auto\') return;'));
   assert.ok(!profile.includes('|| post.image\n            || post.images?.find(Boolean)'));
   assert.ok(profile.includes('if (!repairVideoPosters) return;'));
   assert.ok(profile.includes('const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || (isUsablePosterReference(post.image) ? post.image : \'\') || post.images?.find(isUsablePosterReference)'));
