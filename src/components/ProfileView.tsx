@@ -416,7 +416,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                       loading="lazy"
                       decoding="async"
                       className="absolute inset-0 z-10 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
-                      alt="Video thumbnail"
+                      alt=""
                       referrerPolicy="no-referrer"
                       onError={(event) => { event.currentTarget.style.display = 'none'; }}
                     />
