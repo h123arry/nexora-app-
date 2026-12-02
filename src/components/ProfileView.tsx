@@ -1555,7 +1555,8 @@ export default function ProfileView({
       username: currentUser.username,
       name: currentUser.name,
       avatar: currentUser.avatar,
-      isVerified: currentUser.isVerified,
+      isVerified: false,
+      identityVerified: currentUser.identityVerified,
       comments: (post.comments || []).map(comment => comment.userId === currentUser.id
         ? { ...comment, username: currentUser.username, name: currentUser.name, avatar: currentUser.avatar }
         : comment),
