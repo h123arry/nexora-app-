@@ -450,7 +450,6 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   referrerPolicy="no-referrer"
                   onError={(event) => { event.currentTarget.style.display = 'none'; }}
                 />
-                
                 </>
               ) : isVoice ? (
                 <div className="flex h-full w-full flex-col justify-between bg-gradient-to-tr from-[#17122D] via-[#0D0B1B] to-[#05040D] p-3">
