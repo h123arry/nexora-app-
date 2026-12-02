@@ -153,6 +153,7 @@ export default function ImmersiveVideoViewer({
   }
 
   const [isProcessing, setIsProcessing] = useState(false);
+  const [sparkOverrides, setSparkOverrides] = useState<Record<string, boolean>>({});
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [commentInput, setCommentInput] = useState('');
   const [activeReplyFieldId, setActiveReplyFieldId] = useState<string | null>(null);
@@ -252,7 +253,10 @@ export default function ImmersiveVideoViewer({
 
   const handleLike = async (postId = currentPost.id) => {
     setIsProcessing(true);
-    await onLikePost(postId);
+    const post = postsToShow.find(item => item.id === postId);
+    const next = !(sparkOverrides[postId] ?? Boolean(post?.isLikedByUser));
+    setSparkOverrides(previous => ({ ...previous, [postId]: next }));
+    try { await onLikePost(postId); } catch { setSparkOverrides(previous => ({ ...previous, [postId]: !next })); }
     setIsProcessing(false);
   };
 
@@ -383,7 +387,7 @@ export default function ImmersiveVideoViewer({
               >
                 {isNearby && isVideo ? (
                   <NexoraVideoPlayer
-                    post={post}
+                    post={{ ...post, isLikedByUser: sparkOverrides[post.id] ?? post.isLikedByUser }}
                     videoUrl={videoUrl}
                     onOpenFullscreen={() => {}}
                     onSpark={() => handleLike(post.id)}
@@ -406,7 +410,7 @@ export default function ImmersiveVideoViewer({
                 ) : isNearby && hasImages ? (
                   <div className="h-full w-full">
                     <NexoraImagePlayer
-                      post={post}
+                      post={{ ...post, isLikedByUser: sparkOverrides[post.id] ?? post.isLikedByUser }}
                       image={imageUrl}
                       images={post.images}
                       onSpark={() => handleLike(post.id)}
