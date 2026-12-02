@@ -99,26 +99,6 @@ export default function ImmersiveVideoViewer({
     if (activePost?.id) activePostIdRef.current = activePost.id;
   }, [currentIndex]);
 
-  // Record public media immediately when opened, including profile-grid entry.
-  const openedViewIdsRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const user = auth.currentUser;
-    const post = currentPost;
-    const isVideo = Boolean(getImmersiveVideoUrl(post));
-    const hasMedia = isVideo || Boolean(getImmersiveImageUrl(post));
-    if (!user || user.uid !== currentUser.id || !post?.id || !hasMedia || post.audience !== 'public') return;
-    const key = post.id;
-    if (openedViewIdsRef.current.has(key)) return;
-    openedViewIdsRef.current.add(key);
-    const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
-    void callable(isVideo ? { postId: key } : { postId: key, visibleSeconds: 0 })
-      .then(response => {
-        const data = response.data as { views?: number };
-        if (typeof data.views === 'number') window.dispatchEvent(new CustomEvent('nexora-post-views-updated', { detail: { postId: key, views: data.views } }));
-      })
-      .catch(() => { openedViewIdsRef.current.delete(key); });
-  }, [currentPost?.id, currentPost?.audience, currentUser.id]);
-
   // Listen for post deletions while viewer is open to avoid crashing
   useEffect(() => {
     const handleDeleteEvent = (e: Event) => {
@@ -142,6 +122,27 @@ export default function ImmersiveVideoViewer({
   }, [postsToShow.length, onClose]);
 
   const currentPost = postsToShow[currentIndex] || postsToShow[0] || initialPost;
+
+  // Record public media immediately when opened, including profile-grid entry.
+  const openedViewIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const user = auth.currentUser;
+    const post = currentPost;
+    const isVideo = Boolean(getImmersiveVideoUrl(post));
+    const hasMedia = isVideo || Boolean(getImmersiveImageUrl(post));
+    if (!user || user.uid !== currentUser.id || !post?.id || !hasMedia || post.audience !== 'public') return;
+    const key = post.id;
+    if (openedViewIdsRef.current.has(key)) return;
+    openedViewIdsRef.current.add(key);
+    const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
+    void callable(isVideo ? { postId: key } : { postId: key, visibleSeconds: 0 })
+      .then(response => {
+        const data = response.data as { views?: number };
+        if (typeof data.views === 'number') window.dispatchEvent(new CustomEvent('nexora-post-views-updated', { detail: { postId: key, views: data.views } }));
+      })
+      .catch(() => { openedViewIdsRef.current.delete(key); });
+  }, [currentPost?.id, currentPost?.audience, currentUser.id]);
+
 
   if (!currentPost || !currentPost.id) {
     return (
