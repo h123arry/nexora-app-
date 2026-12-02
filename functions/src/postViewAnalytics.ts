@@ -34,7 +34,7 @@ export const recordPublicTextPostView = onCall({ maxInstances: 20 }, async reque
   const postId = request.data?.postId;
   const visibleSeconds = request.data?.visibleSeconds;
   if (!validTextPostViewRequest(postId, visibleSeconds)) {
-    throw new HttpsError('invalid-argument', 'A valid post ID and at least three visible seconds are required.');
+    throw new HttpsError('invalid-argument', 'A valid post ID and a valid view signal is required.');
   }
 
   const postRef = db.collection('posts').doc(postId);
