@@ -422,9 +422,6 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                       onError={(event) => { event.currentTarget.style.display = 'none'; }}
                     />
                   )}
-                  <div className="absolute top-2 right-2 p-1.5 bg-black/60 backdrop-blur-md rounded-full z-20">
-                    
-                  </div>
                   {/* Consistent Bottom overlays for video count and duration */}
                   <div className="absolute bottom-2 left-2 px-1.5 py-0.5 bg-black/60 backdrop-blur-md rounded text-white text-[9px] font-mono font-bold z-20 flex items-center gap-1">
                     <Play className="w-2 h-2 fill-white text-white" />
