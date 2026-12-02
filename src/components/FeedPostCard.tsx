@@ -272,7 +272,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
               >
                 {post.name}
               </button>
-              {(post.isVerified || post.username === 'voh' || post.userId === 'user-0' || post.username === 'voh_ai' || post.username === 'nexora_ai') && (
+              {(post.identityVerified || post.username === 'voh' || post.userId === 'user-0' || post.username === 'voh_ai' || post.username === 'nexora_ai') && (
                 <PurpleVerifiedBadge className="h-3.5 w-3.5 shrink-0" type={post.userId === 'user-0' || post.username === 'voh' ? 'founder' : 'default'} />
               )}
               {post.isBroadcastPost && (
