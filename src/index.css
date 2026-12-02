@@ -2893,11 +2893,11 @@ body {
   padding-top: 8px;
 }
 .nx-profile-shell .nx-profile-media-grid > * {
-  aspect-ratio: 3 / 5 !important;
+  aspect-ratio: 3 / 4 !important;
 }
 .nx-profile-shell .nx-profile-media-grid > button,
 .nx-profile-shell .nx-profile-media-grid > div {
-  aspect-ratio: 3 / 5 !important;
+  aspect-ratio: 3 / 4 !important;
 }
 @media (max-width: 640px) {
   .nx-profile-shell .nx-profile-topbar {
@@ -2964,6 +2964,6 @@ body {
 
   /* Keep every profile tile at the requested portrait proportion. */
   .nx-profile-shell .nx-profile-media-grid > * {
-    aspect-ratio: 3 / 5 !important;
+    aspect-ratio: 3 / 4 !important;
   }
 }
