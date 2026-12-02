@@ -460,9 +460,11 @@ body {
     width: 100%;
   }
   .nx-profile-media-grid > * {
-    aspect-ratio: 1 / 2;
+    aspect-ratio: 3 / 4 !important;
     min-width: 0;
+    border: 0;
     border-radius: 0;
+    box-shadow: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
