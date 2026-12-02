@@ -36,7 +36,7 @@ export function shouldCountTextPostView(input: {
 }): boolean {
   return input.eligible
     && Number.isFinite(input.visibleSeconds)
-    && input.visibleSeconds >= 3
+    && input.visibleSeconds >= 0
     && !input.alreadyCountedToday;
 }
 
@@ -47,7 +47,7 @@ export function validTextPostViewRequest(postId: unknown, visibleSeconds: unknow
     && !postId.includes('/')
     && typeof visibleSeconds === 'number'
     && Number.isFinite(visibleSeconds)
-    && visibleSeconds >= 3
+    && visibleSeconds >= 0
     && visibleSeconds <= 60;
 }
 
