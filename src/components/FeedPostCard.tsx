@@ -183,10 +183,10 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                 qualifiedTextViewRecordedRef.current = false;
                 return;
               }
-              void Promise.resolve(onQualifiedPostView(post.id, 3)).then(accepted => {
+              void Promise.resolve(onQualifiedPostView(post.id, 0)).then(accepted => {
                 if (accepted === false) qualifiedTextViewRecordedRef.current = false;
               });
-            }, 3000);
+            }, 0);
           }
         } else if (qualifiedTextViewTimerRef.current !== null) {
           window.clearTimeout(qualifiedTextViewTimerRef.current);
