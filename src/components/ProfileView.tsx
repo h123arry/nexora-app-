@@ -1561,7 +1561,7 @@ export default function ProfileView({
         : comment),
     }))
     .sort((left, right) => Date.parse(String(right.timestamp)) - Date.parse(String(left.timestamp))),
-  [posts, authorProfilePosts, currentUser.id, currentUser.username, currentUser.name, currentUser.avatar, currentUser.isVerified]);
+  [posts, authorProfilePosts, currentUser.id, currentUser.username, currentUser.name, currentUser.avatar, currentUser.identityVerified]);
   const [, setMetricsUpdateTick] = useState(0);
   
   useEffect(() => {
