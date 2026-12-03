@@ -130,3 +130,22 @@ test('Spark endpoints keep transient Firestore UNAVAILABLE failures retryable', 
   assert.match(replySparkHandler, /message === 'This reply is no longer available\.'/);
   assert.doesNotMatch(replySparkHandler, /message\.includes\('unavailable'\)/);
 });
+
+
+test('social actions report Firestore resource exhaustion instead of retrying it as an internal error', async () => {
+  const functionsIndex = await readFile(new URL('../functions/src/index.ts', import.meta.url), 'utf8');
+  const commentHandler = functionsIndex.slice(
+    functionsIndex.indexOf('export const addPublicPostCommentEntry'),
+    functionsIndex.indexOf('export const setPublicPostLike'),
+  );
+  const replyHandler = functionsIndex.slice(
+    functionsIndex.indexOf('export const replyToPublicPostComment'),
+    functionsIndex.indexOf('export const repostPublicPost'),
+  );
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(commentHandler, /isResourceExhaustedError\(error\)/);
+  assert.match(commentHandler, /new HttpsError\('resource-exhausted'/);
+  assert.match(replyHandler, /isResourceExhaustedError\(error\)/);
+  assert.match(replyHandler, /new HttpsError\('resource-exhausted'/);
+  assert.match(server, /code: 'database_rate_limited'/);
+});
