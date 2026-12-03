@@ -92,12 +92,18 @@ test('transient Firestore UNAVAILABLE errors are not misclassified as missing po
     functionsIndex.indexOf('export const setPublicPostLike'),
     functionsIndex.indexOf('export const deletePublicPostComment'),
   );
+  const repostHandler = functionsIndex.slice(
+    functionsIndex.indexOf('export const repostPublicPost'),
+    functionsIndex.indexOf('export const setCommunityMemberRole'),
+  );
   assert.match(commentHandler, /message === 'This public post is unavailable\.'/);
   assert.doesNotMatch(commentHandler, /message\.includes\('unavailable'\)/);
   assert.match(replyHandler, /message === 'This public post is unavailable\.'/);
   assert.match(replyHandler, /message === 'This comment is no longer available\.'/);
   assert.doesNotMatch(replyHandler, /message\.includes\('unavailable'\)/);
   assert.match(likeHandler, /error\.message === 'This public post is unavailable\.'/);
+  assert.match(repostHandler, /message === 'This public post is unavailable\.'/);
+  assert.doesNotMatch(repostHandler, /message\.includes\('unavailable'\)/);
 });
 
 
