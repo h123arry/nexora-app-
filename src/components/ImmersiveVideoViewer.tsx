@@ -35,7 +35,7 @@ interface ImmersiveVideoViewerProps {
   creatorPosts: Post[];
   currentUser: User;
   onClose: () => void;
-  onLikePost: (postId: string) => void;
+  onLikePost: (postId: string) => boolean | void | Promise<boolean | void>;
   onToggleFollow?: (userId: string) => void;
   isFollowing?: boolean;
   followingIds?: string[];
@@ -257,7 +257,12 @@ export default function ImmersiveVideoViewer({
     const post = postsToShow.find(item => item.id === postId);
     const next = !(sparkOverrides[postId] ?? Boolean(post?.isLikedByUser));
     setSparkOverrides(previous => ({ ...previous, [postId]: next }));
-    try { await onLikePost(postId); } catch { setSparkOverrides(previous => ({ ...previous, [postId]: !next })); }
+    try {
+      const saved = await onLikePost(postId);
+      if (saved === false) setSparkOverrides(previous => ({ ...previous, [postId]: !next }));
+    } catch {
+      setSparkOverrides(previous => ({ ...previous, [postId]: !next }));
+    }
     setIsProcessing(false);
   };
 
