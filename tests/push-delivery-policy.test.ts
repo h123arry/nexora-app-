@@ -12,6 +12,8 @@ describe('trusted notification push delivery policy', () => {
       username: 'harry',
       actorName: 'Harry',
       userId: 'user-1',
+      senderAvatar: '',
+      senderVerified: 'false',
       url: '/?nxPushType=message&nxPushNotification=notification-1&nxPushTarget=chat%2Fwith%3Fbad&nxPushUser=user-1#inbox',
     });
     assert.ok(Object.values(data).every((value) => typeof value === 'string'));
