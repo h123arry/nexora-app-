@@ -166,8 +166,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
 
   useEffect(() => {
     const target = cardRef.current;
-    const isViewablePost = !post.videoUrl
-      && !post.isVoice && !post.voiceAudioUrl && !post.opportunityType && !post.isBroadcastPost;
+    const isViewablePost = !post.isVoice && !post.voiceAudioUrl && !post.opportunityType && !post.isBroadcastPost;
     if (!onQualifiedPostView || !target || !isViewablePost || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -200,7 +199,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
       if (qualifiedTextViewTimerRef.current !== null) window.clearTimeout(qualifiedTextViewTimerRef.current);
       qualifiedTextViewTimerRef.current = null;
     };
-  }, [post.id, post.videoUrl, post.image, post.images, post.isVoice, post.voiceAudioUrl, post.opportunityType, post.isBroadcastPost, onQualifiedPostView]);
+  }, [post.id, post.videoUrl, post.media, post.mediaType, post.image, post.images, post.isVoice, post.voiceAudioUrl, post.opportunityType, post.isBroadcastPost, onQualifiedPostView]);
 
   return (
     <div
