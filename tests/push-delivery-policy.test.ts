@@ -64,6 +64,11 @@ describe('trusted notification push delivery policy', () => {
     assert.equal(shouldSendNotificationPush({ push: true, followers: true }, 'follow'), true);
     assert.equal(shouldSendNotificationPush({ comments: false }, 'comment_reply'), false);
     assert.equal(shouldSendNotificationPush({ likes: false }, 'spark'), false);
+    assert.equal(shouldSendNotificationPush({ pushEnabled: false }, 'comment'), false);
+    assert.equal(shouldSendNotificationPush({ commentsAlerts: false }, 'comment'), false);
+    assert.equal(shouldSendNotificationPush({ sparksAlerts: false }, 'spark'), false);
+    assert.equal(shouldSendNotificationPush({ followsAlerts: false }, 'follow'), false);
+    assert.equal(shouldSendNotificationPush({ securityAlerts: false }, 'security_alert'), false);
     assert.equal(shouldSendNotificationPush({ push: true }, 'unknown_future_type'), true);
     assert.equal(shouldSendNotificationPush(undefined, 'follow'), true);
   });
