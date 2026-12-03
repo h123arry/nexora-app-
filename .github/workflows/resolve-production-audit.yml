@@ -26,19 +26,21 @@ jobs:
           node-version: 22
       - name: Resolve compatible web dependency updates
         run: |
-          npm audit fix --package-lock-only --ignore-scripts
+          npm ci --ignore-scripts
+          npm audit fix --ignore-scripts
           npm audit --omit=dev --audit-level=high
       - name: Resolve compatible Functions dependency updates
         working-directory: functions
         run: |
-          npm audit fix --package-lock-only --ignore-scripts
+          npm ci --ignore-scripts
+          npm audit fix --ignore-scripts
           npm audit --omit=dev --audit-level=high
       - name: Commit updated lockfiles
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -n "$(git status --porcelain)" ]; then
-            git add package-lock.json functions/package-lock.json
+            git add package.json package-lock.json functions/package.json functions/package-lock.json
             git commit -m "fix: resolve production dependency vulnerabilities"
             git push origin HEAD:chore/production-audit-fix
           else
