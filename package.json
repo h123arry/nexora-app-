@@ -78,7 +78,11 @@
     "sharp": "^0.35.5"
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.13.6"
+    "@grpc/grpc-js": "^1.13.6",
+    "glob": "14.0.6",
+    "minimatch": "11.0.8",
+    "rimraf": "6.1.4",
+    "tar": "8.0.5"
   },
   "engines": {
     "node": "22"
