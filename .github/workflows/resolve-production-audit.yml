@@ -33,6 +33,7 @@ jobs:
       - name: Resolve compatible Functions dependency updates
         working-directory: functions
         run: |
+          npm install --package-lock-only --ignore-scripts
           npm ci --ignore-scripts
           npm audit fix --ignore-scripts
           npm audit --omit=dev --audit-level=high
