@@ -2696,9 +2696,19 @@ export default function FeedView({
                       {/* Main comment form */}
                       <div className="nx-comments-composer sticky bottom-0 z-10 flex w-full flex-wrap items-center gap-2 pt-3 border-t border-white/10 shrink-0">
                         {commentErrors[post.id] && (
-                          <p className="w-full text-left text-[11px] leading-relaxed text-amber-200/90" role="status" aria-live="polite">
-                            {commentErrors[post.id]}
-                          </p>
+                          <>
+                            <p className="w-full text-left text-[11px] leading-relaxed text-amber-200/90" role="status" aria-live="polite">
+                              {commentErrors[post.id]}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => { void handleAddCommentSubmit(post.id); }}
+                              disabled={Boolean(submittingComments[post.id]) || !commentInputs[post.id]?.trim()}
+                              className="min-h-9 px-3 rounded-lg border border-violet-400/30 text-xs font-semibold text-violet-200 hover:bg-violet-500/10 disabled:opacity-50"
+                            >
+                              Try again
+                            </button>
+                          </>
                         )}
                         <input
                           ref={commentInputRef}
