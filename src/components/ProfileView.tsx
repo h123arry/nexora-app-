@@ -1556,13 +1556,13 @@ export default function ProfileView({
       name: currentUser.name,
       avatar: currentUser.avatar,
       isVerified: false,
-      identityVerified: currentUser.identityVerified,
+      identityVerified: Boolean(identityVerification),
       comments: (post.comments || []).map(comment => comment.userId === currentUser.id
         ? { ...comment, username: currentUser.username, name: currentUser.name, avatar: currentUser.avatar }
         : comment),
     }))
     .sort((left, right) => Date.parse(String(right.timestamp)) - Date.parse(String(left.timestamp))),
-  [posts, authorProfilePosts, currentUser.id, currentUser.username, currentUser.name, currentUser.avatar, currentUser.identityVerified]);
+  [posts, authorProfilePosts, currentUser.id, currentUser.username, currentUser.name, currentUser.avatar, identityVerification]);
   const [, setMetricsUpdateTick] = useState(0);
   
   useEffect(() => {
