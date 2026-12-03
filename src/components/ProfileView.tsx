@@ -645,6 +645,16 @@ export default function ProfileView({
         : 'default';
   const [isBioExpanded, setIsBioExpanded] = useState(false);
   const [selectedGridPost, setSelectedGridPost] = useState<Post | null>(null);
+  useEffect(() => {
+    const handlePostViewsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId?: string; views?: number }>).detail;
+      if (!detail?.postId || typeof detail.views !== 'number') return;
+      setAuthorProfilePosts(previous => previous.map(post => post.id === detail.postId ? { ...post, views: detail.views } : post));
+      setSelectedGridPost(previous => previous?.id === detail.postId ? { ...previous, views: detail.views } : previous);
+    };
+    window.addEventListener('nexora-post-views-updated', handlePostViewsUpdated);
+    return () => window.removeEventListener('nexora-post-views-updated', handlePostViewsUpdated);
+  }, []);
   const [showGiftVerse, setShowGiftVerse] = useState(false);
   const [detailCommentText, setDetailCommentText] = useState<string>('');
   const [isLoadingProfile, setIsLoadingProfile] = useState(false);
