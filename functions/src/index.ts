@@ -343,6 +343,15 @@ export const backfillNexoraSearchIndex = onCall({ maxInstances: 2, timeoutSecond
 });
 
 
+const isResourceExhaustedError = (error: unknown): boolean => {
+  const code = error && typeof error === 'object'
+    ? (error as { code?: unknown }).code
+    : undefined;
+  return code === 'resource-exhausted' || code === 'RESOURCE_EXHAUSTED'
+    || code === 8 || code === '8'
+    || (typeof code === 'string' && code.endsWith('/resource-exhausted'));
+};
+
 setGlobalOptions({
   region: 'us-central1',
   maxInstances: 5,
@@ -463,6 +472,7 @@ export const addPublicPostCommentEntry = onCall({ maxInstances: 20 }, async requ
     return await addPublicPostComment(adminDb, request.auth.uid, postId, content, commentId);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
+    if (isResourceExhaustedError(error)) throw new HttpsError('resource-exhausted', 'NEXORA has reached a temporary database usage limit. Your comment was not sent. Please try again later.');
     if (message === 'This public post is unavailable.') throw new HttpsError('not-found', message);
     if (message.includes('disabled') || message.includes('Complete your public profile')
       || message.includes('comment ID is already in use')) {
@@ -491,6 +501,7 @@ export const setPublicPostLike = onCall({ maxInstances: 10 }, async (request) =>
   try {
     return await setPostLike(adminDb, request.auth.uid, postId, liked);
   } catch (error) {
+    if (isResourceExhaustedError(error)) throw new HttpsError('resource-exhausted', 'NEXORA has reached a temporary database usage limit. Please try again later.');
     if (error instanceof Error && error.message === 'This public post is unavailable.') {
       throw new HttpsError('not-found', 'This public post is unavailable.');
     }
@@ -525,6 +536,7 @@ export const setPublicPostCommentLikeState = onCall({ maxInstances: 10 }, async 
     return await setPublicPostCommentLike(adminDb, request.auth.uid, postId, commentId, liked);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
+    if (isResourceExhaustedError(error)) throw new HttpsError('resource-exhausted', 'NEXORA has reached a temporary database usage limit. Please try again later.');
     if (message.includes('valid post') || message.includes('desired reaction')) throw new HttpsError('invalid-argument', message);
     if (message === 'This public post is unavailable.' || message === 'This comment is no longer available.') throw new HttpsError('not-found', message);
     throw new HttpsError('internal', 'Your comment reaction could not be saved. Please retry.');
@@ -541,6 +553,7 @@ export const setPublicPostCommentReplyLikeState = onCall({ maxInstances: 10 }, a
     return await setPublicPostCommentReplyLike(adminDb, request.auth.uid, postId, commentId, replyId, liked);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
+    if (isResourceExhaustedError(error)) throw new HttpsError('resource-exhausted', 'NEXORA has reached a temporary database usage limit. Please try again later.');
     if (/valid post|valid post, comment|no longer available/.test(message)) throw new HttpsError('failed-precondition', message);
     console.error('[Comment reply Spark] Reaction could not be saved.', error);
     throw new HttpsError('internal', 'Your Spark could not be saved. Please retry.');
@@ -557,6 +570,7 @@ export const replyToPublicPostComment = onCall({ maxInstances: 10 }, async reque
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
+    if (isResourceExhaustedError(error)) throw new HttpsError('resource-exhausted', 'NEXORA has reached a temporary database usage limit. Your reply was not sent. Please try again later.');
     if (message.includes('valid post') || message.includes('between 1 and 500')) throw new HttpsError('invalid-argument', message);
     if (message === 'This public post is unavailable.' || message === 'This comment is no longer available.') throw new HttpsError('not-found', message);
     if (message.includes('public profile')) throw new HttpsError('failed-precondition', message);
@@ -576,6 +590,7 @@ export const repostPublicPost = onCall({ maxInstances: 10 }, async (request) => 
     return await createPublicPostRepost(adminDb, request.auth.uid, postId, request.data?.quoteText);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
+    if (isResourceExhaustedError(error)) throw new HttpsError('resource-exhausted', 'NEXORA has reached a temporary database usage limit. Please try again later.');
     if (message === 'This public post is unavailable.') throw new HttpsError('not-found', message);
     if (message.includes('Invalid') || message.includes('Quote text')) throw new HttpsError('invalid-argument', message);
     if (message.includes('public profile')) throw new HttpsError('failed-precondition', message);
