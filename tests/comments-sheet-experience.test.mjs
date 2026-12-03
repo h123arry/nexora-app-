@@ -99,3 +99,10 @@ test('transient Firestore UNAVAILABLE errors are not misclassified as missing po
   assert.doesNotMatch(replyHandler, /message\.includes\('unavailable'\)/);
   assert.match(likeHandler, /error\.message === 'This public post is unavailable\.'/);
 });
+
+
+test('comment and reply retries tolerate the old callable not-found mapping for Firestore UNAVAILABLE', async () => {
+  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.equal((app.match(/retryableNotFound = \['not-found', 'functions\/not-found'\]/g) || []).length, 2);
+  assert.equal((app.match(/\/unavailable\/i\.test\(message\)/g) || []).length, 2);
+});
