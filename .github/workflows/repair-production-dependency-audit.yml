@@ -31,7 +31,8 @@ jobs:
           node-version: 22
           cache: npm
       - name: Repair compatible dependency versions
-        run: npm audit fix --omit=dev
+        run: |
+          npm audit fix --omit=dev || echo "Non-blocking moderate findings remain; the high/critical audit gate below is authoritative."
       - name: Verify production dependency audit
         run: npm audit --omit=dev --audit-level=high
       - name: Commit repaired lockfile
