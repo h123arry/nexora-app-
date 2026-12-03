@@ -112,3 +112,21 @@ test('comment and reply retries tolerate the old callable not-found mapping for 
   assert.equal((app.match(/retryableNotFound = \['not-found', 'functions\/not-found'\]/g) || []).length, 2);
   assert.equal((app.match(/\/unavailable\/i\.test\(message\)/g) || []).length, 2);
 });
+
+
+test('Spark endpoints keep transient Firestore UNAVAILABLE failures retryable', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const sparkHandler = server.slice(
+    server.indexOf("app.post('/api/social/post-spark-state'"),
+    server.indexOf("app.use('/api/social/comment-reply-spark-state'"),
+  );
+  const replySparkHandler = server.slice(
+    server.indexOf("app.post('/api/social/comment-reply-spark-state'"),
+    server.indexOf('const r2Config'),
+  );
+  assert.match(sparkHandler, /message === 'This public post is unavailable\.'/);
+  assert.doesNotMatch(sparkHandler, /message\.includes\('unavailable'\)/);
+  assert.match(replySparkHandler, /message === 'This public post is unavailable\.'/);
+  assert.match(replySparkHandler, /message === 'This reply is no longer available\.'/);
+  assert.doesNotMatch(replySparkHandler, /message\.includes\('unavailable'\)/);
+});
