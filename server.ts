@@ -33,6 +33,15 @@ const isProduction = process.env.NEXORA_ENV === 'production' || process.env.NODE
 // must come from the hosting environment or its secret manager.
 if (!isProduction) dotenv.config();
 
+const isResourceExhaustedError = (error: unknown): boolean => {
+  const code = error && typeof error === 'object'
+    ? (error as { code?: unknown }).code
+    : undefined;
+  return code === 'resource-exhausted' || code === 'RESOURCE_EXHAUSTED'
+    || code === 8 || code === '8'
+    || (typeof code === 'string' && code.endsWith('/resource-exhausted'));
+};
+
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 app.disable('x-powered-by');
@@ -571,6 +580,7 @@ app.post('/api/social/follow-state', async (req, res) => {
     const result = await setCreatorFollowStateForUser(serverDb, uid, creatorId, following);
     return res.status(200).json(result);
   } catch (error) {
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'NEXORA has reached a temporary database usage limit. Please try again later.' });
     if (error instanceof SocialFollowError) {
       const status = error.code === 'unauthenticated' ? 401
         : error.code === 'invalid-argument' ? 400
@@ -600,6 +610,7 @@ app.post('/api/social/post-spark-state', async (req, res) => {
     const result = await setPostLike(serverDb, uid, postId, liked);
     return res.status(200).json(result);
   } catch (error) {
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'NEXORA has reached a temporary database usage limit. Please try again later.' });
     const message = error instanceof Error ? error.message : '';
     if (message === 'This public post is unavailable.') return res.status(404).json({ code: 'post_unavailable', error: 'This post is no longer available.' });
     if (message.includes('Invalid') || message.includes('desired like')) return res.status(400).json({ code: 'invalid_spark_request', error: 'This Spark request is invalid.' });
@@ -627,6 +638,7 @@ app.post('/api/social/comment-reply-spark-state', async (req, res) => {
     const result = await setPublicPostCommentReplyLike(serverDb, uid, postId, commentId, replyId, liked);
     return res.status(200).json(result);
   } catch (error) {
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'NEXORA has reached a temporary database usage limit. Please try again later.' });
     const message = error instanceof Error ? error.message : '';
     if (message === 'This public post is unavailable.' || message === 'This comment is no longer available.' || message === 'This reply is no longer available.') {
       return res.status(404).json({ code: 'reply_unavailable', error: 'This reply is no longer available.' });
