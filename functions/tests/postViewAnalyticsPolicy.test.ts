@@ -29,17 +29,17 @@ test('qualifies public text and image posts, including genuine creator views', (
   assert.equal(isEligiblePublicTextPostView({ ...base, isDraft: true }), false);
 });
 
-test('counts a qualified view only after three visible seconds and once per day', () => {
+test('counts an immediate visible-post open once per day', () => {
   assert.equal(shouldCountTextPostView({ eligible: true, visibleSeconds: 3, alreadyCountedToday: false }), true);
-  assert.equal(shouldCountTextPostView({ eligible: true, visibleSeconds: 2.99, alreadyCountedToday: false }), false);
+  assert.equal(shouldCountTextPostView({ eligible: true, visibleSeconds: 0, alreadyCountedToday: false }), true);
   assert.equal(shouldCountTextPostView({ eligible: true, visibleSeconds: 5, alreadyCountedToday: true }), false);
-  assert.equal(shouldCountTextPostView({ eligible: false, visibleSeconds: 5, alreadyCountedToday: false }), false);
+  assert.equal(shouldCountTextPostView({ eligible: false, visibleSeconds: 0, alreadyCountedToday: false }), false);
 });
 
 test('rejects malformed or unreasonable view requests', () => {
-  assert.equal(validTextPostViewRequest('post-1', 3), true);
+  assert.equal(validTextPostViewRequest('post-1', 0), true);
   for (const [id, seconds] of [
-    ['', 3], ['bad/id', 3], [42, 3], ['post-1', 2], ['post-1', 61], ['post-1', NaN],
+    ['', 3], ['bad/id', 3], [42, 3], ['post-1', -1], ['post-1', 61], ['post-1', NaN],
   ] as const) assert.equal(validTextPostViewRequest(id, seconds), false);
 });
 

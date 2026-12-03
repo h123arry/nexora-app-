@@ -169,7 +169,7 @@ test('feed player only attaches video sources inside the parent preload window',
 test('feed uploader uses the shared verified badge and honors verified creator state', async () => {
   const feedCard = await readFile(new URL('../src/components/FeedPostCard.tsx', import.meta.url), 'utf8');
   assert.ok(feedCard.includes("import PurpleVerifiedBadge from './VohVerifiedBadge';"));
-  assert.ok(feedCard.includes('post.isVerified || post.username ==='));
+  assert.ok(feedCard.includes("post.identityVerified || post.username === 'voh'"));
   assert.ok(feedCard.includes('<PurpleVerifiedBadge className="h-3.5 w-3.5 shrink-0"'));
 });
 

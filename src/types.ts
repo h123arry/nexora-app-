@@ -170,6 +170,8 @@ export interface Post {
   name: string;
   avatar: string;
   isVerified: boolean;
+  /** Admin-awarded identity verification; distinct from email verification. */
+  identityVerified?: boolean;
   content: string;
   image?: string;
   imageFilter?: string;
@@ -205,6 +207,7 @@ export interface Post {
   voiceDuration?: number;
   videoDuration?: string;
   media?: string;
+  mediaType?: string;
   opportunityType?: string;
   isRepost?: boolean;
   isQuoteRepost?: boolean;

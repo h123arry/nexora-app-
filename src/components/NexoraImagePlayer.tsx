@@ -26,6 +26,7 @@ interface Post {
   searchSuggestion?: string;
   isLikedByUser?: boolean;
   isVerified?: boolean;
+  identityVerified?: boolean;
   isArchived?: boolean;
   location?: string;
   taggedUsernames?: string[];
@@ -165,7 +166,7 @@ export default function NexoraImagePlayer({
       const usernameText = `@${post.username}`;
       ctx.fillText(usernameText, textX, y + wmHeight / 2 - 4);
 
-      if (post.isVerified) {
+      if (post.identityVerified) {
         const textWidth = ctx.measureText(usernameText).width;
         const tickX = textX + textWidth + 8;
         const tickY = y + wmHeight / 2 - 6;

@@ -32,7 +32,7 @@ interface FeedPostCardProps {
   activeDotsMenuPostId: string | null;
   setActiveDotsMenuPostId: (id: string | null) => void;
   onImpression?: (postId: string) => void;
-  onQualifiedPostView?: (postId: string, visibleSeconds: number) => void | Promise<boolean>;
+  onQualifiedPostView?: (postId: string, visibleSeconds: number, isVideo?: boolean) => void | Promise<boolean>;
   onSpark: (postId: string) => void;
   onSave: (postId: string) => void;
   onSharePost?: (postId: string) => void;
@@ -166,8 +166,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
 
   useEffect(() => {
     const target = cardRef.current;
-    const isViewablePost = !post.videoUrl
-      && !post.isVoice && !post.voiceAudioUrl && !post.opportunityType && !post.isBroadcastPost;
+    const isViewablePost = !post.isVoice && !post.voiceAudioUrl && !post.opportunityType && !post.isBroadcastPost;
     if (!onQualifiedPostView || !target || !isViewablePost || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -183,10 +182,10 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                 qualifiedTextViewRecordedRef.current = false;
                 return;
               }
-              void Promise.resolve(onQualifiedPostView(post.id, 3)).then(accepted => {
+              void Promise.resolve(onQualifiedPostView(post.id, 0, Boolean(post.videoUrl || post.mediaType === 'video'))).then(accepted => {
                 if (accepted === false) qualifiedTextViewRecordedRef.current = false;
               });
-            }, 3000);
+            }, 0);
           }
         } else if (qualifiedTextViewTimerRef.current !== null) {
           window.clearTimeout(qualifiedTextViewTimerRef.current);
@@ -200,7 +199,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
       if (qualifiedTextViewTimerRef.current !== null) window.clearTimeout(qualifiedTextViewTimerRef.current);
       qualifiedTextViewTimerRef.current = null;
     };
-  }, [post.id, post.videoUrl, post.image, post.images, post.isVoice, post.voiceAudioUrl, post.opportunityType, post.isBroadcastPost, onQualifiedPostView]);
+  }, [post.id, post.videoUrl, post.media, post.mediaType, post.image, post.images, post.isVoice, post.voiceAudioUrl, post.opportunityType, post.isBroadcastPost, onQualifiedPostView]);
 
   return (
     <div
@@ -272,7 +271,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
               >
                 {post.name}
               </button>
-              {(post.isVerified || post.username === 'voh' || post.userId === 'user-0' || post.username === 'voh_ai' || post.username === 'nexora_ai') && (
+              {(post.identityVerified || post.username === 'voh' || post.userId === 'user-0' || post.username === 'voh_ai' || post.username === 'nexora_ai') && (
                 <PurpleVerifiedBadge className="h-3.5 w-3.5 shrink-0" type={post.userId === 'user-0' || post.username === 'voh' ? 'founder' : 'default'} />
               )}
               {post.isBroadcastPost && (
@@ -900,7 +899,8 @@ export const FeedPostCard = React.memo(FeedPostCardImpl, (prev, next) => {
     (prev.post.mediaAssetIds || []).join('|') !== (next.post.mediaAssetIds || []).join('|') ||
     prev.post.isArchived !== next.post.isArchived ||
     prev.post.scheduledTime !== next.post.scheduledTime ||
-    prev.post.views !== next.post.views
+    prev.post.views !== next.post.views ||
+    prev.post.identityVerified !== next.post.identityVerified
   ) {
     return false;
   }

@@ -403,6 +403,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                     controls={false}
                     disablePictureInPicture
                     aria-hidden="true"
+                    onError={(event) => { event.currentTarget.style.display = 'none'; }}
                     onLoadedMetadata={(event) => {
                       const video = event.currentTarget;
                       if (Number.isFinite(video.duration) && video.duration > 0) {
@@ -421,9 +422,6 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                       onError={(event) => { event.currentTarget.style.display = 'none'; }}
                     />
                   )}
-                  <div className="absolute top-2 right-2 p-1.5 bg-black/60 backdrop-blur-md rounded-full z-20">
-                    <Film className="w-3.5 h-3.5 text-violet-400" />
-                  </div>
                   {/* Consistent Bottom overlays for video count and duration */}
                   <div className="absolute bottom-2 left-2 px-1.5 py-0.5 bg-black/60 backdrop-blur-md rounded text-white text-[9px] font-mono font-bold z-20 flex items-center gap-1">
                     <Play className="w-2 h-2 fill-white text-white" />
@@ -452,7 +450,6 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   referrerPolicy="no-referrer"
                   onError={(event) => { event.currentTarget.style.display = 'none'; }}
                 />
-                {isMultiImage && <div className="absolute top-2 right-2 z-20 rounded-full bg-black/65 p-1.5 text-white backdrop-blur-md" aria-label="Multiple photos"><Layers className="h-3.5 w-3.5" /></div>}
                 </>
               ) : isVoice ? (
                 <div className="flex h-full w-full flex-col justify-between bg-gradient-to-tr from-[#17122D] via-[#0D0B1B] to-[#05040D] p-3">
@@ -512,7 +509,7 @@ interface ProfileViewProps {
   posts: Post[];
   userSparks?: string[];
   onUpdateProfile: (updatedData: Partial<User>) => void | Promise<void>;
-  onLikePost: (postId: string) => void;
+  onLikePost: (postId: string) => boolean | void | Promise<boolean | void>;
   onAddComment?: (postId: string, text: string) => void;
   onAddPost?: (content: string, imageUrl?: string, tagsString?: string, images?: string[], videoUrl?: string) => string;
   isOwnProfile?: boolean;
@@ -648,6 +645,16 @@ export default function ProfileView({
         : 'default';
   const [isBioExpanded, setIsBioExpanded] = useState(false);
   const [selectedGridPost, setSelectedGridPost] = useState<Post | null>(null);
+  useEffect(() => {
+    const handlePostViewsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId?: string; views?: number }>).detail;
+      if (!detail?.postId || typeof detail.views !== 'number') return;
+      setAuthorProfilePosts(previous => previous.map(post => post.id === detail.postId ? { ...post, views: detail.views } : post));
+      setSelectedGridPost(previous => previous?.id === detail.postId ? { ...previous, views: detail.views } : previous);
+    };
+    window.addEventListener('nexora-post-views-updated', handlePostViewsUpdated);
+    return () => window.removeEventListener('nexora-post-views-updated', handlePostViewsUpdated);
+  }, []);
   const [showGiftVerse, setShowGiftVerse] = useState(false);
   const [detailCommentText, setDetailCommentText] = useState<string>('');
   const [isLoadingProfile, setIsLoadingProfile] = useState(false);
@@ -1558,13 +1565,14 @@ export default function ProfileView({
       username: currentUser.username,
       name: currentUser.name,
       avatar: currentUser.avatar,
-      isVerified: currentUser.isVerified,
+      isVerified: false,
+      identityVerified: Boolean(identityVerification),
       comments: (post.comments || []).map(comment => comment.userId === currentUser.id
         ? { ...comment, username: currentUser.username, name: currentUser.name, avatar: currentUser.avatar }
         : comment),
     }))
     .sort((left, right) => Date.parse(String(right.timestamp)) - Date.parse(String(left.timestamp))),
-  [posts, authorProfilePosts, currentUser.id, currentUser.username, currentUser.name, currentUser.avatar, currentUser.isVerified]);
+  [posts, authorProfilePosts, currentUser.id, currentUser.username, currentUser.name, currentUser.avatar, identityVerification]);
   const [, setMetricsUpdateTick] = useState(0);
   
   useEffect(() => {
@@ -1685,7 +1693,7 @@ export default function ProfileView({
                 onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
                 aria-expanded={isProfileMenuOpen}
                 aria-haspopup="menu"
-                className="min-h-10 flex items-center gap-1.5 px-2.5 py-1 rounded-xl hover:bg-white/5 text-xs font-mono font-bold tracking-wider text-zinc-200 uppercase transition-all cursor-pointer select-none border border-white/10 bg-white/3"
+                className="min-h-9 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/5 text-[10px] font-mono font-bold tracking-wider text-zinc-200 uppercase transition-all cursor-pointer select-none border border-white/10 bg-white/3"
               >
                 <span>My Profile</span>
                 <ChevronDown className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-300 ${isProfileMenuOpen ? 'rotate-180' : ''}`} />
@@ -1868,7 +1876,7 @@ export default function ProfileView({
           )}
 
           {/* Profile cover with compact avatar anchored over its lower edge. */}
-          <div className="nx-profile-cover relative h-40 sm:h-52 overflow-visible rounded-none border-0 bg-[#100B25]">
+          <div className="nx-profile-cover relative h-20 sm:h-[6.5rem] overflow-visible rounded-none border-0 bg-[#100B25]">
             {currentUser.coverImage ? (
               <img src={normalizeMediaDeliveryUrl(currentUser.coverImage)} alt="" onError={retryProfileMediaLoad} className="h-full w-full rounded-none object-cover" />
             ) : (
@@ -1923,11 +1931,11 @@ export default function ProfileView({
                   <button
                     type="button"
                     onClick={() => setActivePanel('edit-profile')}
-                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-violet-300/25 bg-violet-500/10 px-3.5 py-2 text-xs font-bold text-violet-100 shadow-sm transition-all hover:border-violet-300/40 hover:bg-violet-500/20 focus-visible:outline-2 focus-visible:outline-violet-200 focus-visible:outline-offset-2"
+                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-violet-300/25 bg-violet-500/10 px-2.5 py-1.5 text-[11px] font-bold text-violet-100 shadow-sm transition-all hover:border-violet-300/40 hover:bg-violet-500/20 focus-visible:outline-2 focus-visible:outline-violet-200 focus-visible:outline-offset-2"
                     title="Edit profile details and photos"
                     aria-label="Edit profile"
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
+                    <Edit3 className="h-3 w-3" />
                     <span>Edit profile</span>
                   </button>
                 </div>
@@ -1983,7 +1991,7 @@ export default function ProfileView({
                 { label: 'Following', value: formatSecondaryStat(currentUser.following || 0) },
                 { label: 'Posts', value: formatSecondaryStat(getPostsCount()) },
               ].map((stat, index) => (
-                <button key={stat.label} type="button" onClick={() => { if (stat.label === 'Followers' || stat.label === 'Following') { setRelationsTab(stat.label === 'Followers' ? 'followers' : 'following'); setActivePanel('social-graph'); } else setProfileTab('media'); }} className="relative flex min-w-0 flex-col gap-0.5 bg-transparent px-1 pt-2 pb-1 text-center transition-colors hover:bg-violet-500/[0.06] focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-[-2px]">
+                <button key={stat.label} type="button" onClick={() => { if (stat.label === 'Followers' || stat.label === 'Following') { setRelationsTab(stat.label === 'Followers' ? 'followers' : 'following'); setActivePanel('social-graph'); } else setProfileTab('media'); }} className="relative flex min-w-0 flex-col gap-1 bg-transparent px-1 py-2 text-center transition-colors hover:bg-violet-500/[0.06] focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-[-2px]">
                   <span className="text-sm font-black leading-tight text-white sm:text-base">{stat.value}</span>
                   <span className="text-[10px] font-medium leading-tight text-zinc-300 sm:text-xs">{stat.label}</span>
                   {index < 2 && <span aria-hidden="true" className="pointer-events-none absolute right-0 top-1/2 h-4 w-px -translate-y-1/2 bg-white/10" />}
@@ -1995,7 +2003,7 @@ export default function ProfileView({
                 { label: 'Reputation', value: getSecondaryMetric('reputation') },
                 { label: 'Contributions', value: getSecondaryMetric('contributions') },
               ].map((stat, index) => (
-                <button key={stat.label} type="button" onClick={() => { if (stat.label === 'Sparks') setProfileTab('sparks'); }} className="relative flex min-w-0 flex-col gap-0.5 bg-transparent px-1 pt-1 pb-2 text-center transition-colors hover:bg-violet-500/[0.06] focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-[-2px]">
+                <button key={stat.label} type="button" onClick={() => { if (stat.label === 'Sparks') setProfileTab('sparks'); }} className="relative flex min-w-0 flex-col gap-1 bg-transparent px-1 py-2 text-center transition-colors hover:bg-violet-500/[0.06] focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-[-2px]">
                   <span className="text-sm font-black leading-tight text-white sm:text-base">{stat.value}</span>
                   <span className="text-[10px] font-medium leading-tight text-zinc-300 sm:text-xs">{stat.label}</span>
                   {index < 2 && <span aria-hidden="true" className="pointer-events-none absolute right-0 top-1/2 h-4 w-px -translate-y-1/2 bg-white/10" />}
@@ -2029,7 +2037,7 @@ export default function ProfileView({
 
           {/* Profile content navigation */}
           <div role="group" aria-label="Profile content views" className="nx-profile-tabbar sticky top-0 nx-glass z-30 border-y border-white/10 mt-4 px-0 w-full">
-            <div className="nx-profile-tabs-track mx-auto flex w-full min-w-0 items-center gap-2 overflow-x-auto px-2 py-2 sm:justify-center">
+            <div className="nx-profile-tabs-track mx-auto flex w-full min-w-0 items-center gap-1.5 overflow-x-auto px-1.5 py-2 sm:justify-center">
               {[
                 { id: 'media', label: 'Posts', icon: Camera },
                 { id: 'voice', label: 'Voice', icon: Mic },
@@ -2051,9 +2059,9 @@ export default function ProfileView({
                     aria-label={tab.label}
                     aria-pressed={isActive}
                     title={tab.label}
-                    className={`min-h-11 min-w-[88px] shrink-0 flex justify-center items-center gap-2 rounded-xl border px-3 py-2 transition-all cursor-pointer focus-visible:outline-violet-300 ${
+                    className={`relative min-h-10 min-w-[82px] shrink-0 flex justify-center items-center gap-1.5 rounded-lg border px-2.5 py-2 transition-all cursor-pointer focus-visible:outline-violet-300 ${
                       isActive
-                        ? 'border-violet-300/40 bg-violet-500/20 text-white shadow-[inset_0_0_0_1px_rgba(167,139,250,0.12)]'
+                        ? 'border-violet-300/45 bg-violet-500/15 text-white shadow-[inset_0_0_0_1px_rgba(167,139,250,0.12)] after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:rounded-full after:bg-violet-300'
                         : 'border-white/[0.06] bg-white/[0.025] text-zinc-300 hover:border-violet-300/25 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >

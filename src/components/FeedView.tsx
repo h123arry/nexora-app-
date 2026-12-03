@@ -511,6 +511,26 @@ export default function FeedView({
   const [postViewAnalyticsLoading, setPostViewAnalyticsLoading] = useState(false);
   const [postViewAnalyticsError, setPostViewAnalyticsError] = useState(false);
   const qualifiedPostViewsInFlightRef = useRef(new Set<string>());
+  const verifiedIdentityCacheRef = useRef(new Map<string, boolean>());
+  const feedCreatorIdsKey = [...new Set(localPosts.map(post => post.userId).filter((id): id is string => Boolean(id)))].sort().join('|');
+
+  useEffect(() => {
+    const creatorIds = feedCreatorIdsKey ? feedCreatorIdsKey.split('|') : [];
+    const missingIds = creatorIds.filter(id => !verifiedIdentityCacheRef.current.has(id));
+    if (!missingIds.length) return;
+    let active = true;
+    void Promise.all(missingIds.map(async id => {
+      const verification = await ProfileService.getPublicIdentityVerification(id);
+      verifiedIdentityCacheRef.current.set(id, Boolean(verification));
+    })).then(() => {
+      if (!active) return;
+      setLocalPosts(previous => previous.map(post => ({
+        ...post,
+        identityVerified: post.userId ? verifiedIdentityCacheRef.current.get(post.userId) === true : false,
+      })));
+    });
+    return () => { active = false; };
+  }, [feedCreatorIdsKey]);
 
   useEffect(() => {
     const isEligibleAnalyticsPost = Boolean(analyticsPost
@@ -583,13 +603,13 @@ export default function FeedView({
     });
   }, []);
 
-  const handleQualifiedPostView = useCallback(async (postId: string, visibleSeconds: number): Promise<boolean> => {
+  const handleQualifiedPostView = useCallback(async (postId: string, visibleSeconds: number, isVideo = false): Promise<boolean> => {
     const user = auth.currentUser;
     if (!postId || !user || user.uid !== currentUser.id || qualifiedPostViewsInFlightRef.current.has(postId)) return false;
     qualifiedPostViewsInFlightRef.current.add(postId);
     try {
-      const callable = httpsCallable(functions, 'recordPublicTextPostView');
-      const response = await callable({ postId, visibleSeconds });
+      const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
+      const response = await callable(isVideo ? { postId } : { postId, visibleSeconds });
       const result = response.data as { counted?: boolean; views?: number };
       if (typeof result.views === 'number') {
         setLocalPosts(previous => previous.map(post => post.id === postId ? { ...post, views: result.views } : post));

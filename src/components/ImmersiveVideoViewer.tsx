@@ -7,6 +7,9 @@ import NexoraVideoPlayer from './NexoraVideoPlayer';
 import NexoraImagePlayer from './NexoraImagePlayer';
 import RelativeTime from './RelativeTime';
 import { getVideoPreloadPlan } from '../utils/videoPreloadPolicy';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '../lib/firebase';
+import { auth } from '../services/firebase/config';
 
 const VIDEO_MEDIA_URL_PATTERN = /\\.(?:mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i;
 
@@ -32,7 +35,7 @@ interface ImmersiveVideoViewerProps {
   creatorPosts: Post[];
   currentUser: User;
   onClose: () => void;
-  onLikePost: (postId: string) => void;
+  onLikePost: (postId: string) => boolean | void | Promise<boolean | void>;
   onToggleFollow?: (userId: string) => void;
   isFollowing?: boolean;
   followingIds?: string[];
@@ -120,6 +123,27 @@ export default function ImmersiveVideoViewer({
 
   const currentPost = postsToShow[currentIndex] || postsToShow[0] || initialPost;
 
+  // Record public media immediately when opened, including profile-grid entry.
+  const openedViewIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const user = auth.currentUser;
+    const post = currentPost;
+    const isVideo = Boolean(getImmersiveVideoUrl(post));
+    const hasMedia = isVideo || Boolean(getImmersiveImageUrl(post));
+    if (!user || user.uid !== currentUser.id || !post?.id || !hasMedia || post.audience !== 'public') return;
+    const key = post.id;
+    if (openedViewIdsRef.current.has(key)) return;
+    openedViewIdsRef.current.add(key);
+    const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
+    void callable(isVideo ? { postId: key } : { postId: key, visibleSeconds: 0 })
+      .then(response => {
+        const data = response.data as { views?: number };
+        if (typeof data.views === 'number') window.dispatchEvent(new CustomEvent('nexora-post-views-updated', { detail: { postId: key, views: data.views } }));
+      })
+      .catch(() => { openedViewIdsRef.current.delete(key); });
+  }, [currentPost?.id, currentPost?.audience, currentUser.id]);
+
+
   if (!currentPost || !currentPost.id) {
     return (
       <div className="fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center text-white">
@@ -130,6 +154,7 @@ export default function ImmersiveVideoViewer({
   }
 
   const [isProcessing, setIsProcessing] = useState(false);
+  const [sparkOverrides, setSparkOverrides] = useState<Record<string, boolean>>({});
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [commentInput, setCommentInput] = useState('');
   const [activeReplyFieldId, setActiveReplyFieldId] = useState<string | null>(null);
@@ -229,7 +254,15 @@ export default function ImmersiveVideoViewer({
 
   const handleLike = async (postId = currentPost.id) => {
     setIsProcessing(true);
-    await onLikePost(postId);
+    const post = postsToShow.find(item => item.id === postId);
+    const next = !(sparkOverrides[postId] ?? Boolean(post?.isLikedByUser));
+    setSparkOverrides(previous => ({ ...previous, [postId]: next }));
+    try {
+      const saved = await onLikePost(postId);
+      if (saved === false) setSparkOverrides(previous => ({ ...previous, [postId]: !next }));
+    } catch {
+      setSparkOverrides(previous => ({ ...previous, [postId]: !next }));
+    }
     setIsProcessing(false);
   };
 
@@ -360,7 +393,7 @@ export default function ImmersiveVideoViewer({
               >
                 {isNearby && isVideo ? (
                   <NexoraVideoPlayer
-                    post={post}
+                    post={{ ...post, isLikedByUser: sparkOverrides[post.id] ?? post.isLikedByUser }}
                     videoUrl={videoUrl}
                     onOpenFullscreen={() => {}}
                     onSpark={() => handleLike(post.id)}
@@ -383,7 +416,7 @@ export default function ImmersiveVideoViewer({
                 ) : isNearby && hasImages ? (
                   <div className="h-full w-full">
                     <NexoraImagePlayer
-                      post={post}
+                      post={{ ...post, isLikedByUser: sparkOverrides[post.id] ?? post.isLikedByUser }}
                       image={imageUrl}
                       images={post.images}
                       onSpark={() => handleLike(post.id)}
