@@ -208,7 +208,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
       id={`post-${post.id}`}
       data-post-id={post.id}
       style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 450px' }}
-      className={`nx-post-card nx-feed-post py-3 sm:py-4 border-b border-white/[0.035] transition-colors duration-150 group text-left relative space-y-2 transform-gpu ${
+      className={`nx-post-card nx-feed-post ${post.videoUrl ? 'nx-feed-post-video' : '' } py-3 sm:py-4 border-b border-white/[0.035] transition-colors duration-150 group text-left relative space-y-2 transform-gpu ${
         post.isBroadcastPost
           ? 'bg-gradient-to-b from-amber-500/5 to-transparent'
           : post.userId === 'user-0'
