@@ -1,6 +1,8 @@
 name: Resolve production dependency audit
 
 on:
+  push:
+    branches: [chore/production-audit-fix]
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize]
@@ -10,13 +12,13 @@ permissions:
 
 jobs:
   update-lockfiles:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'chore/production-audit-fix'
+    if: github.repository == 'h123arry/nexora-app-' && (github.ref == 'refs/heads/chore/production-audit-fix' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'chore/production-audit-fix'))
     runs-on: ubuntu-latest
     steps:
       - name: Check out the audit-fix branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: chore/production-audit-fix
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -38,7 +40,7 @@ jobs:
           if [ -n "$(git status --porcelain)" ]; then
             git add package-lock.json functions/package-lock.json
             git commit -m "fix: resolve production dependency vulnerabilities"
-            git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+            git push origin HEAD:chore/production-audit-fix
           else
             echo "No lockfile changes were required."
           fi
