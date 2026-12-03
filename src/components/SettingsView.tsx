@@ -297,7 +297,50 @@ export default function SettingsView({
     });
   };
 
-  const toggleNotification = (key: 'pushEnabled' | 'emailDigests', value: boolean) => {
+  const toggleNotification = async (key: 'pushEnabled' | 'emailDigests', value: boolean) => {
+    if (key === 'pushEnabled' && value) {
+      if (isNativeRuntime()) {
+        setSettingsError('Push alerts are not available in this installed app build yet. Native Android push setup is still required.');
+        return;
+      }
+      if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
+        setSettingsError('This browser does not support NEXORA push notifications.');
+        return;
+      }
+      let permission = window.Notification.permission;
+      if (permission !== 'granted') {
+        try {
+          permission = await window.Notification.requestPermission();
+        } catch {
+          setSettingsError('NEXORA could not request notification permission. Check your browser settings and try again.');
+          return;
+        }
+      }
+      if (permission !== 'granted') {
+        setSettingsError('Allow NEXORA notifications in your browser settings, then try again.');
+        return;
+      }
+      try {
+        const { PushNotificationService } = await import('../services/firebase/pushNotificationService');
+        const token = await PushNotificationService.init();
+        if (!token) {
+          setSettingsError('Push registration could not finish on this device. Check the NEXORA push configuration and try again.');
+          return;
+        }
+      } catch {
+        setSettingsError('Push registration could not finish on this device. Please try again.');
+        return;
+      }
+    }
+    if (key === 'pushEnabled' && !value) {
+      try {
+        const { PushNotificationService } = await import('../services/firebase/pushNotificationService');
+        await PushNotificationService.unregister();
+      } catch {
+        setSettingsError('This device could not be removed from push delivery. Please retry.');
+        return;
+      }
+    }
     if (key === 'pushEnabled') setPushNotifications(value); else setEmailDigests(value);
     void saveSetting(key, () => SettingsService.updateNotifications(currentUser.id, { [key]: value }));
   };
