@@ -46,7 +46,9 @@ test('comment actions use persisted comment, reply and reaction flows', async ()
   assert.match(feed, /setReplyInputs\(previous => \(\{ \.\.\.previous, \[commentId\]: '' \}\)\)/);
   assert.match(feed, /submittingReplies\[commentId\]/);
   assert.match(feed, /handleSparkComment\(post\.id, c\.id\)/);
-  assert.match(app, /addPostCommentReply\(postId, commentId, content, replyId\)/);
+  assert.match(app, /addPostCommentReply\(postId, commentId, content, stableReplyId\)/);
+  assert.match(app, /replyRequestIdsRef\.current\.get\(requestKey\)/);
+  assert.match(app, /replyRequestIdsRef\.current\.delete\(requestKey\)/);
   assert.match(app, /const handleAddReply = async/);
   assert.match(app, /if \(isOffline \|\| !navigator\.onLine\)/);
   assert.match(push, /if \(type === 'comment'\)/);
