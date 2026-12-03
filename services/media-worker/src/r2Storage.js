@@ -1,5 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -69,9 +70,16 @@ export async function downloadR2Object(config, objectKey, destination) {
   await pipeline(Readable.fromWeb(response.body), (await import('node:fs')).createWriteStream(destination));
 }
 export async function uploadR2Object(config, sourcePath, objectKey, contentType, cacheControl) {
+  // Cloudflare R2 requires a known request length for streamed S3 PUTs.
+  // Without Content-Length, R2 rejects Node's chunked stream with HTTP 411.
+  const fileStats = await stat(sourcePath);
   const response = await fetch(createR2WorkerUrl(config, 'PUT', objectKey), {
     method: 'PUT',
-    headers: { 'content-type': contentType, 'cache-control': cacheControl },
+    headers: {
+      'content-type': contentType,
+      'cache-control': cacheControl,
+      'content-length': String(fileStats.size),
+    },
     body: createReadStream(sourcePath),
     duplex: 'half',
   });
