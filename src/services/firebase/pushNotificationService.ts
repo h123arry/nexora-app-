@@ -19,6 +19,7 @@ export interface PushNotificationPayload {
     userId?: string;
     url?: string;
     senderAvatar?: string;
+    senderVerified?: string;
   };
 }
 
@@ -171,6 +172,7 @@ export class PushNotificationService {
       body: payload.body,
       icon: payload.icon || '/nexora-mark.png',
       badge: payload.badge || '/icons/icon-48.png',
+      ...(typeof data.senderAvatar === 'string' && /^https:\/\//i.test(data.senderAvatar) ? { image: data.senderAvatar } : {}),
       tag: data.notificationId || `nexora-${data.type || 'general'}-${data.targetId || 'update'}`,
       data,
       silent: true,
