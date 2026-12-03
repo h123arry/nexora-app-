@@ -169,10 +169,23 @@ async function processObject(event){
     });
     return {ready:result,mediaId,renditions:actual.length};
   } catch(error) {
+    const failureMessage=String(error.message||'');
+    const sourceMissing=provider==='r2' && /R2 source download failed \(404\)/i.test(failureMessage);
+    const failureCategory=sourceMissing?'source_missing':'transcode_failed';
     await db.runTransaction(async tx=>{
       const snap=await tx.get(ref); const current=snap.data();
-      if(current?.processingToken===token) tx.set(ref,{status:'failed',failureCategory:'transcode_failed',failureMessage:String(error.message||'').slice(0,300),processingToken:FieldValue.delete(),updatedAt:FieldValue.serverTimestamp()},{merge:true});
+      if(current?.processingToken===token) tx.set(ref,{
+        status:'failed',
+        failureCategory,
+        failureMessage:(sourceMissing?'The original media object is missing from R2. ':failureMessage).slice(0,300),
+        ...(sourceMissing?{sourceRecoveryRequired:true}:{}),
+        processingToken:FieldValue.delete(),
+        updatedAt:FieldValue.serverTimestamp(),
+      },{merge:true});
     }).catch(()=>{});
+    if(sourceMissing) {
+      console.warn('[MediaWorker] R2 source is missing; marking asset for source recovery.',{mediaId,sourcePath:object.name});
+    }
     throw error;
   } finally { await rm(work,{recursive:true,force:true}); }
 }
@@ -180,7 +193,7 @@ let r2ReconciliationRunning=false;
 async function reconcileR2Uploads(){
   if(!r2Config || r2ReconciliationRunning) return {scanned:0,processed:0,failed:0};
   r2ReconciliationRunning=true;
-  let scanned=0,processed=0,failed=0;
+  let scanned=0,processed=0,failed=0,missingSources=0;
   try {
     // Use the single-field provider index so this reconciler does not depend
     // on a new composite Firestore index being deployed first.
@@ -206,15 +219,21 @@ async function reconcileR2Uploads(){
         const result=await processObject(event);
         if(result?.ready===true) processed++;
       } catch(error) {
+        const message=String(error.message||error);
+        if(/R2 source download failed \(404\)/i.test(message)) {
+          missingSources++;
+          console.warn('[MediaWorker] R2 source is missing and was marked for recovery.',{mediaId:snapshot.id,sourcePath:asset.storagePath});
+          continue;
+        }
         failed++;
-        console.error('[MediaWorker] R2 reconciliation failed.',{mediaId:snapshot.id,message:String(error.message||error)});
+        console.error('[MediaWorker] R2 reconciliation failed.',{mediaId:snapshot.id,message});
       }
     }
   } catch(error) {
     failed++;
     console.error('[MediaWorker] R2 reconciliation scan failed.',{message:String(error.message||error)});
   } finally { r2ReconciliationRunning=false; }
-  return {scanned,processed,failed};
+  return {scanned,processed,failed,missingSources};
 }
 
 http('processMedia',async(req,res)=>{

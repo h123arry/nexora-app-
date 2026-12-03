@@ -121,20 +121,55 @@ jobs:
           fi
           grep -q '"r2Configured":true' /tmp/nexora-r2-worker-health.json
 
-          curl --fail --silent --show-error --max-time 3300 \
-            --request POST http://127.0.0.1:8080/ \
-            --header "Authorization: Bearer $TOKEN" \
-            --header "Content-Type: application/json" \
-            --data '{"action":"reconcile"}' | tee /tmp/nexora-r2-video-restore.json
+          mkdir -p /tmp/nexora-r2-batches
+          START_SECONDS=$SECONDS
+          MAX_SECONDS=3300
+          BATCH=0
+          while [ "$BATCH" -lt 20 ]; do
+            ELAPSED=$((SECONDS - START_SECONDS))
+            REMAINING=$((MAX_SECONDS - ELAPSED))
+            if [ "$REMAINING" -lt 60 ]; then
+              echo "Restoration time budget reached after $BATCH batches."
+              break
+            fi
+            BATCH=$((BATCH + 1))
+            OUTPUT="/tmp/nexora-r2-batches/batch-$BATCH.json"
+            curl --fail --silent --show-error --max-time "$REMAINING" \
+              --request POST http://127.0.0.1:8080/ \
+              --header "Authorization: Bearer $TOKEN" \
+              --header "Content-Type: application/json" \
+              --data '{"action":"reconcile"}' | tee "$OUTPUT"
+            STATUS="$(node -e "
+              const result = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8'));
+              if ((result.failed || 0) > 0) {
+                console.error('One or more R2 video jobs failed:', result);
+                process.exit(2);
+              }
+              console.log(result.scanned === 0 || ((result.processed || 0) === 0 && (result.missingSources || 0) === 0) ? 'done' : 'continue');
+            " "$OUTPUT")" || exit $?
+            if [ "$STATUS" = "done" ]; then break; fi
+          done
 
           node -e "
             const fs = require('node:fs');
-            const result = JSON.parse(fs.readFileSync('/tmp/nexora-r2-video-restore.json', 'utf8'));
-            if (result.failed > 0) {
-              console.error('One or more R2 video jobs failed:', result);
+            const path = require('node:path');
+            const dir = '/tmp/nexora-r2-batches';
+            const files = fs.readdirSync(dir)
+              .filter(name => /^batch-\\d+\\.json$/.test(name))
+              .sort((a, b) => Number(a.match(/\\d+/)[0]) - Number(b.match(/\\d+/)[0]));
+            const results = files.map(name => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
+            const total = results.reduce((sum, result) => ({
+              scanned: sum.scanned + (result.scanned || 0),
+              processed: sum.processed + (result.processed || 0),
+              failed: sum.failed + (result.failed || 0),
+              missingSources: sum.missingSources + (result.missingSources || 0),
+            }), { scanned: 0, processed: 0, failed: 0, missingSources: 0 });
+            fs.writeFileSync('/tmp/nexora-r2-video-restore.json', JSON.stringify(total, null, 2));
+            if (total.failed > 0) {
+              console.error('One or more R2 video jobs failed:', total);
               process.exit(1);
             }
-            console.log('R2 video restoration result:', result);
+            console.log('R2 video restoration summary:', total);
           "
 
           {

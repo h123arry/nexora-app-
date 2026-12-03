@@ -124,6 +124,9 @@ export function shouldReconcileR2Asset(asset, mediaId, nowMs = Date.now(), stale
   if (asset.status === 'ready') {
     return asset.kind === 'video' && !hasR2VideoRendition(asset, String(asset.ownerId || ''), mediaId);
   }
+  // A confirmed R2 404 is not a transient processing failure. Keep it visible
+  // for source recovery, but do not retry the same missing object forever.
+  if (asset.status === 'failed' && asset.failureCategory === 'source_missing') return false;
   return ['uploaded', 'failed', 'processing'].includes(String(asset.status))
     && canClaimMediaProcessing(asset, nowMs, staleAfterMs);
 }
