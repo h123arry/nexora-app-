@@ -1191,7 +1191,7 @@ export default function NexoraVideoPlayer({
         context.font = '700 29px Arial';
         context.textAlign = 'left';
         context.textBaseline = 'middle';
-        const labelWidth = Math.min(width * 1.2, context.measureText(creatorLabel).width + (post.isVerified ? 112 : 82));
+        const labelWidth = Math.min(width * 1.2, context.measureText(creatorLabel).width + (post.identityVerified ? 112 : 82));
         context.fillStyle = 'rgba(5,7,20,.78)';
         context.fillRect(-labelWidth / 2, -32, labelWidth, 64);
         context.strokeStyle = 'rgba(255,255,255,.34)';
@@ -1471,7 +1471,7 @@ export default function NexoraVideoPlayer({
                    <span className="min-w-0">
                      <span className="flex items-center gap-1 text-xs font-bold text-white drop-shadow-md">
                        <span className="truncate">{post.name || post.username}</span>
-                       {post.isVerified && <PurpleVerifiedBadge className="h-3.5 w-3.5 shrink-0" type="default" />}
+                       {post.identityVerified && <PurpleVerifiedBadge className="h-3.5 w-3.5 shrink-0" type="default" />}
                      </span>
                      <span className="block truncate text-[10px] text-white/75">@{post.username}</span>
                    </span>
