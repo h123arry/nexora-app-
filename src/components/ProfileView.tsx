@@ -509,7 +509,7 @@ interface ProfileViewProps {
   posts: Post[];
   userSparks?: string[];
   onUpdateProfile: (updatedData: Partial<User>) => void | Promise<void>;
-  onLikePost: (postId: string) => void;
+  onLikePost: (postId: string) => boolean | void | Promise<boolean | void>;
   onAddComment?: (postId: string, text: string) => void;
   onAddPost?: (content: string, imageUrl?: string, tagsString?: string, images?: string[], videoUrl?: string) => string;
   isOwnProfile?: boolean;
