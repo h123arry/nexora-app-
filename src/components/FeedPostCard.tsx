@@ -32,7 +32,7 @@ interface FeedPostCardProps {
   activeDotsMenuPostId: string | null;
   setActiveDotsMenuPostId: (id: string | null) => void;
   onImpression?: (postId: string) => void;
-  onQualifiedPostView?: (postId: string, visibleSeconds: number) => void | Promise<boolean>;
+  onQualifiedPostView?: (postId: string, visibleSeconds: number, isVideo?: boolean) => void | Promise<boolean>;
   onSpark: (postId: string) => void;
   onSave: (postId: string) => void;
   onSharePost?: (postId: string) => void;
@@ -182,7 +182,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                 qualifiedTextViewRecordedRef.current = false;
                 return;
               }
-              void Promise.resolve(onQualifiedPostView(post.id, 0)).then(accepted => {
+              void Promise.resolve(onQualifiedPostView(post.id, 0, Boolean(post.videoUrl || post.mediaType === 'video'))).then(accepted => {
                 if (accepted === false) qualifiedTextViewRecordedRef.current = false;
               });
             }, 0);
