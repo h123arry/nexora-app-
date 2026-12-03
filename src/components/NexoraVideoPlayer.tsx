@@ -48,6 +48,7 @@ interface Post {
   searchSuggestion?: string;
   isLikedByUser?: boolean;
   isVerified?: boolean;
+  identityVerified?: boolean;
   isArchived?: boolean;
   isDraft?: boolean;
   location?: string;
