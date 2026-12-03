@@ -26,6 +26,7 @@ interface Post {
   searchSuggestion?: string;
   isLikedByUser?: boolean;
   isVerified?: boolean;
+  identityVerified?: boolean;
   isArchived?: boolean;
   location?: string;
   taggedUsernames?: string[];
