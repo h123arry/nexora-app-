@@ -558,7 +558,7 @@ export const replyToPublicPostComment = onCall({ maxInstances: 10 }, async reque
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     if (message.includes('valid post') || message.includes('between 1 and 500')) throw new HttpsError('invalid-argument', message);
-    if (message.includes('unavailable') || message.includes('no longer available')) throw new HttpsError('not-found', message);
+    if (message === 'This public post is unavailable.' || message === 'This comment is no longer available.') throw new HttpsError('not-found', message);
     if (message.includes('public profile')) throw new HttpsError('failed-precondition', message);
     console.error('[Post comment reply] Reply transaction failed.', { uid: request.auth.uid, postId: request.data?.postId, commentId: request.data?.commentId, error });
     throw new HttpsError('internal', 'Your reply could not be saved. Please retry.');
@@ -576,7 +576,7 @@ export const repostPublicPost = onCall({ maxInstances: 10 }, async (request) => 
     return await createPublicPostRepost(adminDb, request.auth.uid, postId, request.data?.quoteText);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    if (message.includes('unavailable')) throw new HttpsError('not-found', 'This public post is unavailable.');
+    if (message === 'This public post is unavailable.') throw new HttpsError('not-found', message);
     if (message.includes('Invalid') || message.includes('Quote text')) throw new HttpsError('invalid-argument', message);
     if (message.includes('public profile')) throw new HttpsError('failed-precondition', message);
     console.error('[Post repost/quote] Repost transaction failed.', { uid: request.auth.uid, postId, error });
