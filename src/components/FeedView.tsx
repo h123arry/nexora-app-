@@ -511,6 +511,26 @@ export default function FeedView({
   const [postViewAnalyticsLoading, setPostViewAnalyticsLoading] = useState(false);
   const [postViewAnalyticsError, setPostViewAnalyticsError] = useState(false);
   const qualifiedPostViewsInFlightRef = useRef(new Set<string>());
+  const verifiedIdentityCacheRef = useRef(new Map<string, boolean>());
+  const feedCreatorIdsKey = [...new Set(localPosts.map(post => post.userId).filter((id): id is string => Boolean(id)))].sort().join('|');
+
+  useEffect(() => {
+    const creatorIds = feedCreatorIdsKey ? feedCreatorIdsKey.split('|') : [];
+    const missingIds = creatorIds.filter(id => !verifiedIdentityCacheRef.current.has(id));
+    if (!missingIds.length) return;
+    let active = true;
+    void Promise.all(missingIds.map(async id => {
+      const verification = await ProfileService.getPublicIdentityVerification(id);
+      verifiedIdentityCacheRef.current.set(id, Boolean(verification));
+    })).then(() => {
+      if (!active) return;
+      setLocalPosts(previous => previous.map(post => ({
+        ...post,
+        identityVerified: post.userId ? verifiedIdentityCacheRef.current.get(post.userId) === true : false,
+      })));
+    });
+    return () => { active = false; };
+  }, [feedCreatorIdsKey]);
 
   useEffect(() => {
     const isEligibleAnalyticsPost = Boolean(analyticsPost
