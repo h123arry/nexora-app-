@@ -76,3 +76,26 @@ test('primary home feed chrome follows the restrained Midnight Luxury palette', 
   assert.ok(feed.includes('from-[#7138FF] to-[#3B16B8]'));
   assert.doesNotMatch(feed, /nx-icon-button text-fuchsia-300|group-hover:text-blue-300|text-cyan-400">🔴|to-pink-400/);
 });
+
+
+test('transient Firestore UNAVAILABLE errors are not misclassified as missing posts or comments', async () => {
+  const functionsIndex = await readFile(new URL('../functions/src/index.ts', import.meta.url), 'utf8');
+  const commentHandler = functionsIndex.slice(
+    functionsIndex.indexOf('export const addPublicPostCommentEntry'),
+    functionsIndex.indexOf('export const setPublicPostLike'),
+  );
+  const replyHandler = functionsIndex.slice(
+    functionsIndex.indexOf('export const replyToPublicPostComment'),
+    functionsIndex.indexOf('export const repostPublicPost'),
+  );
+  const likeHandler = functionsIndex.slice(
+    functionsIndex.indexOf('export const setPublicPostLike'),
+    functionsIndex.indexOf('export const deletePublicPostComment'),
+  );
+  assert.match(commentHandler, /message === 'This public post is unavailable\.'/);
+  assert.doesNotMatch(commentHandler, /message\.includes\('unavailable'\)/);
+  assert.match(replyHandler, /message === 'This public post is unavailable\.'/);
+  assert.match(replyHandler, /message === 'This comment is no longer available\.'/);
+  assert.doesNotMatch(replyHandler, /message\.includes\('unavailable'\)/);
+  assert.match(likeHandler, /error\.message === 'This public post is unavailable\.'/);
+});
