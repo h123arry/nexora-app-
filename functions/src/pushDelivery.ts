@@ -134,10 +134,14 @@ export function createNotificationPushDelivery(db: Firestore, app: App) {
 
       const actorId = typeof notification.userId === 'string' && notification.userId.length <= 128
         && notification.userId !== 'system' ? notification.userId : '';
+      const needsActorProfile = Boolean(actorId) && (
+        typeof notification.actorName !== 'string' || !notification.actorName.trim()
+        || typeof notification.avatar !== 'string' || !notification.avatar.trim()
+      );
       const [tokensSnapshot, preferencesSnapshot, actorProfileSnapshot, verifiedIdentitySnapshot] = await Promise.all([
         db.collection('users').doc(userId).collection('pushTokens').get(),
         db.collection('users').doc(userId).collection('settings').doc('preferences').get(),
-        actorId ? db.collection('publicProfiles').doc(actorId).get() : Promise.resolve(null),
+        needsActorProfile && actorId ? db.collection('publicProfiles').doc(actorId).get() : Promise.resolve(null),
         actorId ? db.collection('verifiedIdentities').doc(actorId).get() : Promise.resolve(null),
       ]);
       if (tokensSnapshot.empty) return;
