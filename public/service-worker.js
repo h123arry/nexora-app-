@@ -18,6 +18,7 @@ try {
       body: data.body || data.content || 'You have a new NEXORA update.',
       icon: '/nexora-mark.png',
       badge: '/icons/icon-48.png',
+      ...(typeof data.senderAvatar === 'string' && /^https:\/\//i.test(data.senderAvatar) ? { image: data.senderAvatar } : {}),
       tag: data.notificationId || `nexora-${data.type || 'update'}-${data.targetId || 'general'}`,
       data,
     });
