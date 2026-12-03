@@ -23,8 +23,8 @@ function validId(value: unknown): value is string {
 }
 
 /**
- * A text-post view is credited after the card remains at least 50% visible
- * for three continuous seconds. The server validates the public text post,
+ * A text-post view is credited when the post is opened or sufficiently visible in the feed.
+ * The server validates the public text post,
  * account relationship and a per-viewer/day marker. Client timing is a
  * bounded visibility signal, not proof against a modified client.
  */
