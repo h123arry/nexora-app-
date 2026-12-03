@@ -2035,7 +2035,12 @@ export default function App() {
           break;
         } catch (requestError) {
           const code = String((requestError as { code?: unknown })?.code || '').toLowerCase();
-          const retryable = [
+          const message = String((requestError as { message?: unknown })?.message || '');
+          // Older deployed callables may mislabel a transient Firestore
+          // UNAVAILABLE as not-found. Retry that response with the same ID.
+          const retryableNotFound = ['not-found', 'functions/not-found'].includes(code)
+            && /unavailable/i.test(message);
+          const retryable = retryableNotFound || [
             'unavailable', 'functions/unavailable',
             'deadline-exceeded', 'functions/deadline-exceeded',
             'internal', 'functions/internal',
@@ -2088,7 +2093,12 @@ export default function App() {
         break;
       } catch (requestError) {
         const code = String((requestError as { code?: unknown })?.code || '').toLowerCase();
-        const retryable = [
+        const message = String((requestError as { message?: unknown })?.message || '');
+        // Older deployed callables may mislabel a transient Firestore
+        // UNAVAILABLE as not-found. Retry that response with the same ID.
+        const retryableNotFound = ['not-found', 'functions/not-found'].includes(code)
+          && /unavailable/i.test(message);
+        const retryable = retryableNotFound || [
           'unavailable', 'functions/unavailable',
           'deadline-exceeded', 'functions/deadline-exceeded',
           'internal', 'functions/internal',
