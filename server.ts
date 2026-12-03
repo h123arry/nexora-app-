@@ -601,7 +601,7 @@ app.post('/api/social/post-spark-state', async (req, res) => {
     return res.status(200).json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    if (message.includes('unavailable')) return res.status(404).json({ code: 'post_unavailable', error: 'This post is no longer available.' });
+    if (message === 'This public post is unavailable.') return res.status(404).json({ code: 'post_unavailable', error: 'This post is no longer available.' });
     if (message.includes('Invalid') || message.includes('desired like')) return res.status(400).json({ code: 'invalid_spark_request', error: 'This Spark request is invalid.' });
     console.error('[SocialSpark] Spark state could not be saved.', { uid, code: (error as { code?: string } | null)?.code || 'unknown' });
     return res.status(503).json({ code: 'spark_service_unavailable', error: 'NEXORA could not save this Spark right now. Please try again.' });
@@ -628,7 +628,7 @@ app.post('/api/social/comment-reply-spark-state', async (req, res) => {
     return res.status(200).json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    if (message.includes('unavailable') || message.includes('no longer available')) {
+    if (message === 'This public post is unavailable.' || message === 'This comment is no longer available.' || message === 'This reply is no longer available.') {
       return res.status(404).json({ code: 'reply_unavailable', error: 'This reply is no longer available.' });
     }
     if (message.includes('valid') || message.includes('required')) {
