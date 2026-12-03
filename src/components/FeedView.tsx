@@ -603,14 +603,11 @@ export default function FeedView({
     });
   }, []);
 
-  const handleQualifiedPostView = useCallback(async (postId: string, visibleSeconds: number): Promise<boolean> => {
+  const handleQualifiedPostView = useCallback(async (postId: string, visibleSeconds: number, isVideo = false): Promise<boolean> => {
     const user = auth.currentUser;
     if (!postId || !user || user.uid !== currentUser.id || qualifiedPostViewsInFlightRef.current.has(postId)) return false;
     qualifiedPostViewsInFlightRef.current.add(postId);
     try {
-      const post = localPosts.find(item => item.id === postId);
-      const isVideo = Boolean(post?.videoUrl || post?.mediaType === 'video'
-        || (typeof post?.media === 'string' && /\\.(?:mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(post.media)));
       const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
       const response = await callable(isVideo ? { postId } : { postId, visibleSeconds });
       const result = response.data as { counted?: boolean; views?: number };
