@@ -899,7 +899,8 @@ export const FeedPostCard = React.memo(FeedPostCardImpl, (prev, next) => {
     (prev.post.mediaAssetIds || []).join('|') !== (next.post.mediaAssetIds || []).join('|') ||
     prev.post.isArchived !== next.post.isArchived ||
     prev.post.scheduledTime !== next.post.scheduledTime ||
-    prev.post.views !== next.post.views
+    prev.post.views !== next.post.views ||
+    prev.post.identityVerified !== next.post.identityVerified
   ) {
     return false;
   }
