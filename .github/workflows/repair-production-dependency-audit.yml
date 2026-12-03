@@ -1,0 +1,47 @@
+name: Repair production dependency audit
+
+on:
+  push:
+    branches:
+      - refine/profile-edge-to-edge-3x4
+    paths:
+      - ".github/workflows/repair-production-dependency-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nexora-production-dependency-repair
+  cancel-in-progress: false
+
+jobs:
+  repair-lockfile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: refine/profile-edge-to-edge-3x4
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Repair compatible dependency versions
+        run: npm audit fix
+      - name: Verify production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+      - name: Commit repaired lockfile
+        run: |
+          if ! git diff --quiet -- package-lock.json package.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json package.json
+            git commit -m "fix: remediate vulnerable production dependencies"
+            git push origin HEAD:refine/profile-edge-to-edge-3x4
+          else
+            echo "Dependency lockfile already clean; no commit needed."
+          fi
