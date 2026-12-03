@@ -1,3 +1,4 @@
+# Production lockfile remediation; the production CI gate blocks high and critical findings.
 name: Repair production dependency audit
 
 on:
