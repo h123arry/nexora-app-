@@ -169,10 +169,23 @@ async function processObject(event){
     });
     return {ready:result,mediaId,renditions:actual.length};
   } catch(error) {
+    const failureMessage=String(error.message||'');
+    const sourceMissing=provider==='r2' && /R2 source download failed \(404\)/i.test(failureMessage);
+    const failureCategory=sourceMissing?'source_missing':'transcode_failed';
     await db.runTransaction(async tx=>{
       const snap=await tx.get(ref); const current=snap.data();
-      if(current?.processingToken===token) tx.set(ref,{status:'failed',failureCategory:'transcode_failed',failureMessage:String(error.message||'').slice(0,300),processingToken:FieldValue.delete(),updatedAt:FieldValue.serverTimestamp()},{merge:true});
+      if(current?.processingToken===token) tx.set(ref,{
+        status:'failed',
+        failureCategory,
+        failureMessage:(sourceMissing?'The original media object is missing from R2. ':failureMessage).slice(0,300),
+        ...(sourceMissing?{sourceRecoveryRequired:true}:{}),
+        processingToken:FieldValue.delete(),
+        updatedAt:FieldValue.serverTimestamp(),
+      },{merge:true});
     }).catch(()=>{});
+    if(sourceMissing) {
+      console.warn('[MediaWorker] R2 source is missing; marking asset for source recovery.',{mediaId,sourcePath:object.name});
+    }
     throw error;
   } finally { await rm(work,{recursive:true,force:true}); }
 }
