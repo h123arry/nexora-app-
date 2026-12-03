@@ -151,3 +151,30 @@ describe('NEXORA R2 video reconciliation eligibility', () => {
     assert.equal(shouldReconcileR2Asset({ ...original, status: 'processing', processingStartedAt: { toMillis: () => 1_000_000 } }, mediaId, 4_000_000), true);
   });
 });
+
+
+describe('NEXORA R2 reconciliation recovery', () => {
+  it('does not repeatedly retry a confirmed missing R2 source object', () => {
+    const asset = {
+      storageProvider: 'r2',
+      kind: 'video',
+      status: 'failed',
+      failureCategory: 'source_missing',
+      ownerId: 'creator-1',
+      processingStartedAt: 0,
+    };
+    assert.equal(shouldReconcileR2Asset(asset, 'media-1', Date.now()), false);
+  });
+
+  it('continues retrying ordinary transient processing failures', () => {
+    const asset = {
+      storageProvider: 'r2',
+      kind: 'video',
+      status: 'failed',
+      failureCategory: 'transcode_failed',
+      ownerId: 'creator-1',
+      processingStartedAt: 0,
+    };
+    assert.equal(shouldReconcileR2Asset(asset, 'media-1', Date.now()), true);
+  });
+});
