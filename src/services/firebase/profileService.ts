@@ -75,11 +75,31 @@ export class ProfileService {
   static async getPublicIdentityVerification(uid: string): Promise<{ identityType: 'individual' | 'creator' | 'public_figure' | 'organization'; displayName: string } | null> {
     if (!db || !uid) return null;
     try {
-      const snap = await getDoc(doc(db, 'verifiedIdentities', uid));
-      if (!snap.exists() || snap.data().status !== 'verified') return null;
-      const data = snap.data();
-      if (!['individual', 'creator', 'public_figure', 'organization'].includes(data.identityType) || typeof data.displayName !== 'string') return null;
-      return { identityType: data.identityType, displayName: data.displayName };
+      const [verifiedIdentity, publicProfile] = await Promise.all([
+        getDoc(doc(db, 'verifiedIdentities', uid)),
+        getDoc(doc(db, 'publicProfiles', uid)),
+      ]);
+      if (verifiedIdentity.exists() && verifiedIdentity.data().status === 'verified') {
+        const data = verifiedIdentity.data();
+        if (['individual', 'creator', 'public_figure', 'organization'].includes(data.identityType) && typeof data.displayName === 'string') {
+          return { identityType: data.identityType, displayName: data.displayName };
+        }
+      }
+
+      // Legacy admin-awarded ticks were stored on the public account record.
+      // The normal profile projection deliberately omits isVerified, so this
+      // fallback only honors an explicit admin-maintained public flag and never
+      // treats Firebase email verification as a creator identity badge.
+      if (publicProfile.exists()) {
+        const data = publicProfile.data();
+        if (data.identityVerified === true || data.isVerified === true) {
+          return {
+            identityType: 'individual',
+            displayName: typeof data.name === 'string' ? data.name : '',
+          };
+        }
+      }
+      return null;
     } catch {
       return null;
     }
