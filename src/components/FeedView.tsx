@@ -588,8 +588,11 @@ export default function FeedView({
     if (!postId || !user || user.uid !== currentUser.id || qualifiedPostViewsInFlightRef.current.has(postId)) return false;
     qualifiedPostViewsInFlightRef.current.add(postId);
     try {
-      const callable = httpsCallable(functions, 'recordPublicTextPostView');
-      const response = await callable({ postId, visibleSeconds });
+      const post = localPosts.find(item => item.id === postId);
+      const isVideo = Boolean(post?.videoUrl || post?.mediaType === 'video'
+        || (typeof post?.media === 'string' && /\\.(?:mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(post.media)));
+      const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
+      const response = await callable(isVideo ? { postId } : { postId, visibleSeconds });
       const result = response.data as { counted?: boolean; views?: number };
       if (typeof result.views === 'number') {
         setLocalPosts(previous => previous.map(post => post.id === postId ? { ...post, views: result.views } : post));
