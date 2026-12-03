@@ -207,6 +207,7 @@ export interface Post {
   voiceDuration?: number;
   videoDuration?: string;
   media?: string;
+  mediaType?: string;
   opportunityType?: string;
   isRepost?: boolean;
   isQuoteRepost?: boolean;
