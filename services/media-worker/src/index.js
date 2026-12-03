@@ -193,7 +193,7 @@ let r2ReconciliationRunning=false;
 async function reconcileR2Uploads(){
   if(!r2Config || r2ReconciliationRunning) return {scanned:0,processed:0,failed:0};
   r2ReconciliationRunning=true;
-  let scanned=0,processed=0,failed=0;
+  let scanned=0,processed=0,failed=0,missingSources=0;
   try {
     // Use the single-field provider index so this reconciler does not depend
     // on a new composite Firestore index being deployed first.
@@ -219,15 +219,21 @@ async function reconcileR2Uploads(){
         const result=await processObject(event);
         if(result?.ready===true) processed++;
       } catch(error) {
+        const message=String(error.message||error);
+        if(/R2 source download failed \(404\)/i.test(message)) {
+          missingSources++;
+          console.warn('[MediaWorker] R2 source is missing and was marked for recovery.',{mediaId:snapshot.id,sourcePath:asset.storagePath});
+          continue;
+        }
         failed++;
-        console.error('[MediaWorker] R2 reconciliation failed.',{mediaId:snapshot.id,message:String(error.message||error)});
+        console.error('[MediaWorker] R2 reconciliation failed.',{mediaId:snapshot.id,message});
       }
     }
   } catch(error) {
     failed++;
     console.error('[MediaWorker] R2 reconciliation scan failed.',{message:String(error.message||error)});
   } finally { r2ReconciliationRunning=false; }
-  return {scanned,processed,failed};
+  return {scanned,processed,failed,missingSources};
 }
 
 http('processMedia',async(req,res)=>{
