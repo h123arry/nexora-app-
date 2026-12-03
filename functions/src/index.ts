@@ -463,7 +463,7 @@ export const addPublicPostCommentEntry = onCall({ maxInstances: 20 }, async requ
     return await addPublicPostComment(adminDb, request.auth.uid, postId, content, commentId);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    if (message.includes('unavailable')) throw new HttpsError('not-found', 'This public post is unavailable.');
+    if (message === 'This public post is unavailable.') throw new HttpsError('not-found', message);
     if (message.includes('disabled') || message.includes('Complete your public profile')
       || message.includes('comment ID is already in use')) {
       throw new HttpsError('failed-precondition', message);
@@ -491,7 +491,7 @@ export const setPublicPostLike = onCall({ maxInstances: 10 }, async (request) =>
   try {
     return await setPostLike(adminDb, request.auth.uid, postId, liked);
   } catch (error) {
-    if (error instanceof Error && error.message.includes('unavailable')) {
+    if (error instanceof Error && error.message === 'This public post is unavailable.') {
       throw new HttpsError('not-found', 'This public post is unavailable.');
     }
     if (error instanceof Error && error.message.includes('Invalid')) {
@@ -526,7 +526,7 @@ export const setPublicPostCommentLikeState = onCall({ maxInstances: 10 }, async 
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     if (message.includes('valid post') || message.includes('desired reaction')) throw new HttpsError('invalid-argument', message);
-    if (message.includes('unavailable') || message.includes('no longer available')) throw new HttpsError('not-found', message);
+    if (message === 'This public post is unavailable.' || message === 'This comment is no longer available.') throw new HttpsError('not-found', message);
     throw new HttpsError('internal', 'Your comment reaction could not be saved. Please retry.');
   }
 });
@@ -576,7 +576,7 @@ export const repostPublicPost = onCall({ maxInstances: 10 }, async (request) => 
     return await createPublicPostRepost(adminDb, request.auth.uid, postId, request.data?.quoteText);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    if (message.includes('unavailable')) throw new HttpsError('not-found', 'This public post is unavailable.');
+    if (message === 'This public post is unavailable.') throw new HttpsError('not-found', message);
     if (message.includes('Invalid') || message.includes('Quote text')) throw new HttpsError('invalid-argument', message);
     if (message.includes('public profile')) throw new HttpsError('failed-precondition', message);
     console.error('[Post repost/quote] Repost transaction failed.', { uid: request.auth.uid, postId, error });
