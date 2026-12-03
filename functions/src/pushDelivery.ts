@@ -79,9 +79,27 @@ export function notificationPreferenceKey(type: string): NotificationPreferenceK
 export function shouldSendNotificationPush(preferences: unknown, type: string): boolean {
   if (!preferences || typeof preferences !== 'object') return true;
   const settings = preferences as Record<string, unknown>;
-  if (settings.push === false) return false;
+  // Support both the canonical push policy fields and the account settings
+  // names already stored by SettingsService.
+  if (settings.push === false || settings.pushEnabled === false) return false;
   const key = notificationPreferenceKey(type);
-  return !key || settings[key] !== false;
+  if (!key) return true;
+  if (settings[key] === false) return false;
+  const legacyPreferenceKey: Partial<Record<NotificationPreferenceKey, string>> = {
+    likes: 'sparksAlerts',
+    comments: 'commentsAlerts',
+    followers: 'followsAlerts',
+    reposts: 'repostsAlerts',
+    mentions: 'mentionsAlerts',
+    communities: 'communitiesAlerts',
+    events: 'eventsAlerts',
+    verification: 'verificationAlerts',
+    creatorUploads: 'creatorUploadsAlerts',
+    friendRequests: 'friendRequestsAlerts',
+    securityAlerts: 'securityAlerts',
+  };
+  const legacyKey = legacyPreferenceKey[key];
+  return !legacyKey || settings[legacyKey] !== false;
 }
 
 export function chunkPushTokens(tokens: string[], size = 500): string[][] {
