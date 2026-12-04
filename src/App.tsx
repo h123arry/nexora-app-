@@ -110,6 +110,7 @@ import IncomingDirectCallListener from './components/IncomingDirectCallListener'
 export default function App() {
   const { firebaseUser, user: firebaseProfile, initializing: authInitializing, error: authError, retryProfileLoad, logout } = useFirebase();
   const commentRequestIdsRef = useRef(new Map<string, string>());
+  const replyRequestIdsRef = useRef(new Map<string, string>());
   useEffect(() => {
     const connection = (navigator as Navigator & {
       connection?: EventTarget & { saveData?: boolean };
@@ -2034,7 +2035,12 @@ export default function App() {
           break;
         } catch (requestError) {
           const code = String((requestError as { code?: unknown })?.code || '').toLowerCase();
-          const retryable = [
+          const message = String((requestError as { message?: unknown })?.message || '');
+          // Older deployed callables may mislabel a transient Firestore
+          // UNAVAILABLE as not-found. Retry that response with the same ID.
+          const retryableNotFound = ['not-found', 'functions/not-found'].includes(code)
+            && /unavailable/i.test(message);
+          const retryable = retryableNotFound || [
             'unavailable', 'functions/unavailable',
             'deadline-exceeded', 'functions/deadline-exceeded',
             'internal', 'functions/internal',
@@ -2073,7 +2079,37 @@ export default function App() {
       return false;
     }
     if (isOffline || !navigator.onLine) throw new Error('You are offline. Reconnect before sending your reply.');
-    const reply = await addPostCommentReply(postId, commentId, content, replyId);
+    // Keep one reply ID across retries so a lost response cannot create a duplicate.
+    const requestKey = `${postId}:${commentId}:${content}`;
+    let stableReplyId = replyRequestIdsRef.current.get(requestKey);
+    if (!stableReplyId) {
+      stableReplyId = replyId;
+      replyRequestIdsRef.current.set(requestKey, stableReplyId);
+    }
+    let reply: Awaited<ReturnType<typeof addPostCommentReply>> | null = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        reply = await addPostCommentReply(postId, commentId, content, stableReplyId);
+        break;
+      } catch (requestError) {
+        const code = String((requestError as { code?: unknown })?.code || '').toLowerCase();
+        const message = String((requestError as { message?: unknown })?.message || '');
+        // Older deployed callables may mislabel a transient Firestore
+        // UNAVAILABLE as not-found. Retry that response with the same ID.
+        const retryableNotFound = ['not-found', 'functions/not-found'].includes(code)
+          && /unavailable/i.test(message);
+        const retryable = retryableNotFound || [
+          'unavailable', 'functions/unavailable',
+          'deadline-exceeded', 'functions/deadline-exceeded',
+          'internal', 'functions/internal',
+          'aborted', 'functions/aborted',
+        ].includes(code);
+        if (!retryable || attempt === 2 || !navigator.onLine) throw requestError;
+        await new Promise(resolve => window.setTimeout(resolve, 500 * (attempt + 1)));
+      }
+    }
+    if (!reply) throw new Error('NEXORA could not confirm that your reply was saved. Please retry.');
+    replyRequestIdsRef.current.delete(requestKey);
     setPosts(previous => previous.map(post => post.id !== postId ? post : ({
       ...post,
       comments: (post.comments || []).map(comment => comment.id !== commentId ? comment : ({

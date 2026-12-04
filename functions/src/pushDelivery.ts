@@ -8,6 +8,7 @@ export interface NotificationRecord {
   content?: string;
   username?: string;
   actorName?: string;
+  avatar?: string;
   userId?: string;
   targetId?: string;
   isRead?: boolean;
@@ -16,11 +17,17 @@ export interface NotificationRecord {
 export function buildNotificationPushData(
   notification: NotificationRecord,
   notificationId: string,
+  identity: { displayName?: string; avatar?: string; verified?: boolean } = {},
 ): Record<string, string> {
   const type = typeof notification.type === 'string' ? notification.type.slice(0, 40) : 'system';
   const targetId = typeof notification.targetId === 'string' ? notification.targetId.slice(0, 160) : '';
   const username = typeof notification.username === 'string' ? notification.username.replace(/^@+/, '').slice(0, 40) : '';
-  const actorName = typeof notification.actorName === 'string' ? notification.actorName.slice(0, 80) : '';
+  const actorName = (typeof identity.displayName === 'string' && identity.displayName.trim()
+    ? identity.displayName : typeof notification.actorName === 'string' ? notification.actorName : '')
+    .trim().slice(0, 80);
+  const senderAvatar = (typeof identity.avatar === 'string' && identity.avatar.trim()
+    ? identity.avatar : typeof notification.avatar === 'string' ? notification.avatar : '').trim().slice(0, 1000);
+  const senderVerified = identity.verified === true;
   const userId = typeof notification.userId === 'string' ? notification.userId.slice(0, 128) : '';
   const params = new URLSearchParams({ nxPushType: type, nxPushNotification: notificationId });
   if (targetId) params.set('nxPushTarget', targetId);
@@ -31,7 +38,9 @@ export function buildNotificationPushData(
       ? '/#profile'
       : type === 'pulse_alert'
         ? '/#live'
-        : '/#activity';
+        : ['comment', 'comment_reply', 'reply', 'mention', 'spark', 'like', 'repost'].includes(type)
+          ? '/#feed'
+          : '/#activity';
   return {
     type,
     targetId,
@@ -39,6 +48,8 @@ export function buildNotificationPushData(
     username,
     actorName,
     userId,
+    senderAvatar,
+    senderVerified: String(senderVerified),
     url: `/?${params.toString()}${destination.slice(1)}`,
   };
 }
@@ -68,9 +79,27 @@ export function notificationPreferenceKey(type: string): NotificationPreferenceK
 export function shouldSendNotificationPush(preferences: unknown, type: string): boolean {
   if (!preferences || typeof preferences !== 'object') return true;
   const settings = preferences as Record<string, unknown>;
-  if (settings.push === false) return false;
+  // Support both the canonical push policy fields and the account settings
+  // names already stored by SettingsService.
+  if (settings.push === false || settings.pushEnabled === false) return false;
   const key = notificationPreferenceKey(type);
-  return !key || settings[key] !== false;
+  if (!key) return true;
+  if (settings[key] === false) return false;
+  const legacyPreferenceKey: Partial<Record<NotificationPreferenceKey, string>> = {
+    likes: 'sparksAlerts',
+    comments: 'commentsAlerts',
+    followers: 'followsAlerts',
+    reposts: 'repostsAlerts',
+    mentions: 'mentionsAlerts',
+    communities: 'communitiesAlerts',
+    events: 'eventsAlerts',
+    verification: 'verificationAlerts',
+    creatorUploads: 'creatorUploadsAlerts',
+    friendRequests: 'friendRequestsAlerts',
+    securityAlerts: 'securityAlerts',
+  };
+  const legacyKey = legacyPreferenceKey[key];
+  return !legacyKey || settings[legacyKey] !== false;
 }
 
 export function chunkPushTokens(tokens: string[], size = 500): string[][] {
@@ -103,9 +132,17 @@ export function createNotificationPushDelivery(db: Firestore, app: App) {
       const notification = snapshot.data() as NotificationRecord;
       if (notification.isRead === true) return;
 
-      const [tokensSnapshot, preferencesSnapshot] = await Promise.all([
+      const actorId = typeof notification.userId === 'string' && notification.userId.length <= 128
+        && notification.userId !== 'system' ? notification.userId : '';
+      const needsActorProfile = Boolean(actorId) && (
+        typeof notification.actorName !== 'string' || !notification.actorName.trim()
+        || typeof notification.avatar !== 'string' || !notification.avatar.trim()
+      );
+      const [tokensSnapshot, preferencesSnapshot, actorProfileSnapshot, verifiedIdentitySnapshot] = await Promise.all([
         db.collection('users').doc(userId).collection('pushTokens').get(),
         db.collection('users').doc(userId).collection('settings').doc('preferences').get(),
+        needsActorProfile && actorId ? db.collection('publicProfiles').doc(actorId).get() : Promise.resolve(null),
+        actorId ? db.collection('verifiedIdentities').doc(actorId).get() : Promise.resolve(null),
       ]);
       if (tokensSnapshot.empty) return;
 
@@ -121,9 +158,17 @@ export function createNotificationPushDelivery(db: Firestore, app: App) {
       if (!tokenValues.length) return;
 
       const detail = typeof notification.content === 'string' ? notification.content.slice(0, 300) : 'You have a new update.';
-      const username = typeof notification.username === 'string' ? notification.username.replace(/^@+/, '').slice(0, 40) : '';
-      const title = username ? `@${username}` : notificationTitle(type);
-      const data = buildNotificationPushData(notification, snapshot.id);
+      const actorProfile = actorProfileSnapshot?.data() || {};
+      const verifiedIdentity = verifiedIdentitySnapshot?.data();
+      const verified = verifiedIdentitySnapshot?.exists === true && verifiedIdentity?.status === 'verified';
+      const displayName = (typeof notification.actorName === 'string' && notification.actorName.trim())
+        || (typeof actorProfile.name === 'string' && actorProfile.name.trim())
+        || (typeof actorProfile.displayName === 'string' && actorProfile.displayName.trim())
+        || (typeof notification.username === 'string' ? notification.username.replace(/^@+/, '') : '');
+      const avatar = (typeof notification.avatar === 'string' && notification.avatar.trim())
+        || (typeof actorProfile.avatar === 'string' ? actorProfile.avatar : '');
+      const title = displayName ? `${displayName.slice(0, 76)}${verified ? ' ✓' : ''}` : notificationTitle(type);
+      const data = buildNotificationPushData(notification, snapshot.id, { displayName, avatar, verified });
       const messaging = getMessaging(app);
 
       for (const tokenChunk of chunkPushTokens(tokenValues)) {
