@@ -864,7 +864,7 @@ export default function CreatorDashboardView({
           {activeTab === 'overview' && (
             <div className="space-y-6">
               {/* Bento Grid Analytics */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 border-y border-white/[0.08]">
                 {[
                   { label: 'Recorded Views', val: formatMetric(stats.totalViews), sub: 'Recorded on available post records', icon: Eye, color: 'text-violet-300' },
                   { label: 'Sparks', val: formatMetric(stats.totalSparks), sub: 'Stored post counters', icon: Sparkles, color: 'text-violet-300' },
@@ -873,7 +873,7 @@ export default function CreatorDashboardView({
                 ].map((card, i) => {
                   const Icon = card.icon;
                   return (
-                    <div key={i} className="p-5 rounded-2xl bg-[#0a071f]/80 border border-white/5 space-y-2 relative overflow-hidden group hover:border-white/10 transition-colors">
+                    <div key={i} className="min-w-0 border-b border-white/[0.07] px-2 py-4 space-y-2 transition-colors hover:bg-white/[0.02] lg:border-b-0">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] text-zinc-500 font-extrabold uppercase tracking-widest">{card.label}</span>
                         <Icon className={`w-4 h-4 ${card.color}`} />
@@ -882,16 +882,16 @@ export default function CreatorDashboardView({
                         <p className="text-2xl font-black text-white">{card.val}</p>
                         <p className="text-[10px] text-zinc-500 font-mono">{card.sub}</p>
                       </div>
-                      <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-violet-600 to-pink-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      
                     </div>
                   );
                 })}
               </div>
 
               {/* Chart Grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 {/* Custom Svg Growth Chart */}
-                <div className="lg:col-span-2 p-6 rounded-2xl bg-[#0a071f]/80 border border-white/5 space-y-4">
+                <div className="lg:col-span-2 border-y border-white/[0.08] py-5 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="text-sm font-extrabold text-white tracking-tight uppercase">Your results over time</h4>
@@ -902,18 +902,18 @@ export default function CreatorDashboardView({
                     </div>
                   </div>
 
-                  <div className="h-48 w-full flex items-center justify-center rounded-xl border border-dashed border-white/10 text-sm text-zinc-500">
+                  <div className="min-h-36 w-full flex items-center justify-center border-y border-dashed border-white/10 px-4 py-8 text-center text-sm text-zinc-500">
                     A dated analytics event source is required to show a real trend chart.
                   </div>
                 </div>
 
                 {/* Creator Notification panel */}
-                <div className="p-6 rounded-2xl bg-[#0a071f]/80 border border-white/5 space-y-4">
+                <div className="border-y border-white/[0.08] py-5 space-y-4">
                   <h4 className="text-sm font-extrabold text-white tracking-tight uppercase flex items-center gap-2">
                     <Bell className="w-4 h-4 text-violet-400" /> Platform Event Feeds
                   </h4>
                   <div className="space-y-3 max-h-52 overflow-y-auto pr-1">
-                    <p className="rounded-xl border border-dashed border-white/10 p-4 text-xs text-zinc-500">
+                    <p className="border-y border-dashed border-white/10 px-1 py-4 text-xs text-zinc-500">
                       No creator events are available yet. Activity will appear here when persisted event tracking is connected.
                     </p>
                   </div>
