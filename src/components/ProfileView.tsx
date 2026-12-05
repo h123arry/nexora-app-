@@ -396,7 +396,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   <div className="absolute inset-0 z-0 bg-gradient-to-tr from-violet-950/15 via-[#0a0521]/15 to-[#2c0b3d]/10 pointer-events-none" />
                   <video
                     src={videoSource ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(videoSource)) : undefined}
-                    className="absolute inset-0 w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
+                    className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-200"
                     preload="metadata"
                     muted
                     playsInline
@@ -404,6 +404,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                     disablePictureInPicture
                     aria-hidden="true"
                     onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                    onLoadedData={(event) => { event.currentTarget.style.opacity = '1'; }}
                     onLoadedMetadata={(event) => {
                       const video = event.currentTarget;
                       if (Number.isFinite(video.duration) && video.duration > 0) {
