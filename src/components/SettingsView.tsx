@@ -898,7 +898,7 @@ export default function SettingsView({
                 { label: 'New followers', value: followsAlerts, description: 'When someone follows your profile', change: (value: boolean) => { setFollowsAlerts(value); void saveSetting('follows alerts', () => SettingsService.updateNotifications(currentUser.id, { followsAlerts: value })); } },
                 { label: 'Security alerts', value: securityAlerts, description: 'Important sign-in and account security activity', change: (value: boolean) => { setSecurityAlerts(value); void saveSetting('security alerts', () => SettingsService.updateNotifications(currentUser.id, { securityAlerts: value })); } },
               ].map(item => (
-                <div key={item.label} className="flex items-center justify-between gap-4 rounded-2xl border border-white/5 bg-white/5 p-3.5">
+                <div key={item.label} className="flex items-center justify-between gap-4 border-b border-white/[0.07] py-3">
                   <div className="min-w-0 flex-1">
                     <span className="block text-xs font-semibold text-white">{item.label}</span>
                     {item.description && <span className="mt-1 block text-[10px] leading-relaxed text-zinc-400">{item.description}</span>}
