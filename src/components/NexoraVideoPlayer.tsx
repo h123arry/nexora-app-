@@ -1316,6 +1316,11 @@ export default function NexoraVideoPlayer({
                 decoding="async"
                 className="nx-video-poster z-[3] pointer-events-none"
                 style={{ opacity: isReady ? 0 : 1 }}
+                onError={(event) => {
+                  // A failed poster must never expose the browser's broken-image glyph.
+                  event.currentTarget.style.display = 'none';
+                  videoRef.current?.removeAttribute('poster');
+                }}
               />
             )}
             <video
