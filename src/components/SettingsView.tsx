@@ -10,7 +10,7 @@ import { AuthService } from '../services/firebase/authService';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../lib/firebase';
 import { isNativeRuntime } from '../lib/nativeRuntime';
-import { readSoundPreferences, saveSoundPreferences, playNexoraSound, type SoundPreferences } from '../services/soundExperience';
+import { readSoundPreferences, saveSoundPreferences, readGiftSoundVolume, saveGiftSoundVolume, playNexoraSound, playGiftArrivalSound, type SoundPreferences } from '../services/soundExperience';
 
 const PrivacySettingsModal = lazy(() => import('./PrivacySettingsModal'));
 const OriginAttributionInbox = lazy(() => import('./OriginAttributionInbox'));
@@ -56,6 +56,7 @@ export default function SettingsView({
   const [settingsError, setSettingsError] = useState('');
   const [settingsReady, setSettingsReady] = useState(false);
   const [soundPreferences, setSoundPreferences] = useState<SoundPreferences>(() => readSoundPreferences());
+  const [giftSoundVolume, setGiftSoundVolume] = useState(() => readGiftSoundVolume());
   const [dataSaver, setDataSaver] = useState(() => {
     try { return window.localStorage.getItem('nexora-data-saver') === 'true'; }
     catch { return false; }
@@ -897,7 +898,7 @@ export default function SettingsView({
                 { label: 'New followers', value: followsAlerts, description: 'When someone follows your profile', change: (value: boolean) => { setFollowsAlerts(value); void saveSetting('follows alerts', () => SettingsService.updateNotifications(currentUser.id, { followsAlerts: value })); } },
                 { label: 'Security alerts', value: securityAlerts, description: 'Important sign-in and account security activity', change: (value: boolean) => { setSecurityAlerts(value); void saveSetting('security alerts', () => SettingsService.updateNotifications(currentUser.id, { securityAlerts: value })); } },
               ].map(item => (
-                <div key={item.label} className="flex items-center justify-between gap-4 rounded-2xl border border-white/5 bg-white/5 p-3.5">
+                <div key={item.label} className="flex items-center justify-between gap-4 border-b border-white/[0.07] py-3">
                   <div className="min-w-0 flex-1">
                     <span className="block text-xs font-semibold text-white">{item.label}</span>
                     {item.description && <span className="mt-1 block text-[10px] leading-relaxed text-zinc-400">{item.description}</span>}
@@ -907,22 +908,41 @@ export default function SettingsView({
                   </button>
                 </div>
               ))}
-              <div className="mt-5 border-t border-white/10 pt-5 space-y-3">
-                <div><h4 className="text-xs font-bold text-white">Sound experience</h4><p className="mt-1 text-[10px] text-zinc-400">These controls apply on this device. Sounds only play after your browser allows audio playback.</p></div>
+              <div className="mt-5 border-t border-white/[0.08] pt-5 space-y-3">
+                <div>
+                  <h4 className="text-xs font-semibold text-white">Sound experience</h4>
+                  <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">Saved on this device. Previews play only when audio is allowed by your browser or app.</p>
+                </div>
                 {[
-                  { key: 'notifications' as const, label: 'Notification sounds', description: 'New messages, replies and social activity' },
-                  { key: 'interface' as const, label: 'Button sounds', description: 'Sounds when you tap buttons' },
-                  { key: 'gifts' as const, label: 'Gift delivery sounds', description: 'Gift arrival and creator celebration cues' },
-                  { key: 'live' as const, label: 'Live sounds', description: 'Sounds during live videos' },
+                  { key: 'notifications' as const, label: 'Notification sounds', description: 'Messages, replies and social activity' },
+                  { key: 'interface' as const, label: 'Interface sounds', description: 'Subtle confirmation and interaction cues' },
+                  { key: 'gifts' as const, label: 'Gift sounds', description: 'Gift arrivals and creator celebrations' },
+                  { key: 'live' as const, label: 'Live sounds', description: 'Live room joins and reactions' },
                 ].map(item => (
-                  <div key={item.key} className="flex items-center justify-between gap-4 rounded-2xl border border-white/5 bg-white/5 p-3.5">
-                    <div><span className="block text-xs font-bold text-white">{item.label}</span><span className="mt-1 block text-[10px] text-zinc-400">{item.description}</span></div>
+                  <div key={item.key} className="flex items-center justify-between gap-4 border-b border-white/[0.07] py-3">
+                    <div className="min-w-0">
+                      <span className="block text-xs font-medium text-zinc-100">{item.label}</span>
+                      <span className="mt-1 block text-[10px] text-zinc-500">{item.description}</span>
+                    </div>
                     <button type="button" aria-label={item.label} aria-pressed={soundPreferences[item.key]} onClick={() => updateSoundPreference(item.key, !soundPreferences[item.key])} className={'h-6 w-11 shrink-0 rounded-full p-1 transition-colors ' + (soundPreferences[item.key] ? 'bg-violet-600' : 'bg-zinc-700')}>
                       <span className={'block h-4 w-4 rounded-full bg-white transition-transform ' + (soundPreferences[item.key] ? 'translate-x-5' : 'translate-x-0')} />
                     </button>
                   </div>
                 ))}
-                <button type="button" onClick={() => playNexoraSound('interface.confirmation')} className="rounded-xl border border-violet-400/30 bg-violet-500/10 px-4 py-2 text-[11px] font-semibold text-violet-200 hover:bg-violet-500/20">Preview interface sound</button>
+                <div className="space-y-2 border-b border-white/[0.07] py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <label htmlFor="nexora-gift-sound-volume" className="text-xs font-medium text-zinc-100">Gift sound volume</label>
+                    <span className="text-[11px] tabular-nums text-zinc-400">{Math.round(giftSoundVolume * 100)}%</span>
+                  </div>
+                  <input id="nexora-gift-sound-volume" type="range" min="0" max="1" step="0.01" value={giftSoundVolume} disabled={!soundPreferences.gifts} onChange={event => { const value = Number(event.target.value); setGiftSoundVolume(value); saveGiftSoundVolume(value); }} className="w-full accent-violet-500 disabled:opacity-40" />
+                  <p className="text-[10px] text-zinc-500">Controls gift arrival audio independently of your device volume.</p>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button type="button" onClick={() => playNexoraSound('interface.confirmation')} className="rounded-full border border-white/10 px-3.5 py-2 text-[10px] font-medium text-zinc-200 transition hover:border-violet-400/40 hover:text-white">Preview interface</button>
+                  <button type="button" onClick={() => playNexoraSound('notification.default')} className="rounded-full border border-white/10 px-3.5 py-2 text-[10px] font-medium text-zinc-200 transition hover:border-violet-400/40 hover:text-white">Preview notification</button>
+                  <button type="button" onClick={() => playGiftArrivalSound('royal-crown', 'legendary')} className="rounded-full border border-white/10 px-3.5 py-2 text-[10px] font-medium text-zinc-200 transition hover:border-violet-400/40 hover:text-white">Preview gift</button>
+                  <button type="button" onClick={() => playNexoraSound('live.join')} className="rounded-full border border-white/10 px-3.5 py-2 text-[10px] font-medium text-zinc-200 transition hover:border-violet-400/40 hover:text-white">Preview live</button>
+                </div>
               </div>
             </div>
           )}
