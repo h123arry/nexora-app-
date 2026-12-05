@@ -1341,8 +1341,8 @@ export default function NexoraVideoPlayer({
               onStalled={() => setIsBuffering(true)}
               onAbort={() => setIsBuffering(false)}
               onEnded={handleVideoEnded}
-              className="nx-video-element relative z-[2] block w-full h-full max-h-none object-cover cursor-pointer"
-              style={{ filter: `brightness(${brightnessLevel}%)` }}
+              className="nx-video-element relative z-[2] block w-full h-full max-h-none object-cover cursor-pointer transition-opacity duration-200"
+              style={{ filter: `brightness(${brightnessLevel}%)`, opacity: isReady ? 1 : 0 }}
             />
             <audio ref={sonicAudioRef} src="/sounds/nexora-sonic-logo.mp3" preload="auto" aria-hidden="true" />
             {/* Published videos remain completely clean. NEXORA branding is
