@@ -923,10 +923,6 @@ export default function NotificationsView({
                                   }`} 
                                   referrerPolicy="no-referrer"
                                 />
-                                {/* Verification small overlay */}
-                                {notif.userId !== 'multiple' && (
-                                  
-                                )}
                                 {/* Pulse red indicator for live stream */}
                                 {notif.type === 'pulse_alert' && notif.content.includes('LIVE') && (
                                   <span className="absolute -top-1 -right-1 h-3.5 px-1 bg-red-500 border border-slate-950 rounded-md text-[7px] font-bold font-mono text-white animate-pulse">
