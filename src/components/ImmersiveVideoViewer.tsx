@@ -123,14 +123,20 @@ export default function ImmersiveVideoViewer({
 
   const currentPost = postsToShow[currentIndex] || postsToShow[0] || initialPost;
 
-  // Record public media immediately when opened, including profile-grid entry.
+  // Record a public post when it is opened from Reels or a profile grid.
+  // currentUser is the viewed profile in profile mode, not necessarily the
+  // authenticated viewer; the callable uses Firebase Auth as the viewer ID.
   const openedViewIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const user = auth.currentUser;
     const post = currentPost;
     const isVideo = Boolean(getImmersiveVideoUrl(post));
-    const hasMedia = isVideo || Boolean(getImmersiveImageUrl(post));
-    if (!user || user.uid !== currentUser.id || !post?.id || !hasMedia || post.audience !== 'public') return;
+    const isNonCountableAudio = post?.mediaType === 'audio'
+      || post?.isVoice === true
+      || Boolean(post?.voiceAudioUrl)
+      || Boolean(post?.opportunityType)
+      || post?.isBroadcastPost === true;
+    if (!user || !post?.id || post.audience !== 'public' || isNonCountableAudio) return;
     const key = post.id;
     if (openedViewIdsRef.current.has(key)) return;
     openedViewIdsRef.current.add(key);
@@ -141,7 +147,7 @@ export default function ImmersiveVideoViewer({
         if (typeof data.views === 'number') window.dispatchEvent(new CustomEvent('nexora-post-views-updated', { detail: { postId: key, views: data.views } }));
       })
       .catch(() => { openedViewIdsRef.current.delete(key); });
-  }, [currentPost?.id, currentPost?.audience, currentUser.id]);
+  }, [currentPost?.id, currentPost?.audience, currentPost?.mediaType, currentPost?.isVoice, currentPost?.voiceAudioUrl, currentPost?.opportunityType, currentPost?.isBroadcastPost]);
 
 
   if (!currentPost || !currentPost.id) {
