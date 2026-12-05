@@ -35,6 +35,7 @@ import { Skeleton } from './Skeleton';
 import { rankReels } from '../services/reels/reelsRanking';
 import { buildPostAnalytics } from '../services/analytics/postAnalytics';
 import { httpsCallable } from 'firebase/functions';
+import { onAuthStateChanged } from 'firebase/auth';
 import { functions } from '../lib/firebase';
 
 // Interface extensions for threaded comments and advanced posts
@@ -604,22 +605,43 @@ export default function FeedView({
   }, []);
 
   const handleQualifiedPostView = useCallback(async (postId: string, visibleSeconds: number, isVideo = false): Promise<boolean> => {
-    const user = auth.currentUser;
-    if (!postId || !user || user.uid !== currentUser.id || qualifiedPostViewsInFlightRef.current.has(postId)) return false;
+    if (!postId || qualifiedPostViewsInFlightRef.current.has(postId)) return false;
     qualifiedPostViewsInFlightRef.current.add(postId);
     try {
+      // Wait for Firebase's first auth-state event when the persisted session
+      // has not finished restoring; otherwise the first visible view is lost.
+      let user = auth.currentUser;
+      if (!user) {
+        user = await new Promise<typeof auth.currentUser>(resolve => {
+          let unsubscribe = () => {};
+          const timeout = window.setTimeout(() => {
+            unsubscribe();
+            resolve(null);
+          }, 8000);
+          unsubscribe = onAuthStateChanged(auth, restoredUser => {
+            window.clearTimeout(timeout);
+            unsubscribe();
+            resolve(restoredUser);
+          }, () => {
+            window.clearTimeout(timeout);
+            unsubscribe();
+            resolve(null);
+          });
+        });
+      }
+      if (!user || user.uid !== currentUser.id) return false;
       const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
       const response = await callable(isVideo ? { postId } : { postId, visibleSeconds });
       const result = response.data as { counted?: boolean; views?: number };
       if (typeof result.views === 'number') {
-        setLocalPosts(previous => previous.map(post => post.id === postId ? { ...post, views: result.views } : post));
+        setLocalPosts(previous => previous.map(post => post.id === postId ? { ...post, views: result.views! } : post));
         setAnalyticsPost(previous => previous?.id === postId ? { ...previous, views: result.views! } : previous);
       }
       return true;
     } catch {
-      // Release the local guard so a later qualified visibility can retry.
-      qualifiedPostViewsInFlightRef.current.delete(postId);
       return false;
+    } finally {
+      qualifiedPostViewsInFlightRef.current.delete(postId);
     }
   }, [currentUser.id]);
 
