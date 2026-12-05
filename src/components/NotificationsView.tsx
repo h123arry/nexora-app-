@@ -476,7 +476,7 @@ export default function NotificationsView({
   // RENDERING COMPONENTS
   // ---------------------------------------------------------------------------
   return (
-    <div id="nexora-notification-suite" className="nx-page-shell nx-soft-card space-y-6 rounded-2xl p-4 sm:p-5 relative select-none">
+    <div id="nexora-notification-suite" className="nx-page-shell relative w-full space-y-5 px-0 pb-6 sm:space-y-6 select-none">
       
       {/* Toast Feedback Layer */}
       <div className="fixed bottom-10 right-10 z-50 flex flex-col gap-2 max-w-sm">
@@ -863,12 +863,12 @@ export default function NotificationsView({
                           initial={{ opacity: 0, y: 15 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, scale: 0.95 }}
-                          className={`nx-soft-card p-4 rounded-3xl border text-left flex flex-col gap-3.5 transition-all relative overflow-hidden group/item ${
+                          className={`border-b border-white/[0.08] px-1 py-3.5 text-left flex flex-col gap-3 transition-colors relative group/item ${
                             isSelected
-                                ? 'bg-[#15112f] border-amber-500/20'
+                                ? 'bg-violet-500/[0.06]'
                                 : notif.isRead
-                                  ? 'bg-black/35 border-white/10 opacity-70 hover:opacity-100 hover:border-white/10'
-                                  : 'bg-[#09071f]/85 border-white/10 shadow-[0_0_15px_rgba(139,92,246,0.03)] hover:border-white/10'
+                                  ? 'opacity-70 hover:opacity-100'
+                                  : 'bg-white/[0.025]'
                           }`}
                           onClick={() => handleDeepLinkClick(notif)}
                         >
@@ -896,7 +896,7 @@ export default function NotificationsView({
                             )}
 
                             {/* Type badge icon */}
-                            <div className="p-2.5 rounded-2xl bg-[#03010b] border border-white/10 shrink-0 self-start">
+                            <div className="p-2 rounded-full bg-white/[0.045] shrink-0 self-start">
                               {resolveIcon(notif.type, notif.priorityLevel)}
                             </div>
 
@@ -916,19 +916,13 @@ export default function NotificationsView({
                                 <img 
                                   src={notif.avatar} 
                                   alt="" 
-                                  className={`w-11 h-11 rounded-2xl object-cover border border-white/10 ${
+                                  className={`w-10 h-10 rounded-full object-cover border border-white/10 ${
                                     notif.type === 'pulse_alert' && notif.content.includes('LIVE')
                                       ? 'ring-2 ring-red-500 animate-pulse'
                                       : ''
                                   }`} 
                                   referrerPolicy="no-referrer"
                                 />
-                                {/* Verification small overlay */}
-                                {notif.userId !== 'multiple' && (
-                                  <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-violet-600 border border-slate-900 flex items-center justify-center text-[8px] text-white">
-                                    ★
-                                  </span>
-                                )}
                                 {/* Pulse red indicator for live stream */}
                                 {notif.type === 'pulse_alert' && notif.content.includes('LIVE') && (
                                   <span className="absolute -top-1 -right-1 h-3.5 px-1 bg-red-500 border border-slate-950 rounded-md text-[7px] font-bold font-mono text-white animate-pulse">
@@ -966,7 +960,7 @@ export default function NotificationsView({
                                 </p>
                               )}
 
-                              <div className="flex items-center gap-2 mt-2">
+                              <div className="flex items-center gap-2 mt-1.5">
                                 <span className="text-[9px] font-mono text-violet-400/30 uppercase">
                                   <RelativeTime timestamp={notif.timestamp} />
                                 </span>
@@ -995,7 +989,7 @@ export default function NotificationsView({
                           {/* --------------------------------------------------- */}
                           {/* ACTION PANEL BAR (INSTANT INTERACTIVITY) */}
                           {/* --------------------------------------------------- */}
-                          <div className="flex flex-wrap items-center justify-between gap-3.5 pt-3.5 border-t border-white/10 mt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/[0.06] mt-0.5">
                             
                             {/* Primary Category Buttons */}
                             <div className="flex items-center gap-2">
