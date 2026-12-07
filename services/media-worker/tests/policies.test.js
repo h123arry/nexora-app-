@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  classifyStorageObject, classifyR2StorageObject, hasR2VideoRendition, shouldReconcileR2Asset, imageRenditionWidths, videoRenditionsForHeight, videoRenditionsForSize, videoRenditionDimensions, canClaimMediaProcessing,
+  classifyStorageObject, classifyR2StorageObject, hasR2VideoRendition, shouldReconcileR2Asset, isPermanentMediaInputError, imageRenditionWidths, videoRenditionsForHeight, videoRenditionsForSize, videoRenditionDimensions, canClaimMediaProcessing,
   MAX_INPUT_BYTES, MAX_IMAGE_BYTES,
 } from '../src/policies.js';
 
@@ -154,6 +154,24 @@ describe('NEXORA R2 video reconciliation eligibility', () => {
 
 
 describe('NEXORA R2 reconciliation recovery', () => {
+  it('classifies unsupported or unreadable source videos as permanent input failures', () => {
+    assert.equal(isPermanentMediaInputError('Unsupported or unreadable video'), true);
+    assert.equal(isPermanentMediaInputError('Video duration or dimensions are outside supported limits'), true);
+    assert.equal(isPermanentMediaInputError('No supported rendition could be generated'), true);
+    assert.equal(isPermanentMediaInputError('R2 rendition upload failed (503)'), false);
+    assert.equal(isPermanentMediaInputError('network timeout'), false);
+  });
+
+  it('does not retry an invalid immutable source generation, but retries when generation changes', () => {
+    const asset = {
+      storageProvider: 'r2', kind: 'video', status: 'failed',
+      failureCategory: 'invalid_source', failureGeneration: 'generation-1',
+      generation: 'generation-1', ownerId: 'creator-1',
+    };
+    assert.equal(shouldReconcileR2Asset(asset, 'media-1', Date.now()), false);
+    assert.equal(shouldReconcileR2Asset({ ...asset, generation: 'generation-2' }, 'media-1', Date.now()), true);
+  });
+
   it('does not repeatedly retry a confirmed missing R2 source object', () => {
     const asset = {
       storageProvider: 'r2',
