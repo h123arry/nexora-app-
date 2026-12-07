@@ -145,7 +145,7 @@ jobs:
                 console.error('One or more R2 video jobs failed:', result);
                 process.exit(2);
               }
-              console.log(result.scanned === 0 || ((result.processed || 0) === 0 && (result.missingSources || 0) === 0) ? 'done' : 'continue');
+              console.log(result.scanned === 0 || ((result.processed || 0) === 0 && (result.missingSources || 0) === 0 && (result.rejectedSources || 0) === 0) ? 'done' : 'continue');
             " "$OUTPUT")" || exit $?
             if [ "$STATUS" = "done" ]; then break; fi
           done
@@ -163,7 +163,8 @@ jobs:
               processed: sum.processed + (result.processed || 0),
               failed: sum.failed + (result.failed || 0),
               missingSources: sum.missingSources + (result.missingSources || 0),
-            }), { scanned: 0, processed: 0, failed: 0, missingSources: 0 });
+              rejectedSources: sum.rejectedSources + (result.rejectedSources || 0),
+            }), { scanned: 0, processed: 0, failed: 0, missingSources: 0, rejectedSources: 0 });
             fs.writeFileSync('/tmp/nexora-r2-video-restore.json', JSON.stringify(total, null, 2));
             if (total.failed > 0) {
               console.error('One or more R2 video jobs failed:', total);
@@ -180,6 +181,7 @@ jobs:
             echo "- Result:"
             cat /tmp/nexora-r2-video-restore.json
             echo
+            echo "- Permanently unsupported source videos were excluded from retries and counted as rejectedSources."
             echo "- Original media objects were retained."
           } >> "$GITHUB_STEP_SUMMARY"
 
