@@ -74,3 +74,32 @@ test('rejects invalid, private, missing and oversized replies', async () => {
   await assert.rejects(addPublicPostCommentReply(db, actorId, postId, commentId, 'reply', 'private'), /unavailable/);
   await db.doc(`posts/${postId}`).update({ audience: 'public' });
 });
+
+
+test('allows a canonical user profile to reply before the public profile projection exists', async () => {
+  const canonicalId = 'reply-test-canonical-user';
+  await db.doc(`users/${canonicalId}`).set({
+    username: 'canonical-member', name: 'Canonical Member', avatar: 'https://cdn.example.com/member.webp',
+  });
+  try {
+    const result = await addPublicPostCommentReply(
+      db, canonicalId, postId, commentId, 'A reply from the canonical profile', 'reply-canonical-profile',
+    );
+    assert.equal(result.created, true);
+    assert.equal(result.reply.userId, canonicalId);
+    assert.equal(result.reply.username, 'canonical-member');
+    assert.equal(result.reply.name, 'Canonical Member');
+    assert.equal(result.reply.avatar, 'https://cdn.example.com/member.webp');
+    const snapshot = await db.doc(`posts/${postId}`).get();
+    assert.ok(snapshot.get('comments')[0].replies.some((reply: { id: string }) => reply.id === 'reply-canonical-profile'));
+  } finally {
+    await db.doc(`users/${canonicalId}`).delete();
+  }
+});
+
+test('rejects malformed caller IDs before opening a transaction', async () => {
+  await assert.rejects(
+    addPublicPostCommentReply(db, 'bad/user', postId, commentId, 'Invalid identity', 'reply-invalid-uid'),
+    /Authentication is required/,
+  );
+});
