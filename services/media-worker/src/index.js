@@ -10,7 +10,7 @@ import { inspectSourceCredential } from './originCredentials.js';
 import { mkdtemp, mkdir, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { classifyStorageObject, classifyR2StorageObject, hasR2VideoRendition, shouldReconcileR2Asset, imageRenditionWidths, videoRenditionsForSize, videoRenditionDimensions, canClaimMediaProcessing, MAX_DURATION_SECONDS } from './policies.js';
+import { classifyStorageObject, classifyR2StorageObject, hasR2VideoRendition, shouldReconcileR2Asset, isPermanentMediaInputError, imageRenditionWidths, videoRenditionsForSize, videoRenditionDimensions, canClaimMediaProcessing, MAX_DURATION_SECONDS } from './policies.js';
 import { resolveR2WorkerConfig, downloadR2Object, uploadR2Object } from './r2Storage.js';
 
 const projectId = process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT;
@@ -171,7 +171,8 @@ async function processObject(event){
   } catch(error) {
     const failureMessage=String(error.message||'');
     const sourceMissing=provider==='r2' && /R2 source download failed \(404\)/i.test(failureMessage);
-    const failureCategory=sourceMissing?'source_missing':'transcode_failed';
+    const invalidSource=provider==='r2' && isPermanentMediaInputError(failureMessage);
+    const failureCategory=sourceMissing?'source_missing':invalidSource?'invalid_source':'transcode_failed';
     await db.runTransaction(async tx=>{
       const snap=await tx.get(ref); const current=snap.data();
       if(current?.processingToken===token) tx.set(ref,{
@@ -179,6 +180,7 @@ async function processObject(event){
         failureCategory,
         failureMessage:(sourceMissing?'The original media object is missing from R2. ':failureMessage).slice(0,300),
         ...(sourceMissing?{sourceRecoveryRequired:true}:{}),
+        ...(invalidSource?{failureGeneration:generation}:{}),
         processingToken:FieldValue.delete(),
         updatedAt:FieldValue.serverTimestamp(),
       },{merge:true});
@@ -193,7 +195,7 @@ let r2ReconciliationRunning=false;
 async function reconcileR2Uploads(){
   if(!r2Config || r2ReconciliationRunning) return {scanned:0,processed:0,failed:0};
   r2ReconciliationRunning=true;
-  let scanned=0,processed=0,failed=0,missingSources=0;
+  let scanned=0,processed=0,failed=0,missingSources=0,rejectedSources=0;
   try {
     // Use the single-field provider index so this reconciler does not depend
     // on a new composite Firestore index being deployed first.
@@ -225,6 +227,11 @@ async function reconcileR2Uploads(){
           console.warn('[MediaWorker] R2 source is missing and was marked for recovery.',{mediaId:snapshot.id,sourcePath:asset.storagePath});
           continue;
         }
+        if(isPermanentMediaInputError(message)) {
+          rejectedSources++;
+          console.warn('[MediaWorker] R2 source is not a supported video and was excluded from automatic retries.',{mediaId:snapshot.id,sourcePath:asset.storagePath});
+          continue;
+        }
         failed++;
         console.error('[MediaWorker] R2 reconciliation failed.',{mediaId:snapshot.id,message});
       }
@@ -233,7 +240,7 @@ async function reconcileR2Uploads(){
     failed++;
     console.error('[MediaWorker] R2 reconciliation scan failed.',{message:String(error.message||error)});
   } finally { r2ReconciliationRunning=false; }
-  return {scanned,processed,failed,missingSources};
+  return {scanned,processed,failed,missingSources,rejectedSources};
 }
 
 http('processMedia',async(req,res)=>{
