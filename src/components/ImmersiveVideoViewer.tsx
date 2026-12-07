@@ -124,17 +124,23 @@ export default function ImmersiveVideoViewer({
 
   const currentPost = postsToShow[currentIndex] || postsToShow[0] || initialPost;
 
-  // Record public media immediately when opened, including profile-grid entry.
+  // Record public posts when opened from Reels or a profile grid.
+  // In profile mode currentUser is the profile owner, not necessarily the
+  // authenticated viewer. Firebase Auth is the source of viewer identity.
   const openedViewIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const post = currentPost;
     const isVideo = Boolean(getImmersiveVideoUrl(post));
-    const hasMedia = isVideo || Boolean(getImmersiveImageUrl(post));
-    if (!post?.id || !hasMedia || post.audience !== 'public') return;
+    const isNonCountableAudio = (post as any)?.mediaType === 'audio'
+      || (post as any)?.isVoice === true
+      || Boolean((post as any)?.voiceAudioUrl)
+      || Boolean((post as any)?.opportunityType)
+      || (post as any)?.isBroadcastPost === true;
+    if (!post?.id || post.audience !== 'public' || isNonCountableAudio) return;
     const key = post.id;
     let cancelled = false;
     const recordView = (user: typeof auth.currentUser) => {
-      if (cancelled || !user || user.uid !== currentUser.id || openedViewIdsRef.current.has(key)) return;
+      if (cancelled || !user || openedViewIdsRef.current.has(key)) return;
       openedViewIdsRef.current.add(key);
       const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
       void callable(isVideo ? { postId: key } : { postId: key, visibleSeconds: 0 })
@@ -151,7 +157,18 @@ export default function ImmersiveVideoViewer({
       cancelled = true;
       unsubscribe();
     };
-  }, [currentPost?.id, currentPost?.audience, currentPost?.videoUrl, currentPost?.media, currentPost?.image, currentUser.id]);
+  }, [
+    currentPost?.id,
+    currentPost?.audience,
+    currentPost?.videoUrl,
+    currentPost?.media,
+    currentPost?.image,
+    (currentPost as any)?.mediaType,
+    (currentPost as any)?.isVoice,
+    (currentPost as any)?.voiceAudioUrl,
+    (currentPost as any)?.opportunityType,
+    (currentPost as any)?.isBroadcastPost,
+  ]);
 
 
   if (!currentPost || !currentPost.id) {
