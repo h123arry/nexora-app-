@@ -118,6 +118,15 @@ export function hasR2VideoRendition(asset, ownerId, mediaId) {
   );
 }
 
+/** Detect input failures that cannot succeed by retrying the same immutable source generation. */
+export function isPermanentMediaInputError(message) {
+  return typeof message === 'string' && (
+    /Unsupported or unreadable video/i.test(message)
+    || /Video duration or dimensions are outside supported limits/i.test(message)
+    || /No supported rendition could be generated/i.test(message)
+  );
+}
+
 /** Reconcile uploaded/failed/stale assets and ready videos whose R2 renditions are missing. */
 export function shouldReconcileR2Asset(asset, mediaId, nowMs = Date.now(), staleAfterMs = 45 * 60 * 1000) {
   if (!asset || asset.storageProvider !== 'r2' || !['video', 'image'].includes(String(asset.kind))) return false;
@@ -127,6 +136,8 @@ export function shouldReconcileR2Asset(asset, mediaId, nowMs = Date.now(), stale
   // A confirmed R2 404 is not a transient processing failure. Keep it visible
   // for source recovery, but do not retry the same missing object forever.
   if (asset.status === 'failed' && asset.failureCategory === 'source_missing') return false;
+  if (asset.status === 'failed' && asset.failureCategory === 'invalid_source'
+    && String(asset.failureGeneration || '') === String(asset.generation || '')) return false;
   return ['uploaded', 'failed', 'processing'].includes(String(asset.status))
     && canClaimMediaProcessing(asset, nowMs, staleAfterMs);
 }
