@@ -69,7 +69,7 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
           || previous.contextType !== input.contextType || previous.contextId !== input.contextId) {
           throw new HttpsError('already-exists', 'This request key was already used for a different gift.');
         }
-        return { giftId: transactionId, replayed: true, status: 'delivered' as const };
+        return { giftId: transactionId, replayed: true, status: 'delivered' as const, units, currency: 'NEX' as const, testOnly: previous.testOnly === true };
       }
       if (!senderProfile.exists || !recipientProfile.exists) throw new HttpsError('not-found', 'The sender or creator account could not be found.');
       const blocked = (snapshot: DocumentSnapshot) => {
