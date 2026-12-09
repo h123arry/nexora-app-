@@ -254,6 +254,39 @@ describe('profile editing Firestore permissions', () => {
     assert.equal(publicSnapshot.get('earlyCommunityMember'), true);
   });
 
+
+  it('stores birthday and optional phone privately and permits each to be added only once', async () => {
+    await seed(async db => {
+      await setDoc(doc(db, 'users', 'alice'), {
+        id: 'alice', email: 'alice@example.test', username: 'alice', name: 'Alice',
+        bio: '', avatar: '', location: '', website: '', coverImage: ''
+      });
+      await setDoc(doc(db, 'publicProfiles', 'alice'), {
+        id: 'alice', username: 'alice', name: 'Alice', avatar: '', bio: '',
+        website: '', followers: 0, following: 0, sparks: 0, coverImage: ''
+      });
+    });
+
+    const aliceDb = dbFor('alice');
+    await assertSucceeds(updateDoc(doc(aliceDb, 'users', 'alice'), {
+      dateOfBirth: '1998-10-10',
+      phone: '+2348012345678',
+      updatedAt: serverTimestamp()
+    }));
+    const privateProfile = await getDoc(doc(aliceDb, 'users', 'alice'));
+    const publicProfile = await getDoc(doc(aliceDb, 'publicProfiles', 'alice'));
+    assert.equal(privateProfile.get('dateOfBirth'), '1998-10-10');
+    assert.equal(privateProfile.get('phone'), '+2348012345678');
+    assert.equal(publicProfile.get('dateOfBirth'), undefined);
+    assert.equal(publicProfile.get('phone'), undefined);
+
+    await assertFails(updateDoc(doc(aliceDb, 'users', 'alice'), { dateOfBirth: '2000-01-01' }));
+    await assertFails(updateDoc(doc(aliceDb, 'users', 'alice'), { phone: '+2348099999999' }));
+    await assertFails(updateDoc(doc(dbFor('bob'), 'users', 'alice'), { dateOfBirth: '1998-10-10' }));
+    await assertFails(updateDoc(doc(aliceDb, 'publicProfiles', 'alice'), { dateOfBirth: '1998-10-10' }));
+    await assertFails(updateDoc(doc(aliceDb, 'publicProfiles', 'alice'), { phone: '+2348012345678' }));
+  });
+
   it('does not allow profile editing to change private account or moderation fields', async () => {
     await seed(async db => {
       await setDoc(doc(db, 'users', 'alice'), {

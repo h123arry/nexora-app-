@@ -345,7 +345,8 @@ export class AuthService {
     email: string,
     password: string,
     fullName: string,
-    username: string
+    username: string,
+    privateAccountDetails: Pick<User, 'dateOfBirth' | 'phone'> = {}
   ): Promise<{ firebaseUser: FirebaseUser; user: User }> {
     this.requireConfigured();
     const cleanEmail = email.toLowerCase().trim();
@@ -379,6 +380,7 @@ export class AuthService {
       let userProfile = await ProfileService.getOrCreateProfile(fbUser, {
         name: fullName.trim(),
         username: cleanUsername,
+        ...privateAccountDetails,
       });
 
       // If auth-state hydration started first, it may have completed the
@@ -388,6 +390,8 @@ export class AuthService {
       const identityUpdates: Partial<User> = {};
       if (userProfile.name !== fullName.trim()) identityUpdates.name = fullName.trim();
       if (userProfile.username !== cleanUsername) identityUpdates.username = cleanUsername;
+      if (privateAccountDetails.dateOfBirth && !userProfile.dateOfBirth) identityUpdates.dateOfBirth = privateAccountDetails.dateOfBirth;
+      if (privateAccountDetails.phone?.trim() && !userProfile.phone) identityUpdates.phone = privateAccountDetails.phone.trim();
       if (Object.keys(identityUpdates).length) {
         await ProfileService.updateProfile(fbUser.uid, identityUpdates);
         userProfile = { ...userProfile, ...identityUpdates };
@@ -809,8 +813,8 @@ export class AuthService {
     return this.verifyPhoneCode(confirmationResult, otpCode);
   }
 
-  static async registerUserWithEmail(email: string, pass: string, name: string, username: string) {
-    return this.registerWithEmail(email, pass, name, username);
+  static async registerUserWithEmail(email: string, pass: string, name: string, username: string, privateAccountDetails: Pick<User, 'dateOfBirth' | 'phone'> = {}) {
+    return this.registerWithEmail(email, pass, name, username, privateAccountDetails);
   }
 
   static async updateUserProfile(userId: string, updates: Partial<User>) {

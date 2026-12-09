@@ -329,6 +329,13 @@ export default function NotificationsView({
           },
         }));
       }, 650);
+    } else if (notif.type === 'gift' && notif.actionType === 'view_post' && notif.targetId) {
+      window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'feed' } }));
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('nexora-open-post', {
+          detail: { postId: notif.targetId, focusComment: false },
+        }));
+      }, 650);
     } else if (notif.type === 'follow' || notif.type === 'profile_view' || notif.type === 'gift') {
       if (onViewProfile && notif.userId && notif.userId !== 'multiple') {
         onViewProfile(notif.userId);

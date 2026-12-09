@@ -7,6 +7,7 @@ export interface GiftFriendResult {
   quantity: number;
   replayed: boolean;
   status: 'added_to_friend_collection';
+  testOnly?: boolean;
 }
 
 export interface GiftFriendPerson {

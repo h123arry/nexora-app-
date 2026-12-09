@@ -42,3 +42,8 @@ export function isGiftRiskClearedForSettlement(signal: GiftRiskSettlementSignal 
   if (signal.tier === 'low' && signal.disposition === 'auto_cleared') return true;
   return signal.disposition === 'cleared';
 }
+
+/** Test gifts are visual QA records, never a source of creator earnings. */
+export function isTestOnlyGiftEarning(earning: { testOnly?: unknown; status?: unknown } | null | undefined): boolean {
+  return earning?.testOnly === true || earning?.status === 'test_only';
+}

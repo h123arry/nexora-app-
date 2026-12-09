@@ -2,6 +2,7 @@ import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firesto
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getFirebaseAdminApp, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import { assertCallableSessionActive } from './callableSession.js';
+import { hasUnlimitedGiftTestingAccess } from './giftTestingAccess.js';
 import { getNexCurrencyInfo } from './nexCurrencyPolicy.js';
 import {
   applyNexBalanceEntries,
@@ -188,6 +189,7 @@ export const getNexWalletSnapshot = onCall({ maxInstances: 10 }, async (request)
     const wallet = walletSnapshot.data() || {};
     return {
       currency: 'NEX',
+      unlimitedGiftSpending: hasUnlimitedGiftTestingAccess(uid),
       availableBalance: Number.isSafeInteger(wallet.availableBalance) && wallet.availableBalance >= 0
         ? wallet.availableBalance : 0,
       lifetimeCredited: Number.isSafeInteger(wallet.lifetimeCredited) && wallet.lifetimeCredited >= 0

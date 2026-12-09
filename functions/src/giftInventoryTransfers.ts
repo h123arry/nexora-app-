@@ -3,7 +3,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getFirebaseAdminApp, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import { assertCallableSessionActive } from './callableSession.js';
 import { findNexoraGift } from './giftCatalogPolicy.js';
-import { validateGiftDeliveryInput, giftDeliveryReferences, isLiveGiftDeliveryEnabled } from './giftDeliveryPolicy.js';
+import { validateGiftDeliveryInput, giftDeliveryReferences, isLiveGiftDeliveryEnabled, isEligiblePublicPostGift } from './giftDeliveryPolicy.js';
 
 const db = getFirestore(getFirebaseAdminApp(), resolveFirestoreDatabaseId());
 
@@ -41,13 +41,16 @@ export const transferOwnedNexGift = onCall({ maxInstances: 20 }, async request =
   const transferRef = db.collection('giftTransfers').doc(transactionId);
   const galleryRef = db.collection('users').doc(input.recipientId).collection('giftGallery').doc(transactionId);
   const eventRef = db.collection('giftDeliveryEvents').doc(transactionId);
+  const postRef = input.contextType === 'post' ? db.collection('posts').doc(input.contextId) : null;
+  const postGiftEventRef = postRef ? postRef.collection('giftEvents').doc(transactionId) : null;
 
   try {
     return await db.runTransaction(async tx => {
-      const [prior, inventory, senderProfile, recipientProfile, senderStatus, recipientStatus, liveSession] = await Promise.all([
+      const [prior, inventory, senderProfile, recipientProfile, senderStatus, recipientStatus, liveSession, postSnapshot] = await Promise.all([
         tx.get(requestRef), tx.get(senderInventoryRef), tx.get(senderProfileRef), tx.get(recipientProfileRef),
         tx.get(senderStatusRef), tx.get(recipientStatusRef),
         input.contextType === 'live' ? tx.get(db.collection('liveSessions').doc(input.contextId)) : Promise.resolve(null),
+        postRef ? tx.get(postRef) : Promise.resolve(null),
       ]);
 
       if (prior.exists) {
@@ -57,7 +60,7 @@ export const transferOwnedNexGift = onCall({ maxInstances: 20 }, async request =
           || previous.contextType !== input.contextType || previous.contextId !== input.contextId) {
           throw new HttpsError('already-exists', 'This request key was already used for a different gift.');
         }
-        return { transactionId, giftId: gift.id, quantity: input.quantity, replayed: true, status: 'delivered' as const };
+        return { transactionId, giftId: gift.id, quantity: input.quantity, replayed: true, status: 'delivered' as const, testOnly: previous.testOnly === true };
       }
 
       if (!senderProfile.exists || !recipientProfile.exists) throw new HttpsError('not-found', 'The sender or recipient account could not be found.');
@@ -67,6 +70,16 @@ export const transferOwnedNexGift = onCall({ maxInstances: 20 }, async request =
       };
       if (restricted(senderStatus) || restricted(recipientStatus)) {
         throw new HttpsError('permission-denied', 'Gifting is unavailable for this account.');
+      }
+      if (input.contextType === 'post') {
+        const post = postSnapshot?.data() || {};
+        const creatorId = typeof post.userId === 'string' ? post.userId : post.authorId;
+        if (!isEligiblePublicPostGift({
+          exists: Boolean(postSnapshot?.exists), creatorId, recipientId: input.recipientId,
+          audience: post.audience, isArchived: post.isArchived, isDraft: post.isDraft,
+        })) {
+          throw new HttpsError('not-found', 'This public post is unavailable for gifting.');
+        }
       }
 
       if (input.contextType === 'live') {
@@ -84,33 +97,50 @@ export const transferOwnedNexGift = onCall({ maxInstances: 20 }, async request =
       if (!Number.isSafeInteger(ownedQuantity) || ownedQuantity < input.quantity) {
         throw new HttpsError('failed-precondition', 'You do not have enough of this gift in your collection.');
       }
+      const rawTestQuantity = inventory.data()?.testOnlyQuantity;
+      if (rawTestQuantity !== undefined && (!Number.isSafeInteger(rawTestQuantity) || rawTestQuantity < 0 || rawTestQuantity > ownedQuantity)) {
+        throw new HttpsError('failed-precondition', 'Your gift collection needs support before this transfer can continue.');
+      }
+      const testOnlyQuantity = Number.isSafeInteger(rawTestQuantity) ? rawTestQuantity as number : 0;
+      const transferredTestOnlyQuantity = Math.min(testOnlyQuantity, input.quantity);
+      const testOnly = transferredTestOnlyQuantity > 0;
 
       const senderName = String(senderProfile.data()?.username || senderProfile.data()?.name || 'NEXORA member').slice(0, 80);
       const recipientName = String(recipientProfile.data()?.username || recipientProfile.data()?.name || 'Creator').slice(0, 80);
       const now = FieldValue.serverTimestamp();
 
       if (ownedQuantity === input.quantity) tx.delete(senderInventoryRef);
-      else tx.update(senderInventoryRef, { quantity: ownedQuantity - input.quantity, updatedAt: now });
+      else tx.update(senderInventoryRef, { quantity: ownedQuantity - input.quantity, testOnlyQuantity: Math.max(0, testOnlyQuantity - transferredTestOnlyQuantity), testOnly: testOnlyQuantity - transferredTestOnlyQuantity > 0, updatedAt: now });
 
       tx.create(galleryRef, {
         giftId: gift.id, giftName: gift.name, image: gift.image, rarity: gift.rarity,
         animation: gift.animation, category: gift.category, quantity: input.quantity,
         senderId, senderName, creatorId: input.recipientId, recipientName,
         contextType: input.contextType, contextId: input.contextId,
-        transactionId, receivedAt: now, transferType: 'owned_inventory',
+        transactionId, receivedAt: now, transferType: 'owned_inventory', testOnly,
       });
       tx.create(requestRef, {
         transactionId, senderId, recipientId: input.recipientId, giftId: gift.id,
         quantity: input.quantity, contextType: input.contextType, contextId: input.contextId,
-        status: 'delivered', createdAt: now,
+        status: 'delivered', testOnly, createdAt: now,
       });
       tx.create(transferRef, {
         transactionId, senderId, recipientId: input.recipientId, giftId: gift.id,
         giftName: gift.name, quantity: input.quantity, currency: 'NEX',
         faceValueNex: gift.priceNex * input.quantity, paymentMethod: 'owned_inventory',
         status: 'delivered', contextType: input.contextType, contextId: input.contextId,
-        createdAt: now,
+        testOnly, createdAt: now,
       });
+
+      if (input.contextType === 'post' && postRef && postSnapshot?.exists && postGiftEventRef) {
+        tx.update(postRef, { giftCount: FieldValue.increment(input.quantity), updatedAt: now });
+        tx.create(postGiftEventRef, {
+          transactionId, postId: input.contextId, creatorId: input.recipientId,
+          senderId, senderName, giftId: gift.id, giftName: gift.name,
+          image: gift.image, rarity: gift.rarity, animation: gift.animation,
+          quantity: input.quantity, testOnly, transferType: 'owned_inventory', createdAt: now,
+        });
+      }
 
       if (input.contextType === 'live') {
         tx.create(eventRef, {
@@ -118,11 +148,11 @@ export const transferOwnedNexGift = onCall({ maxInstances: 20 }, async request =
           recipientId: input.recipientId, senderId, senderName, creatorName: recipientName,
           giftId: gift.id, giftName: gift.name, giftImage: gift.image,
           animation: gift.animation, rarity: gift.rarity, quantity: input.quantity,
-          totalNex: 0, createdAt: now, status: 'queued', transferType: 'owned_inventory',
+          totalNex: 0, testOnly, createdAt: now, status: 'queued', transferType: 'owned_inventory',
         });
       }
 
-      return { transactionId, giftId: gift.id, quantity: input.quantity, replayed: false, status: 'delivered' as const };
+      return { transactionId, giftId: gift.id, quantity: input.quantity, replayed: false, status: 'delivered' as const, testOnly };
     });
   } catch (error) {
     if (error instanceof HttpsError) throw error;

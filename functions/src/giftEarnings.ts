@@ -4,7 +4,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getFirebaseAdminApp, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import { assertCallableSessionActive } from './callableSession.js';
 import { applyNexBalanceEntries, buildNexTransferEntries } from './nexLedgerPolicy.js';
-import { calculateGiftRevenueSplit, CREATOR_REVENUE_SHARE_BPS, PLATFORM_REVENUE_SHARE_BPS, GIFT_REVENUE_POLICY_VERSION, isGiftRiskClearedForSettlement } from './giftEarningsPolicy.js';
+import { calculateGiftRevenueSplit, CREATOR_REVENUE_SHARE_BPS, PLATFORM_REVENUE_SHARE_BPS, GIFT_REVENUE_POLICY_VERSION, isGiftRiskClearedForSettlement, isTestOnlyGiftEarning } from './giftEarningsPolicy.js';
 import { CREATOR_EARNINGS_PAGE_SIZE, validateCreatorEarningsCursor } from './creatorEarningsPolicy.js';
 
 const db = getFirestore(getFirebaseAdminApp(), resolveFirestoreDatabaseId());
@@ -63,15 +63,16 @@ export const getCreatorEarningsSnapshot = onCall({ maxInstances: 10 }, async (re
         creatorShareNex: Number.isSafeInteger(data.creatorShareNex) ? data.creatorShareNex : null,
         platformShareNex: Number.isSafeInteger(data.platformShareNex) ? data.platformShareNex : null,
         status: data.status,
+        testOnly: data.testOnly === true,
         createdAt: iso(data.createdAt),
         settledAt: iso(data.settledAt),
       };
     }).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-    const pendingReviewGrossNex = records.filter(x => x.status === 'pending_review').reduce((sum, x) => sum + x.grossNex, 0);
-    const recentAvailableCreatorShareNex = records.filter(x => x.status === 'available').reduce((sum, x) => sum + (x.creatorShareNex || 0), 0);
-    const recentGrossNex = records.reduce((sum, x) => sum + x.grossNex, 0);
-    const recentCreatorShareNex = records.reduce((sum, x) => sum + (x.creatorShareNex || 0), 0);
-    const recentPlatformShareNex = records.reduce((sum, x) => sum + (x.platformShareNex || 0), 0);
+    const pendingReviewGrossNex = records.filter(x => !x.testOnly && x.status === 'pending_review').reduce((sum, x) => sum + x.grossNex, 0);
+    const recentAvailableCreatorShareNex = records.filter(x => !x.testOnly && x.status === 'available').reduce((sum, x) => sum + (x.creatorShareNex || 0), 0);
+    const recentGrossNex = records.filter(x => !x.testOnly).reduce((sum, x) => sum + x.grossNex, 0);
+    const recentCreatorShareNex = records.filter(x => !x.testOnly).reduce((sum, x) => sum + (x.creatorShareNex || 0), 0);
+    const recentPlatformShareNex = records.filter(x => !x.testOnly).reduce((sum, x) => sum + (x.platformShareNex || 0), 0);
     return {
       currency: 'NEX' as const,
       policyVersion: GIFT_REVENUE_POLICY_VERSION,
@@ -118,6 +119,9 @@ export const settleGiftCreatorEarning = onCall({ maxInstances: 5 }, async (reque
       const earningSnapshot = await tx.get(earningRef);
       if (!earningSnapshot.exists) throw new HttpsError('not-found', 'This gift earning record does not exist.');
       const earning = earningSnapshot.data() || {};
+      if (isTestOnlyGiftEarning(earning)) {
+        throw new HttpsError('failed-precondition', 'GiftVerse QA gifts cannot be settled or withdrawn under the current test-only policy.');
+      }
       const creatorId = earning.creatorId;
       if (typeof creatorId !== 'string' || !/^[A-Za-z0-9._:-]{1,160}$/.test(creatorId)) {
         throw new HttpsError('failed-precondition', 'The creator earning record is invalid.');

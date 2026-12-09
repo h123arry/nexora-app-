@@ -3,6 +3,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getFirebaseAdminApp, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import { assertCallableSessionActive } from './callableSession.js';
+import { hasUnlimitedGiftTestingAccess } from './giftTestingAccess.js';
 import { findNexoraGift } from './giftCatalogPolicy.js';
 import { applyNexBalanceEntries, buildNexTransferEntries } from './nexLedgerPolicy.js';
 
@@ -22,6 +23,7 @@ const validKey = (value: unknown): value is string =>
 export const purchaseNexGift = onCall({ maxInstances: 20 }, async request => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to purchase a gift.');
+  const testOnly = hasUnlimitedGiftTestingAccess(uid);
   await assertCallableSessionActive(db, uid, request.auth?.token?.auth_time);
   const giftId = request.data?.giftId;
   const idempotencyKey = request.data?.idempotencyKey;
@@ -39,7 +41,7 @@ export const purchaseNexGift = onCall({ maxInstances: 20 }, async request => {
   const units = gift.priceNex;
   const walletRef = db.collection('nexWallets').doc(uid);
   const platformRef = db.collection('nexWallets').doc(PLATFORM_ACCOUNT);
-  const requestRef = db.collection('nexLedgerRequests').doc('purchase_' + requestId);
+  const requestRef = db.collection(testOnly ? 'giftTestingRequests' : 'nexLedgerRequests').doc('purchase_' + requestId);
   const transactionRef = db.collection('nexLedgerTransactions').doc(transactionId);
   const debitRef = db.collection('nexLedgerEntries').doc(transactionId + ':debit');
   const creditRef = db.collection('nexLedgerEntries').doc(transactionId + ':credit');
@@ -56,7 +58,27 @@ export const purchaseNexGift = onCall({ maxInstances: 20 }, async request => {
         if (data.uid !== uid || data.giftId !== gift.id) {
           throw new HttpsError('already-exists', 'This purchase key was already used.');
         }
-        return { giftId: gift.id, quantity: Number(inventory.data()?.quantity || 1), replayed: true, status: 'owned' as const };
+        return { giftId: gift.id, quantity: Number(inventory.data()?.quantity || 1), replayed: true, status: 'owned' as const, testOnly: data.testOnly === true };
+      }
+      const oldQuantity = inventory.data()?.quantity ?? 0;
+      if (!Number.isSafeInteger(oldQuantity) || oldQuantity < 0 || oldQuantity >= Number.MAX_SAFE_INTEGER) {
+        throw new HttpsError('failed-precondition', 'Your gift collection needs support before it can be updated.');
+      }
+      const now = FieldValue.serverTimestamp();
+      if (testOnly) {
+        const oldTestQuantity = Number.isSafeInteger(inventory.data()?.testOnlyQuantity) ? inventory.data()?.testOnlyQuantity : 0;
+        tx.set(inventoryRef, {
+          giftId: gift.id, giftName: gift.name, image: gift.image, rarity: gift.rarity,
+          animation: gift.animation, category: gift.category, priceNex: gift.priceNex,
+          quantity: oldQuantity + 1, testOnlyQuantity: oldTestQuantity + 1, testOnly: true,
+          firstPurchasedAt: inventory.data()?.firstPurchasedAt || now,
+          updatedAt: now, lastPurchaseTransactionId: transactionId,
+        }, { merge: true });
+        tx.create(requestRef, { uid, giftId: gift.id, transactionId, units, testOnly: true, createdAt: now });
+        tx.create(db.collection('giftTestingEvents').doc(transactionId), {
+          transactionId, actorId: uid, giftId: gift.id, units, action: 'collection_purchase', createdAt: now,
+        });
+        return { giftId: gift.id, quantity: oldQuantity + 1, replayed: false, status: 'owned' as const, testOnly: true };
       }
       const balance = wallet.data()?.availableBalance ?? 0;
       const platformBalance = platform.data()?.availableBalance ?? 0;
@@ -80,11 +102,6 @@ export const purchaseNexGift = onCall({ maxInstances: 20 }, async request => {
       });
       const nextBalance = applyNexBalanceEntries(balance, entries, uid);
       const nextPlatform = applyNexBalanceEntries(platformBalance, entries, PLATFORM_ACCOUNT);
-      const oldQuantity = inventory.data()?.quantity ?? 0;
-      if (!Number.isSafeInteger(oldQuantity) || oldQuantity < 0 || oldQuantity >= Number.MAX_SAFE_INTEGER) {
-        throw new HttpsError('failed-precondition', 'Your gift collection needs support before it can be updated.');
-      }
-      const now = FieldValue.serverTimestamp();
       const common = {
         transactionId, idempotencyKey: 'purchase_' + requestId, units, currency: 'NEX',
         type: 'gift_purchase', description: 'GIFTVERSE collection: ' + gift.name,

@@ -53,6 +53,7 @@ const publicProfile = (uid) => ({
   followers: 0, following: 0, sparks: 0, coverImage: '', joinedDate: 'Joined 2026',
   reputationPoints: 0, reputationBreakdown: { contributions: 0, helpfulness: 0, missionsCompleted: 0, skillsVerified: 0 },
   skills: []
+
 });
 
  describe('Firestore authorization regression tests', () => {
@@ -1983,6 +1984,34 @@ const publicProfile = (uid) => ({
     await assertFails(setDoc(doc(dbFor('alice'), 'mediaOrigins', 'alice-origin', 'events', 'forged'), {
       eventType: 'original_creator'
     }));
+  });
+
+  it('allows members to read gift arrivals only for public posts and blocks client-forged events', async () => {
+    await seed(async adminDb => {
+      await setDoc(doc(adminDb, 'posts', 'public-post'), {
+        id: 'public-post', userId: 'alice', audience: 'public', content: 'A public post'
+      });
+      await setDoc(doc(adminDb, 'posts', 'private-post'), {
+        id: 'private-post', userId: 'alice', audience: 'followers', content: 'A private post'
+      });
+      await setDoc(doc(adminDb, 'posts', 'archived-post'), {
+        id: 'archived-post', userId: 'alice', audience: 'public', isArchived: true, content: 'An archived post'
+      });
+      await setDoc(doc(adminDb, 'posts', 'public-post', 'giftEvents', 'gift-1'), {
+        transactionId: 'gift-1', postId: 'public-post', creatorId: 'alice',
+        senderId: 'bob', giftName: 'Royal Crown', quantity: 1, testOnly: false
+      });
+    });
+
+    const bobDb = dbFor('bob');
+    await assertSucceeds(getDoc(doc(bobDb, 'posts', 'public-post', 'giftEvents', 'gift-1')));
+    await assertSucceeds(getDocs(collection(bobDb, 'posts', 'public-post', 'giftEvents')));
+    await assertFails(getDocs(collection(bobDb, 'posts', 'private-post', 'giftEvents')));
+    await assertFails(getDocs(collection(bobDb, 'posts', 'archived-post', 'giftEvents')));
+    await assertFails(setDoc(doc(bobDb, 'posts', 'public-post', 'giftEvents', 'forged'), {
+      transactionId: 'forged', postId: 'public-post', creatorId: 'alice', senderId: 'bob'
+    }));
+    await assertFails(deleteDoc(doc(bobDb, 'posts', 'public-post', 'giftEvents', 'gift-1')));
   });
 
 });

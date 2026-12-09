@@ -22,6 +22,7 @@ import { EmailService } from '../services/firebase/emailService';
 import { SecurityNotificationService } from '../services/firebase/securityNotificationService';
 import { isPhoneAuthAvailable } from '../utils/authMethodAvailability';
 import { uploadMediaFile } from '../services/firebase/storageService';
+import BirthdayWheelPicker from './BirthdayWheelPicker';
 
 const runtimeEnv = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env || {}) as Record<string, string | undefined>;
 const PHONE_AUTH_ENABLED = isPhoneAuthAvailable(runtimeEnv);
@@ -76,7 +77,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
   const [betaInviteCode] = useState(() => typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('beta') || '' : '');
   
   // Method selection in signup: 'choose' | 'email' | 'phone'
-  const [signupMethod, setSignupMethod] = useState<'choose' | 'email' | 'phone'>('choose');
+  const [signupMethod, setSignupMethod] = useState<'choose' | 'email' | 'phone'>('email');
 
   // Login & Registration Inputs
   const [identifierInput, setIdentifierInput] = useState(''); // Email for password login; phone uses OTP flow.
@@ -88,6 +89,11 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
   const [signupName, setSignupName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
+  const [signupDateOfBirth, setSignupDateOfBirth] = useState('');
+  const [signupPhone, setSignupPhone] = useState('');
+  const [signupUsername, setSignupUsername] = useState('');
+  const [signupUsernameStatus, setSignupUsernameStatus] = useState<UsernameStatus>({ status: 'empty', message: 'Choose a unique username.', suggestions: [] });
+  const [emailSignupStep, setEmailSignupStep] = useState<'birthday' | 'details' | 'username'>('birthday');
   const [emailOtpPending, setEmailOtpPending] = useState(false);
   const [emailVerificationCode, setEmailVerificationCode] = useState('');
   const [pendingEmailSignupUser, setPendingEmailSignupUser] = useState<User | null>(null);
@@ -148,6 +154,29 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
     }
   }, [onboardingUsername, onboardingUser]);
 
+  // Check real username ownership while the new member edits their handle.
+  useEffect(() => {
+    const clean = signupUsername.trim().toLowerCase();
+    const localStatus = checkUsernameStatus(clean);
+    if (localStatus.status !== 'available') {
+      setSignupUsernameStatus(localStatus);
+      return;
+    }
+    let active = true;
+    setSignupUsernameStatus({ status: 'empty', message: 'Checking username availability…', suggestions: [] });
+    const timer = window.setTimeout(() => {
+      ProfileService.checkUsernameExists(clean).then(taken => {
+        if (!active) return;
+        setSignupUsernameStatus(taken
+          ? { status: 'taken', message: 'This username is already in use. Choose another.', suggestions: [] }
+          : { status: 'available', message: 'Username available ✓', suggestions: [] });
+      }).catch(() => {
+        if (active) setSignupUsernameStatus({ status: 'empty', message: 'Could not check availability. Try again.', suggestions: [] });
+      });
+    }, 300);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [signupUsername]);
+
   // OTP Timer countdown
   useEffect(() => {
     if (otpCountdown > 0) {
@@ -159,7 +188,8 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
   // Clear messages on mode switch
   const switchAuthMode = (mode: 'login' | 'signup' | 'forgot_password') => {
     setAuthMode(mode);
-    setSignupMethod('choose');
+    setSignupMethod(mode === 'signup' ? 'email' : 'choose');
+    if (mode === 'signup') setEmailSignupStep('birthday');
     setErrorMsg('');
     setSuccessMsg('');
     setIsPending(false);
@@ -372,48 +402,61 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
     }
   };
 
-  // Handle Email Account Signup Submit
-  const handleEmailSignupSubmit = async (e: React.FormEvent) => {
+  // Validate the account details, then let the member claim a username before Firebase account creation.
+  const handleEmailSignupSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    if (!signupDateOfBirth) {
+      setErrorMsg('Please add your birthday before continuing.');
+      setEmailSignupStep('birthday');
+      return;
+    }
+    const birthDate = new Date(signupDateOfBirth + 'T00:00:00.000Z');
+    const ageCutoff = new Date();
+    ageCutoff.setUTCFullYear(ageCutoff.getUTCFullYear() - 13);
+    if (!Number.isFinite(birthDate.getTime()) || birthDate > ageCutoff) {
+      setErrorMsg('You must be at least 13 years old to create a NEXORA account.');
+      setEmailSignupStep('birthday');
+      return;
+    }
+    if (!signupName.trim()) { setErrorMsg('Please enter your display name.'); return; }
+    if (!/^\S+@\S+\.\S+$/.test(signupEmail.trim())) { setErrorMsg('Please enter a valid email address.'); return; }
+    if (signupPassword.length < 8) { setErrorMsg('Password must be at least 8 characters long.'); return; }
+    if (!acceptedTerms) { setErrorMsg('Please accept Nexora Terms of Service and Privacy Policy.'); return; }
+    const suggested = signupEmail.trim().toLowerCase().split('@')[0].replace(/[^a-z0-9_]/g, '').slice(0, 20);
+    setSignupUsername(suggested);
+    setSignupUsernameStatus(checkUsernameStatus(suggested));
+    setEmailSignupStep('username');
+  };
 
-    if (!signupName.trim()) {
-      setErrorMsg('Please enter your full name.');
-      return;
-    }
-    if (!signupEmail.trim() || !signupEmail.includes('@')) {
-      setErrorMsg('Please enter a valid email address.');
-      return;
-    }
-    if (signupPassword.length < 8) {
-      setErrorMsg('Password must be at least 8 characters long.');
-      return;
-    }
-    if (!acceptedTerms) {
-      setErrorMsg('Please accept Nexora Terms of Service and Privacy Policy.');
-      return;
-    }
-
+  const handleEmailRegistrationSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    const cleanUsername = signupUsername.trim().toLowerCase();
+    const localStatus = checkUsernameStatus(cleanUsername);
+    if (localStatus.status !== 'available') { setSignupUsernameStatus(localStatus); setErrorMsg(localStatus.message); return; }
     setIsPending(true);
-    setStatusMessage('Creating your Nexora account...');
-
+    setStatusMessage('Checking username and creating your NEXORA account…');
     const cleanEmail = signupEmail.toLowerCase().trim();
-    const defaultUsername = cleanEmail.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '');
-
     try {
-      // Use production-ready registration
+      if (await ProfileService.checkUsernameExists(cleanUsername)) {
+        setSignupUsernameStatus({ status: 'taken', message: 'This username is already in use. Choose another.', suggestions: [] });
+        setErrorMsg('That username is already in use. Please choose another.');
+        setIsPending(false);
+        return;
+      }
       const res = await AuthService.registerUserWithEmail(
         cleanEmail,
         signupPassword,
         signupName.trim(),
-        defaultUsername
+        cleanUsername,
+        { dateOfBirth: signupDateOfBirth, phone: signupPhone.trim() || undefined }
       );
-      // Keep the created UID/profile and require a real email code before onboarding.
       setPendingEmailSignupUser(res.user);
       setEmailOtpPending(true);
       setOtpCountdown(60);
       await AuthService.sendEmailVerificationCode();
-      setSuccessMsg(`We sent a 6-digit verification code to ${cleanEmail}. It expires in 10 minutes.`);
+      setSuccessMsg(`We sent a 6-digit code to ${cleanEmail}. It expires in 10 minutes.`);
       setIsPending(false);
     } catch (firebaseErr: any) {
       setIsPending(false);
@@ -443,9 +486,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
       setPendingEmailSignupUser(null);
       setIsPending(false);
       setSuccessMsg('');
-      // Email verification completes authentication. The profile was provisioned
-      // during registration, so take the member straight into NEXORA rather
-      // than showing another onboarding step that can look like a cancel gate.
+      localStorage.setItem('nexora_just_signed_up', 'true');
       onLoginSuccess(verifiedUser);
     } catch (error) {
       setIsPending(false);
@@ -1174,11 +1215,44 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                 </div>
               )}
 
+              {/* Birthday is collected before account credentials. */}
+              {signupMethod === 'email' && !emailOtpPending && emailSignupStep === 'birthday' && (
+                <div className="space-y-5">
+                  <div>
+                    <h2 className="text-xl font-black text-white">When's your birthday?</h2>
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">Your birthday stays private and is never shown on your public profile.</p>
+                  </div>
+                  <BirthdayWheelPicker value={signupDateOfBirth} onChange={setSignupDateOfBirth} />
+                  <button type="button" disabled={!signupDateOfBirth} onClick={() => { setErrorMsg(''); setEmailSignupStep('details'); }} className="w-full rounded-2xl bg-violet-600 py-3.5 text-sm font-bold text-white disabled:opacity-40">Continue <ArrowRight className="ml-2 inline h-4 w-4" /></button>
+                </div>
+              )}
+
+              {signupMethod === 'email' && !emailOtpPending && emailSignupStep === 'username' && (
+                <form onSubmit={handleEmailRegistrationSubmit} className="space-y-5">
+                  <div>
+                    <h2 className="text-xl font-black text-white">Choose your username</h2>
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">Your unique NEXORA handle. Usernames can only belong to one account.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-zinc-300">Username</label>
+                    <div className="relative">
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-violet-300">@</span>
+                      <input type="text" value={signupUsername} onChange={(event) => setSignupUsername(event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20))} placeholder="your_username" maxLength={20} autoCapitalize="none" autoCorrect="off" required className="w-full rounded-2xl border border-white/10 bg-black/40 py-3.5 pl-9 pr-4 text-sm font-semibold text-white placeholder-zinc-600 focus:border-violet-500 focus:outline-none" />
+                    </div>
+                    <p className={`text-xs ${signupUsernameStatus.status === 'available' ? 'text-emerald-400' : signupUsernameStatus.status === 'taken' ? 'text-rose-400' : 'text-zinc-500'}`}>{signupUsernameStatus.message}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setEmailSignupStep('details')} className="rounded-2xl border border-white/10 px-4 py-3 text-xs font-bold text-zinc-300">Back</button>
+                    <button type="submit" disabled={isPending || signupUsernameStatus.status !== 'available'} className="flex-1 rounded-2xl bg-violet-600 py-3.5 text-xs font-bold text-white disabled:opacity-40">{isPending ? 'Creating account…' : 'Create account'} <ArrowRight className="ml-2 inline h-4 w-4" /></button>
+                  </div>
+                </form>
+              )}
+
               {/* Email Signup Form */}
-              {signupMethod === 'email' && !emailOtpPending && (
+              {signupMethod === 'email' && !emailOtpPending && emailSignupStep === 'details' && (
                 <form onSubmit={handleEmailSignupSubmit} className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-zinc-300">Full Name</label>
+                    <label className="text-xs font-bold text-zinc-300">Display name</label>
                     <input
                       type="text"
                       value={signupName}
@@ -1187,6 +1261,11 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                       required
                       className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-2xl text-sm font-medium text-white placeholder-zinc-600 focus:outline-none focus:border-violet-500 transition-all"
                     />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-zinc-300">Phone number <span className="font-normal text-zinc-500">(optional)</span></label>
+                    <input type="tel" autoComplete="tel" value={signupPhone} onChange={(e) => setSignupPhone(e.target.value)} placeholder="+234 800 000 0000" className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm font-medium text-white placeholder-zinc-600 focus:border-violet-500 focus:outline-none" />
                   </div>
 
                   <div className="space-y-1.5">
@@ -1262,7 +1341,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                   <div className="flex gap-2 pt-2">
                     <button
                       type="button"
-                      onClick={() => setSignupMethod('choose')}
+                      onClick={() => setEmailSignupStep('birthday')}
                       className="py-3 px-4 bg-white/5 hover:bg-white/10 text-zinc-300 font-bold rounded-2xl text-xs uppercase tracking-wider transition-all cursor-pointer"
                     >
                       Back
@@ -1272,7 +1351,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                       disabled={isPending}
                       className="flex-1 py-3.5 bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-bold rounded-2xl text-xs uppercase tracking-wider transition-all shadow-[0_4px_20px_rgba(139,92,246,0.3)] cursor-pointer disabled:opacity-50"
                     >
-                      Create Account
+                      Next
                     </button>
                   </div>
                 </form>
@@ -1307,7 +1386,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                     <button type="button" onClick={handleEmailOtpResend} disabled={isPending || otpCountdown > 0} className="text-violet-300 font-bold disabled:text-zinc-500">
                       {otpCountdown > 0 ? `Resend code in ${otpCountdown}s` : 'Resend code'}
                     </button>
-                    <button type="button" onClick={() => { setEmailOtpPending(false); setEmailVerificationCode(''); setSignupMethod('choose'); }} className="text-zinc-400 hover:text-white">
+                    <button type="button" onClick={() => { setEmailOtpPending(false); setEmailVerificationCode(''); setSignupMethod('email'); setEmailSignupStep('username'); }} className="text-zinc-400 hover:text-white">
                       Back
                     </button>
                   </div>

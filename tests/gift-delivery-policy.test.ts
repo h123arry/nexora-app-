@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { giftDeliveryReferences, validateGiftDeliveryInput } from '../functions/src/giftDeliveryPolicy.ts';
+import { giftDeliveryReferences, isEligiblePublicPostGift, validateGiftDeliveryInput } from '../functions/src/giftDeliveryPolicy.ts';
 
 const valid = {
   recipientId: 'creator_123', giftId: 'dragon-01', quantity: 2,
@@ -11,7 +11,9 @@ test('validates bounded gift delivery requests', () => {
   assert.deepEqual(validateGiftDeliveryInput(valid), valid);
   assert.throws(() => validateGiftDeliveryInput({ ...valid, quantity: 21 }));
   assert.throws(() => validateGiftDeliveryInput({ ...valid, quantity: 0 }));
-  assert.throws(() => validateGiftDeliveryInput({ ...valid, contextType: 'post' }));
+  const postGift = { ...valid, contextType: 'post', contextId: 'post_123' };
+  assert.deepEqual(validateGiftDeliveryInput(postGift), postGift);
+  assert.throws(() => validateGiftDeliveryInput({ ...valid, contextType: 'unsupported' }));
   assert.throws(() => validateGiftDeliveryInput({ ...valid, idempotencyKey: 'short' }));
   assert.throws(() => validateGiftDeliveryInput({ ...valid, recipientId: 'bad/id' }));
 });
@@ -24,4 +26,14 @@ test('creates stable, opaque ledger references for retries', () => {
   assert.notEqual(first.transactionId, other.transactionId);
   assert.match(first.transactionId, /^gift_[a-f0-9]+$/);
   assert.match(first.requestId, /^gift_req_[a-f0-9]+$/);
+});
+
+test('post gifts are restricted to the public post creator and active posts', () => {
+  const eligible = { exists: true, creatorId: 'creator_123', recipientId: 'creator_123', audience: 'public' };
+  assert.equal(isEligiblePublicPostGift(eligible), true);
+  assert.equal(isEligiblePublicPostGift({ ...eligible, exists: false }), false);
+  assert.equal(isEligiblePublicPostGift({ ...eligible, creatorId: 'someone_else' }), false);
+  assert.equal(isEligiblePublicPostGift({ ...eligible, audience: 'followers' }), false);
+  assert.equal(isEligiblePublicPostGift({ ...eligible, isArchived: true }), false);
+  assert.equal(isEligiblePublicPostGift({ ...eligible, isDraft: true }), false);
 });

@@ -17,16 +17,17 @@ export interface LiveGiftEvent {
   quantity: number;
   totalNex: number;
   createdAt?: { toMillis?: () => number } | null;
+  testOnly?: boolean;
 }
 export interface SendGiftInput {
   recipientId: string;
   giftId: string;
   quantity?: number;
-  contextType: 'live' | 'profile';
+  contextType: 'live' | 'profile' | 'post';
   contextId: string;
   idempotencyKey: string;
 }
-export interface SendGiftResult { giftId: string; replayed: boolean; status: 'delivered'; units?: number; currency?: 'NEX'; }
+export interface SendGiftResult { giftId: string; replayed: boolean; status: 'delivered'; units?: number; currency?: 'NEX'; testOnly?: boolean; }
 export async function transferOwnedNexGift(input: SendGiftInput): Promise<SendGiftResult> {
   const call = httpsCallable<SendGiftInput, SendGiftResult>(functions, 'transferOwnedNexGift');
   return (await call({ ...input, quantity: input.quantity ?? 1 })).data;

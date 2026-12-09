@@ -399,7 +399,7 @@ service cloud.firestore {
           'avatar', 'bio', 'location', 'website', 'coverImage', 'profileFrameId', 'profileBadgeId',
           'interestDNA', 'skills', 'statusText', 'statusEmoji', 'pronouns', 'profileCategory', 'creatorType', 'socialTwitter', 'socialInstagram', 'pinnedMusicSong',
           'pinnedMusicArtist', 'pinnedMusicUrl', 'pinnedPosts', 'preferredLanguage',
-          'savedCollections', 'updatedAt'
+          'savedCollections', 'updatedAt', 'dateOfBirth', 'phone'
         ])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pronouns']) || (request.resource.data.pronouns is string && request.resource.data.pronouns.size() <= 40))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['profileCategory']) || (request.resource.data.profileCategory is string && request.resource.data.profileCategory.size() <= 80))
@@ -408,6 +408,16 @@ service cloud.firestore {
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['socialInstagram']) || (request.resource.data.socialInstagram is string && request.resource.data.socialInstagram.size() <= 300))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['profileFrameId']) || request.resource.data.profileFrameId in ['frame-aurora', 'frame-regalia', 'frame-eclipse', 'frame-royal', 'frame-obsidian', 'frame-solstice', 'frame-starlight', 'frame-nocturne'])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['profileBadgeId']) || request.resource.data.profileBadgeId in ['badge-aurora', 'badge-regalia', 'badge-eclipse', 'badge-royal', 'badge-obsidian', 'badge-solstice', 'badge-starlight', 'badge-nocturne'])
+        // Birthday and phone may be added once during account registration/linking.
+        // The private users document is owner-readable only; publicProfiles rejects both.
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dateOfBirth'])
+          || (!resource.data.keys().hasAny(['dateOfBirth'])
+            && request.resource.data.dateOfBirth is string
+            && request.resource.data.dateOfBirth.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['phone'])
+          || (!resource.data.keys().hasAny(['phone'])
+            && request.resource.data.phone is string
+            && request.resource.data.phone.size() <= 32))
         ;
       allow delete: if false;
 
@@ -573,7 +583,9 @@ service cloud.firestore {
           && request.resource.data.postId == postId
           && request.resource.data.createdAt == request.time
           && exists(/databases/$(database)/documents/posts/$(postId))
-          && publicPost(get(/databases/$(database)/documents/posts/$(postId)).data);
+          && publicPost(get(/databases/$(database)/documents/posts/$(postId)).data)
+        && get(/databases/$(database)/documents/posts/$(postId)).data.get('isArchived', false) != true
+        && get(/databases/$(database)/documents/posts/$(postId)).data.get('isDraft', false) != true;
         allow update: if false;
         allow delete: if owner(userId);
       }
@@ -699,6 +711,17 @@ service cloud.firestore {
             || request.resource.data.commentsDisabled is bool)
           || isOwnCommentAppend(postId));
       allow delete: if signedIn() && (resource.data.userId == request.auth.uid || resource.data.authorId == request.auth.uid);
+    }
+
+    // Gift arrival metadata is public only alongside its public parent post.
+    // All writes are server-only so clients cannot forge gift counts or events.
+    match /posts/{postId}/giftEvents/{eventId} {
+      allow get, list: if signedIn()
+        && exists(/databases/$(database)/documents/posts/$(postId))
+        && publicPost(get(/databases/$(database)/documents/posts/$(postId)).data)
+        && get(/databases/$(database)/documents/posts/$(postId)).data.get('isArchived', false) != true
+        && get(/databases/$(database)/documents/posts/$(postId)).data.get('isDraft', false) != true;
+      allow create, update, delete: if false;
     }
 
     // Scheduled creator posts are private workflow records managed only by trusted Functions.

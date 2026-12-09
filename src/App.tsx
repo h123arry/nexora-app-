@@ -396,9 +396,19 @@ export default function App() {
   // Public users can explore immediately; participation prompts provide contextual setup.
   const [showOnboarding, setShowOnboarding] = useState(false);
 
+  // Only the explicit post-registration marker can launch the guided tour.
+  // Existing members and anonymous visitors never receive the registration tutorial.
+  useEffect(() => {
+    if (!isLoggedIn || authInitializing || !currentUser.id || currentUser.id === 'public_explore_session' || typeof window === 'undefined') return;
+    if (localStorage.getItem('nexora_just_signed_up') !== 'true') return;
+    const onboardingKey = 'nexora_onboarding_completed_' + currentUser.id;
+    if (localStorage.getItem(onboardingKey) !== 'true') setShowOnboarding(true);
+  }, [isLoggedIn, authInitializing, currentUser.id]);
+
   const completeOnboarding = () => {
     const onboardingKey = 'nexora_onboarding_completed_' + (isLoggedIn ? currentUser.id : 'guest');
     localStorage.setItem(onboardingKey, 'true');
+    localStorage.removeItem('nexora_just_signed_up');
     setShowOnboarding(false);
   };
 
@@ -3657,14 +3667,12 @@ export default function App() {
                   });
                 }
               }}
-              onStartFirstTask={() => {
-                completeOnboarding();
-                requireAuth(() => {
-                  setCreationInitialMode('text');
-                  setCreationInitialTab('feed');
-                  setCreationInitialCaption("I'm new to NEXORA. What should I explore first?");
-                  setIsCreatePostModalOpen(true);
-                }, 'Complete your NEXORA profile to publish your first post.');
+              onNavigateToSection={(section) => {
+                const destinations: Record<string, typeof activeTab> = {
+                  explore: 'explore', pulse: 'pulse', communities: 'communities', live: 'live',
+                };
+                const destination = destinations[section];
+                if (destination) navigateTo(destination);
               }}
             />
           </Suspense>

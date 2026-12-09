@@ -52,13 +52,13 @@ export default function GiftLiveOverlay({ streamId, soundEnabled = false, audioC
         className={'relative flex w-[min(92vw,480px)] flex-col items-center rounded-[30px] border p-4 text-center shadow-2xl backdrop-blur-xl ' +
           (active.animation === 'legendary' ? 'border-amber-200/60 bg-[#17102c]/90 shadow-amber-300/20' :
           cinematic ? 'border-violet-200/50 bg-[#100b27]/85 shadow-violet-500/30' : 'border-white/15 bg-black/70')}>
-        <div className="relative z-10 mb-1 text-[10px] font-black uppercase tracking-[.28em] text-violet-200">{active.animation === 'legendary' ? 'A legendary arrival' : cinematic ? 'A cinematic gift arrival' : 'A gift for the creator'}</div>
+        <div className="relative z-10 mb-1 text-[10px] font-black uppercase tracking-[.28em] text-violet-200">{active.testOnly ? 'A founder QA test gift' : active.animation === 'legendary' ? 'A legendary arrival' : cinematic ? 'A cinematic gift arrival' : 'A gift for the creator'}</div>
         <GiftAnimationStage giftId={active.giftId} giftImage={active.giftImage} giftName={active.giftName}
           animation={active.animation} rarity={active.rarity} reducedMotion={!!reduceMotion} size="live" />
         {active.quantity > 1 && <div className="relative z-10 mb-1 rounded-full border border-amber-200/30 bg-amber-300/10 px-3 py-1 text-[10px] font-black uppercase tracking-[.2em] text-amber-100">Gift combo ×{active.quantity}</div>}
         <div className="relative z-10 mt-1 text-xl font-black text-white">{active.giftName}</div>
         <div className="relative z-10 mt-2 text-sm text-violet-100"><strong>{active.senderName}</strong> sent a gift to <strong>{active.creatorName}</strong></div>
-        <div className="relative z-10 mt-2 text-xs font-bold text-amber-200">{active.totalNex.toLocaleString()} NEX</div>
+        <div className="relative z-10 mt-2 text-xs font-bold text-amber-200">{active.testOnly ? 'TEST ONLY · NOT WITHDRAWABLE' : active.totalNex.toLocaleString() + ' NEX'}</div>
       </motion.div>
     </AnimatePresence>
   </div>;
