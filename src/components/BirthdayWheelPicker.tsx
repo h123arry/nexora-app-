@@ -19,7 +19,7 @@ function WheelColumn({ label, values, selectedIndex, onSelect }: WheelColumnProp
     const element = ref.current;
     if (!element || scrolling.current) return;
     element.scrollTop = (selectedIndex + 2) * ROW_HEIGHT;
-  }, [selectedIndex, values.length]);
+  }, [values.length]);
 
   const selectFromScroll = () => {
     const element = ref.current;
@@ -75,15 +75,13 @@ interface BirthdayWheelPickerProps {
 
 export default function BirthdayWheelPicker({ value, onChange }: BirthdayWheelPickerProps) {
   const parsed = useMemo(() => {
-    const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
     return match ? { year: Number(match[1]), month: Number(match[2]) - 1, day: Number(match[3]) } : null;
   }, [value]);
   const [month, setMonth] = React.useState(parsed?.month ?? 0);
   const [day, setDay] = React.useState(parsed?.day ? parsed.day - 1 : 0);
   const [year, setYear] = React.useState(parsed?.year ?? 2000);
-  const [touchedMonth, setTouchedMonth] = React.useState(Boolean(value));
-  const [touchedDay, setTouchedDay] = React.useState(Boolean(value));
-  const [touchedYear, setTouchedYear] = React.useState(Boolean(value));
+  const [touched, setTouched] = React.useState(Boolean(value));
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const days = useMemo(() => Array.from({ length: daysInMonth }, (_, index) => index + 1), [daysInMonth]);
@@ -94,17 +92,17 @@ export default function BirthdayWheelPicker({ value, onChange }: BirthdayWheelPi
   }, [day, daysInMonth]);
 
   useEffect(() => {
-    if (!touchedMonth || !touchedDay || !touchedYear) return;
+    if (!touched) return;
     const date = new Date(Date.UTC(year, month, day + 1));
     onChange(date.toISOString().slice(0, 10));
-  }, [month, day, year, touchedMonth, touchedDay, touchedYear, onChange]);
+  }, [month, day, year, touched, onChange]);
 
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
-        <WheelColumn label="Month" values={MONTHS} selectedIndex={month} onSelect={index => { setTouchedMonth(true); setMonth(index); }} />
-        <WheelColumn label="Day" values={days} selectedIndex={day} onSelect={index => { setTouchedDay(true); setDay(index); }} />
-        <WheelColumn label="Year" values={years} selectedIndex={Math.max(0, years.indexOf(year))} onSelect={index => { setTouchedYear(true); setYear(years[index]); }} />
+        <WheelColumn label="Month" values={MONTHS} selectedIndex={month} onSelect={index => { setTouched(true); setMonth(index); }} />
+        <WheelColumn label="Day" values={days} selectedIndex={day} onSelect={index => { setTouched(true); setDay(index); }} />
+        <WheelColumn label="Year" values={years} selectedIndex={Math.max(0, years.indexOf(year))} onSelect={index => { setTouched(true); setYear(years[index]); }} />
       </div>
       <p className="text-center text-[11px] text-zinc-500">Scroll each column vertically to select your month, day and year.</p>
       {value && <p className="text-center text-xs font-semibold text-violet-200">{new Date(value + 'T00:00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</p>}
