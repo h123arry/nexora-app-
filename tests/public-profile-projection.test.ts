@@ -59,6 +59,16 @@ test('publishes changed identity fields while keeping private account data out o
   assert.equal('interestDNA' in updated, false);
 });
 
+test('never includes a member birthday or phone number in the public profile projection', () => {
+  const projection = createPublicProfileProjection({
+    ...profile,
+    dateOfBirth: '2000-10-12',
+    phone: '+2348000000000',
+  });
+  assert.equal('dateOfBirth' in projection, false);
+  assert.equal('phone' in projection, false);
+});
+
 test('includes profile identity fields and creator links in the public projection', () => {
   const projection = createPublicProfileProjection({ ...profile, pronouns: 'they/them', profileCategory: 'Founder Mindset', creatorType: 'Creator', socialTwitter: 'https://x.com/example', socialInstagram: 'https://instagram.com/example' });
   assert.equal(projection.pronouns, 'they/them');
