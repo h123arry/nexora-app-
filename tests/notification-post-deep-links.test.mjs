@@ -7,6 +7,8 @@ test('notification post actions use the shared feed deep-link and focus comment 
   const feed = await readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8');
   assert.ok(notifications.includes("new CustomEvent('nexora-open-post'"));
   assert.ok(notifications.includes('postId: targetPostId'));
+  assert.ok(notifications.includes("notif.type === 'gift' && notif.actionType === 'view_post' && notif.targetId"));
+  assert.ok(notifications.includes('postId: notif.targetId'));
   assert.ok(notifications.includes("focusComment: notif.type === 'comment' || notif.type === 'comment_reply' || notif.type === 'mention'"));
   assert.ok(feed.includes("window.addEventListener('nexora-open-post'"));
   assert.ok(feed.includes('if (focusComment)'));
