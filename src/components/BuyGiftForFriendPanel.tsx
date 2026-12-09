@@ -33,8 +33,10 @@ export default function BuyGiftForFriendPanel({ gifts, isLoggedIn }: { gifts: Ne
     if (!person || !gift) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      await buyGiftForFriend(gift.id, person.id, requestKey());
-      setMessage(gift.name + ' was added to ' + person.name + '’s collection.');
+      const result = await buyGiftForFriend(gift.id, person.id, requestKey());
+      setMessage(result.testOnly
+        ? gift.name + ' was added to ' + person.name + '’s collection using founder QA access. No NEX was charged.'
+        : gift.name + ' was added to ' + person.name + '’s collection.');
       setPerson(null); setPeople([]); setQuery(''); setGiftId('');
     } catch (cause) {
       const code = typeof cause === 'object' && cause !== null && 'code' in cause ? String((cause as {code?: unknown}).code) : '';
