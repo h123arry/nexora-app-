@@ -718,7 +718,9 @@ service cloud.firestore {
     match /posts/{postId}/giftEvents/{eventId} {
       allow get, list: if signedIn()
         && exists(/databases/$(database)/documents/posts/$(postId))
-        && publicPost(get(/databases/$(database)/documents/posts/$(postId)).data);
+        && publicPost(get(/databases/$(database)/documents/posts/$(postId)).data)
+        && get(/databases/$(database)/documents/posts/$(postId)).data.get('isArchived', false) != true
+        && get(/databases/$(database)/documents/posts/$(postId)).data.get('isDraft', false) != true;
       allow create, update, delete: if false;
     }
 
