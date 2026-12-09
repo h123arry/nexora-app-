@@ -12,7 +12,7 @@ Phase 5.5 establishes the trusted settlement layer on top of the existing GIFTVE
 
 ## Gift lifecycle
 
-1. `sendNexGift` remains the only gift purchase entry point. It validates the server catalogue, debits the sender and credits `gift_escrow` in the same Firestore transaction.
+1. `sendNexGift` remains the only NEX-paid creator gift entry point. It validates the server catalogue, debits the sender and credits `gift_escrow` in the same Firestore transaction. Gifts can target a creator profile, an active live room, or the creator of an eligible public post. Public-post delivery also writes a server-owned gift event and updates the post's gift count.
 2. The delivery transaction creates a `creatorEarnings` record in `pending_review`. No creator balance is credited at delivery time.
 3. A finance-claim protected `settleGiftCreatorEarning` callable performs an atomic settlement from escrow to the creator's NEX wallet and the platform treasury. It writes balanced ledger entries, wallet history, a settlement record and the versioned split.
 4. Repeated settlement requests are idempotent. The same gift cannot be settled twice.
@@ -26,7 +26,7 @@ NEX is the internal NEXORA wallet unit. This phase settles creator earnings in N
 
 A single explicitly allowlisted founder account has a server-side GiftVerse QA entitlement. It can buy catalogue items, buy collection gifts for friends, and deliver creator gifts without debiting a real NEX wallet. These QA actions are written to a separate `giftTestingEvents` / `giftTestingRequests` trail and do not create spendable ledger credits or debits.
 
-Creator-facing QA deliveries still create the recipient's normal gift gallery entry, notification, and live arrival event so the end-to-end presentation can be tested. Their earning record is tagged `testOnly: true` with status `test_only`; it is excluded from creator financial analytics, finance review, competitions, wallet balances, settlement, and withdrawals under the current test-only policy. A future financial launch can introduce an explicit, audited migration if these test gifts are approved for conversion. The entitlement does not grant finance-admin access or general wallet privileges. Other users continue through the normal server-priced NEX ledger path.
+Creator-facing QA deliveries still create the recipient's normal gift gallery entry and notification, plus a live or public-post arrival event when applicable, so the end-to-end presentation can be tested. Their earning record is tagged `testOnly: true` with status `test_only`; it is excluded from creator financial analytics, finance review, competitions, wallet balances, settlement, and withdrawals under the current test-only policy. A future financial launch can introduce an explicit, audited migration if these test gifts are approved for conversion. The entitlement does not grant finance-admin access or general wallet privileges. Other users continue through the normal server-priced NEX ledger path.
 
 ## Security and operations
 
