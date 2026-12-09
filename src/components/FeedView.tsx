@@ -636,6 +636,8 @@ export default function FeedView({
       if (typeof result.views === 'number') {
         setLocalPosts(previous => previous.map(post => post.id === postId ? { ...post, views: result.views! } : post));
         setAnalyticsPost(previous => previous?.id === postId ? { ...previous, views: result.views! } : previous);
+        // Keep profile-grid thumbnails and any open post surface in sync with the server count.
+        window.dispatchEvent(new CustomEvent('nexora-post-views-updated', { detail: { postId, views: result.views } }));
       }
       return true;
     } catch {
