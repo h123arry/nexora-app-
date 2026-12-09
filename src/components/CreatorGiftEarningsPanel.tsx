@@ -137,10 +137,10 @@ export default function CreatorGiftEarningsPanel() {
                 </div>
               </div>
               <div className="text-right">
-                <p className="text-sm font-bold tabular-nums text-white">{formatNex(earning.creatorShareNex ?? earning.grossNex)} NEX</p>
-                <p className="text-[9px] text-slate-500">{earning.status === 'available' ? 'Creator share' : 'Gift gross'}</p>
+                <p className="text-sm font-bold tabular-nums text-white">{earning.testOnly ? '0' : formatNex(earning.creatorShareNex ?? earning.grossNex)} NEX</p>
+                <p className="text-[9px] text-slate-500">{earning.testOnly ? 'Test gift · not earnings' : earning.status === 'available' ? 'Creator share' : 'Gift gross'}</p>
                 <p className={'mt-1 text-[10px] font-bold ' + (earning.status === 'available' ? 'text-emerald-300' : earning.status === 'pending_review' ? 'text-amber-200' : 'text-slate-400')}>
-                  {earning.status === 'available' ? 'Available' : earning.status === 'pending_review' ? 'Pending review' : earning.status}
+                  {earning.testOnly ? 'Non-withdrawable test gift' : earning.status === 'available' ? 'Available' : earning.status === 'pending_review' ? 'Pending review' : earning.status}
                 </p>
               </div>
             </div>)}
@@ -150,7 +150,7 @@ export default function CreatorGiftEarningsPanel() {
 
       <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-black/15 p-3 text-[11px] leading-5 text-slate-400">
         <ShieldCheck size={16} className="mt-0.5 shrink-0 text-violet-300" />
-        Earnings settle into your NEX wallet only after trusted finance review. NGN withdrawals now have a Paystack integration, but live bank payouts remain locked until provider, compliance, funding, beneficiary and live-test approvals are verified.
+        Only eligible, non-test gifts can settle into your NEX wallet after trusted finance review. Test gifts are permanently excluded from earnings and withdrawals. NGN withdrawals now have a Paystack integration, but live bank payouts remain locked until provider, compliance, funding, beneficiary and live-test approvals are verified.
       </div>
     </section>
   );
