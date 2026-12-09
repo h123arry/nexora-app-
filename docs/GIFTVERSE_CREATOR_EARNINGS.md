@@ -22,6 +22,12 @@ Phase 5.5 establishes the trusted settlement layer on top of the existing GIFTVE
 
 NEX is the internal NEXORA wallet unit. This phase settles creator earnings in NEX; it does not claim to convert NEX into NGN or pay a bank account. External cash withdrawals remain disabled until a real payment/payout provider, verified beneficiary workflow, compliance checks, signed webhook verification, reconciliation and operational approval are implemented. No payout is reported as successful without a provider-confirmed settlement.
 
+## Founder QA gifts
+
+A single explicitly allowlisted founder account has a server-side GiftVerse QA entitlement. It can buy catalogue items, buy collection gifts for friends, and deliver creator gifts without debiting a real NEX wallet. These QA actions are written to a separate `giftTestingEvents` / `giftTestingRequests` trail and do not create spendable ledger credits or debits.
+
+Creator-facing QA deliveries still create the recipient's normal gift gallery entry, notification, and live arrival event so the end-to-end presentation can be tested. Their earning record is tagged `testOnly: true` with status `test_only`; it is excluded from creator financial analytics, finance review, competitions, wallet balances, settlement, and all withdrawals. The entitlement does not grant finance-admin access or general wallet privileges. Other users continue through the normal server-priced NEX ledger path.
+
 ## Security and operations
 
 - Clients cannot write creator earnings, settlements, ledger entries or wallet balances directly.
