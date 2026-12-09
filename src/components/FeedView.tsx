@@ -640,7 +640,9 @@ export default function FeedView({
         window.dispatchEvent(new CustomEvent('nexora-post-views-updated', { detail: { postId, views: result.views } }));
       }
       return true;
-    } catch {
+    } catch (error: unknown) {
+      const code = (error as { code?: unknown } | null)?.code;
+      console.warn('[NEXORA] Feed post view was not recorded', { postId, code: typeof code === 'string' ? code : 'unknown' });
       return false;
     } finally {
       qualifiedPostViewsInFlightRef.current.delete(postId);
