@@ -1351,7 +1351,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                       disabled={isPending}
                       className="flex-1 py-3.5 bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-bold rounded-2xl text-xs uppercase tracking-wider transition-all shadow-[0_4px_20px_rgba(139,92,246,0.3)] cursor-pointer disabled:opacity-50"
                     >
-                      Create Account
+                      Next
                     </button>
                   </div>
                 </form>
