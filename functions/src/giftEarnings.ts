@@ -120,7 +120,7 @@ export const settleGiftCreatorEarning = onCall({ maxInstances: 5 }, async (reque
       if (!earningSnapshot.exists) throw new HttpsError('not-found', 'This gift earning record does not exist.');
       const earning = earningSnapshot.data() || {};
       if (isTestOnlyGiftEarning(earning)) {
-        throw new HttpsError('failed-precondition', 'GiftVerse QA gifts are permanently excluded from creator settlement and withdrawal.');
+        throw new HttpsError('failed-precondition', 'GiftVerse QA gifts cannot be settled or withdrawn under the current test-only policy.');
       }
       const creatorId = earning.creatorId;
       if (typeof creatorId !== 'string' || !/^[A-Za-z0-9._:-]{1,160}$/.test(creatorId)) {
