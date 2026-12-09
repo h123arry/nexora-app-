@@ -4,7 +4,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getFirebaseAdminApp, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import { assertCallableSessionActive } from './callableSession.js';
 import { applyNexBalanceEntries, buildNexTransferEntries } from './nexLedgerPolicy.js';
-import { calculateGiftRevenueSplit, CREATOR_REVENUE_SHARE_BPS, PLATFORM_REVENUE_SHARE_BPS, GIFT_REVENUE_POLICY_VERSION, isGiftRiskClearedForSettlement } from './giftEarningsPolicy.js';
+import { calculateGiftRevenueSplit, CREATOR_REVENUE_SHARE_BPS, PLATFORM_REVENUE_SHARE_BPS, GIFT_REVENUE_POLICY_VERSION, isGiftRiskClearedForSettlement, isTestOnlyGiftEarning } from './giftEarningsPolicy.js';
 import { CREATOR_EARNINGS_PAGE_SIZE, validateCreatorEarningsCursor } from './creatorEarningsPolicy.js';
 
 const db = getFirestore(getFirebaseAdminApp(), resolveFirestoreDatabaseId());
@@ -119,7 +119,7 @@ export const settleGiftCreatorEarning = onCall({ maxInstances: 5 }, async (reque
       const earningSnapshot = await tx.get(earningRef);
       if (!earningSnapshot.exists) throw new HttpsError('not-found', 'This gift earning record does not exist.');
       const earning = earningSnapshot.data() || {};
-      if (earning.testOnly === true || earning.status === 'test_only') {
+      if (isTestOnlyGiftEarning(earning)) {
         throw new HttpsError('failed-precondition', 'GiftVerse QA gifts are permanently excluded from creator settlement and withdrawal.');
       }
       const creatorId = earning.creatorId;
