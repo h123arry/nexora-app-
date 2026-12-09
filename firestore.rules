@@ -711,6 +711,15 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.userId == request.auth.uid || resource.data.authorId == request.auth.uid);
     }
 
+    // Gift arrival metadata is public only alongside its public parent post.
+    // All writes are server-only so clients cannot forge gift counts or events.
+    match /posts/{postId}/giftEvents/{eventId} {
+      allow get, list: if signedIn()
+        && exists(/databases/$(database)/documents/posts/$(postId))
+        && publicPost(get(/databases/$(database)/documents/posts/$(postId)).data);
+      allow create, update, delete: if false;
+    }
+
     // Scheduled creator posts are private workflow records managed only by trusted Functions.
     // Clients schedule, list and cancel through authenticated callables; the publisher uses Admin SDK.
     match /creatorScheduledPosts/{scheduleId} {
