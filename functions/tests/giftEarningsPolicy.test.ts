@@ -22,7 +22,7 @@ test('legacy gifts without a risk signal retain finance-only manual settlement',
 
 import { isTestOnlyGiftEarning } from '../src/giftEarningsPolicy.ts';
 
-test('founder QA gifts are permanently excluded from creator settlement', () => {
+test('founder QA gifts are blocked from creator settlement under the current test-only policy', () => {
   assert.equal(isTestOnlyGiftEarning({ testOnly: true, status: 'test_only' }), true);
   assert.equal(isTestOnlyGiftEarning({ status: 'test_only' }), true);
   assert.equal(isTestOnlyGiftEarning({ testOnly: false, status: 'pending_review' }), false);
