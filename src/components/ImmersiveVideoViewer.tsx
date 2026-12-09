@@ -137,22 +137,24 @@ export default function ImmersiveVideoViewer({
       || Boolean((post as any)?.opportunityType)
       || (post as any)?.isBroadcastPost === true;
     if (!post?.id || post.audience !== 'public' || isNonCountableAudio) return;
-    const key = post.id;
+    const postId = post.id;
     let cancelled = false;
     const recordView = (user: typeof auth.currentUser) => {
-      if (cancelled || !user || openedViewIdsRef.current.has(key)) return;
-      openedViewIdsRef.current.add(key);
+      if (cancelled || !user) return;
+      const viewerKey = postId + ':' + user.uid;
+      if (openedViewIdsRef.current.has(viewerKey)) return;
+      openedViewIdsRef.current.add(viewerKey);
       const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
-      void callable(isVideo ? { postId: key } : { postId: key, visibleSeconds: 0 })
+      void callable(isVideo ? { postId } : { postId, visibleSeconds: 0 })
         .then(response => {
           if (cancelled) return;
           const data = response.data as { views?: number };
-          if (typeof data.views === 'number') window.dispatchEvent(new CustomEvent('nexora-post-views-updated', { detail: { postId: key, views: data.views } }));
+          if (typeof data.views === 'number') window.dispatchEvent(new CustomEvent('nexora-post-views-updated', { detail: { postId, views: data.views } }));
         })
         .catch((error: unknown) => {
-          openedViewIdsRef.current.delete(key);
+          openedViewIdsRef.current.delete(viewerKey);
           const code = (error as { code?: unknown } | null)?.code;
-          console.warn('[NEXORA] Post view was not recorded', { postId: key, code: typeof code === 'string' ? code : 'unknown' });
+          console.warn('[NEXORA] Post view was not recorded', { postId, code: typeof code === 'string' ? code : 'unknown' });
         });
     };
     if (auth.currentUser) recordView(auth.currentUser);
