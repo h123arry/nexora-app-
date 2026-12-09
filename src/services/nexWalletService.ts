@@ -15,6 +15,7 @@ export interface NexWalletTransaction {
 export interface NexWalletSnapshot {
   currency: 'NEX';
   availableBalance: number;
+  unlimitedGiftSpending?: boolean;
   lifetimeCredited: number;
   lifetimeDebited: number;
   transactions: NexWalletTransaction[];
