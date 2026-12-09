@@ -583,7 +583,9 @@ service cloud.firestore {
           && request.resource.data.postId == postId
           && request.resource.data.createdAt == request.time
           && exists(/databases/$(database)/documents/posts/$(postId))
-          && publicPost(get(/databases/$(database)/documents/posts/$(postId)).data);
+          && publicPost(get(/databases/$(database)/documents/posts/$(postId)).data)
+        && get(/databases/$(database)/documents/posts/$(postId)).data.get('isArchived', false) != true
+        && get(/databases/$(database)/documents/posts/$(postId)).data.get('isDraft', false) != true;
         allow update: if false;
         allow delete: if owner(userId);
       }
