@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Compass, Flame, Home, Users, X } from "lucide-re
 interface OnboardingTourProps {
   onClose: () => void;
   onStartFirstTask?: () => void;
+  onInterestSelected?: (interest: string) => void;
   onNavigateToSection?: (section: string) => void;
 }
 
@@ -48,7 +49,7 @@ export default function OnboardingTour({ onClose, onStartFirstTask, onNavigateTo
           {lesson.id === "places" && <div className="mt-5 flex flex-wrap gap-2">{["Explore", "World Pulse", "Communities", "Live"].map((label, index) => <button key={label} type="button" onClick={() => onNavigateToSection?.(["explore", "pulse", "communities", "live"][index])} className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-zinc-300 transition hover:border-violet-400/40 hover:text-white">{label}</button>)}</div>}
           <div className="mt-8 flex items-center gap-3">
             {step > 0 && <button type="button" onClick={() => setStep(value => value - 1)} className="rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-zinc-300 transition hover:bg-white/5"><ArrowLeft className="h-4 w-4" /></button>}
-            <button type="button" onClick={() => step < lessons.length - 1 ? setStep(value => value + 1) : (onStartFirstTask ? onStartFirstTask() : finish())} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3.5 text-sm font-bold text-white transition hover:bg-violet-500">{step < lessons.length - 1 ? "Next" : "Start exploring"} <ArrowRight className="h-4 w-4" /></button>
+            <button type="button" onClick={() => step < lessons.length - 1 ? setStep(value => value + 1) : finish()} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3.5 text-sm font-bold text-white transition hover:bg-violet-500">{step < lessons.length - 1 ? "Next" : "Start exploring"} <ArrowRight className="h-4 w-4" /></button>
           </div>
           <button type="button" onClick={finish} className="mt-3 w-full py-2 text-xs font-semibold text-zinc-500 transition hover:text-white">Skip tutorial</button>
         </motion.section>
