@@ -4,7 +4,7 @@ import { getFirebaseAdminApp, resolveFirestoreDatabaseId } from './runtimeConfig
 import { assertCallableSessionActive } from './callableSession.js';
 import { hasUnlimitedGiftTestingAccess } from './giftTestingAccess.js';
 import { findNexoraGift } from './giftCatalogPolicy.js';
-import { validateGiftDeliveryInput, giftDeliveryReferences, isLiveGiftDeliveryEnabled } from './giftDeliveryPolicy.js';
+import { validateGiftDeliveryInput, giftDeliveryReferences, isLiveGiftDeliveryEnabled, isEligiblePublicPostGift } from './giftDeliveryPolicy.js';
 import { applyNexBalanceEntries, buildNexTransferEntries } from './nexLedgerPolicy.js';
 import { assessGiftRisk } from './giftEconomyPolicy.js';
 
@@ -44,6 +44,8 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
   const senderHistoryRef = senderWalletRef.collection('transactions').doc(transactionId);
   const escrowHistoryRef = escrowWalletRef.collection('transactions').doc(transactionId);
   const eventRef = db.collection('giftDeliveryEvents').doc(transactionId);
+  const postRef = input.contextType === 'post' ? db.collection('posts').doc(input.contextId) : null;
+  const postGiftEventRef = postRef ? postRef.collection('giftEvents').doc(transactionId) : null;
   const galleryRef = db.collection('users').doc(input.recipientId).collection('giftGallery').doc(transactionId);
   const notificationRef = db.collection('users').doc(input.recipientId).collection('notifications').doc(`gift_${transactionId}`);
   const earningRef = db.collection('creatorEarnings').doc(transactionId);
@@ -54,13 +56,14 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
       const activeCompetitionQuery = input.contextType === 'live'
         ? db.collection('giftCompetitions').where('liveSessionId', '==', input.contextId).where('status', 'in', ['scheduled', 'active']).where('startsAt', '<=', Timestamp.now()).where('endsAt', '>', Timestamp.now()).limit(1)
         : null;
-      const [prior, senderWallet, escrowWallet, senderProfile, recipientProfile, senderStatus, recipientStatus, liveSession, recentSenderGifts, competitions] = await Promise.all([
+      const [prior, senderWallet, escrowWallet, senderProfile, recipientProfile, senderStatus, recipientStatus, liveSession, recentSenderGifts, competitions, postSnapshot] = await Promise.all([
         tx.get(requestRef), tx.get(senderWalletRef), tx.get(escrowWalletRef),
         tx.get(db.collection('users').doc(senderId)), tx.get(db.collection('users').doc(input.recipientId)),
         tx.get(db.collection('accountStatus').doc(senderId)), tx.get(db.collection('accountStatus').doc(input.recipientId)),
         input.contextType === 'live' ? tx.get(db.collection('liveSessions').doc(input.contextId)) : Promise.resolve(null),
         tx.get(recentSenderGiftsQuery),
         activeCompetitionQuery ? tx.get(activeCompetitionQuery) : Promise.resolve(null),
+        postRef ? tx.get(postRef) : Promise.resolve(null),
       ]);
       if (prior.exists) {
         const previous = prior.data() || {};
@@ -72,6 +75,16 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
         return { giftId: transactionId, replayed: true, status: 'delivered' as const, units, currency: 'NEX' as const, testOnly: previous.testOnly === true };
       }
       if (!senderProfile.exists || !recipientProfile.exists) throw new HttpsError('not-found', 'The sender or creator account could not be found.');
+      if (input.contextType === 'post') {
+        const post = postSnapshot?.data() || {};
+        const creatorId = typeof post.userId === 'string' ? post.userId : post.authorId;
+        if (!isEligiblePublicPostGift({
+          exists: Boolean(postSnapshot?.exists), creatorId, recipientId: input.recipientId,
+          audience: post.audience, isArchived: post.isArchived, isDraft: post.isDraft,
+        })) {
+          throw new HttpsError('not-found', 'This public post is unavailable for gifting.');
+        }
+      }
       const blocked = (snapshot: DocumentSnapshot) => {
         const status = snapshot.data() || {};
         return status.suspended === true || status.giftingRestricted === true;
@@ -84,6 +97,13 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
           throw new HttpsError('failed-precondition', 'This creator is not currently live in that session.');
         }
         if (!isLiveGiftDeliveryEnabled(session)) throw new HttpsError('failed-precondition', 'Gifting is disabled for this live room.');
+      }
+      if (input.contextType === 'post' && postRef && postSnapshot?.exists) {
+        tx.update(postRef, {
+          giftCount: FieldValue.increment(input.quantity),
+          ...(!testOnly ? { giftNexTotal: FieldValue.increment(units) } : {}),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
       }
       if (input.contextType === 'live' && liveSession?.exists) {
         tx.update(liveSession.ref, {
@@ -183,8 +203,8 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
         timestamp: new Date().toISOString(),
         isRead: false,
         category: 'creator',
-        actionText: 'View profile',
-        actionType: 'view_profile',
+        actionText: input.contextType === 'post' ? 'View post' : 'View profile',
+        actionType: input.contextType === 'post' ? 'view_post' : 'view_profile',
       });
       if (input.contextType === 'live') {
         tx.create(eventRef, {
@@ -193,6 +213,14 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
           giftId: gift.id, giftName: gift.name, giftImage: gift.image,
           animation: gift.animation, rarity: gift.rarity, quantity: input.quantity,
           totalNex: units, testOnly, createdAt: now, status: 'queued',
+        });
+      }
+      if (input.contextType === 'post' && postGiftEventRef) {
+        tx.create(postGiftEventRef, {
+          transactionId, postId: input.contextId, creatorId: input.recipientId,
+          senderId, senderName, giftId: gift.id, giftName: gift.name,
+          image: gift.image, rarity: gift.rarity, animation: gift.animation,
+          quantity: input.quantity, testOnly, createdAt: now,
         });
       }
       if (testOnly) tx.create(db.collection('giftTestingEvents').doc(transactionId), { transactionId, actorId: senderId, recipientId: input.recipientId, giftId: gift.id, units, quantity: input.quantity, action: 'creator_gift_delivery', createdAt: now });
