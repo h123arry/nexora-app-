@@ -73,7 +73,7 @@ export interface GiftInventoryItem {
 
 export async function purchaseNexGift(giftId: string, idempotencyKey: string) {
   const call = httpsCallable<{ giftId: string; idempotencyKey: string }, {
-    giftId: string; quantity: number; replayed: boolean; status: 'owned';
+    giftId: string; quantity: number; replayed: boolean; status: 'owned'; testOnly?: boolean;
   }>(functions, 'purchaseNexGift');
   return (await call({ giftId, idempotencyKey })).data;
 }
