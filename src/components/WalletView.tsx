@@ -79,8 +79,8 @@ export default function WalletView({ currentUser }: WalletViewProps) {
       <section className="grid gap-4 sm:grid-cols-2" aria-label="Current balances">
         <article className="rounded-2xl border border-[var(--nx-edge)] bg-[var(--nx-surface)] p-5 text-left">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--nx-muted)]"><Coins className="h-4 w-4 text-[var(--nx-violet-bright)]" aria-hidden="true" />Nex Coin balance</h2>
-          <p className="mt-5 text-3xl font-bold tracking-tight text-white">{loading ? '…' : visibleSnapshot ? formatUnits(visibleSnapshot.availableBalance) : '—'}<span className="ml-2 text-base text-[var(--nx-muted)]">NEX</span></p>
-          <p className="mt-2 text-xs text-[var(--nx-muted)]">Available to spend</p>
+          <p className="mt-5 text-3xl font-bold tracking-tight text-white">{loading ? '…' : visibleSnapshot?.unlimitedGiftSpending ? 'Unlimited' : visibleSnapshot ? formatUnits(visibleSnapshot.availableBalance) : '—'}<span className="ml-2 text-base text-[var(--nx-muted)]">{visibleSnapshot?.unlimitedGiftSpending ? 'Gift testing' : 'NEX'}</span></p>
+          <p className="mt-2 text-xs text-[var(--nx-muted)]">{visibleSnapshot?.unlimitedGiftSpending ? 'Founder QA access: unlimited GiftVerse purchases and sending. Your real NEX ledger is unchanged.' : 'Available to spend'}</p>
         </article>
         <article className="rounded-2xl border border-[var(--nx-edge)] bg-[var(--nx-surface)] p-5 text-left">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--nx-muted)]"><Zap className="h-4 w-4 text-[var(--nx-violet-bright)]" aria-hidden="true" />Sparks</h2>
