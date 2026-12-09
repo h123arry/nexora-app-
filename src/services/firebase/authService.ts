@@ -390,6 +390,8 @@ export class AuthService {
       const identityUpdates: Partial<User> = {};
       if (userProfile.name !== fullName.trim()) identityUpdates.name = fullName.trim();
       if (userProfile.username !== cleanUsername) identityUpdates.username = cleanUsername;
+      if (privateAccountDetails.dateOfBirth && userProfile.dateOfBirth !== privateAccountDetails.dateOfBirth) identityUpdates.dateOfBirth = privateAccountDetails.dateOfBirth;
+      if (privateAccountDetails.phone?.trim() && userProfile.phone !== privateAccountDetails.phone.trim()) identityUpdates.phone = privateAccountDetails.phone.trim();
       if (Object.keys(identityUpdates).length) {
         await ProfileService.updateProfile(fbUser.uid, identityUpdates);
         userProfile = { ...userProfile, ...identityUpdates };
