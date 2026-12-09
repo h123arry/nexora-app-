@@ -9,7 +9,8 @@ export interface CreatorGiftEarning {
   grossNex: number;
   creatorShareNex: number | null;
   platformShareNex: number | null;
-  status: 'pending_review' | 'available' | 'reversed' | 'refunded' | string;
+  status: 'pending_review' | 'available' | 'reversed' | 'refunded' | 'test_only' | string;
+  testOnly?: boolean;
   createdAt: string | null;
   settledAt: string | null;
 }
