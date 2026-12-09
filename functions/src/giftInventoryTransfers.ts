@@ -60,7 +60,7 @@ export const transferOwnedNexGift = onCall({ maxInstances: 20 }, async request =
           || previous.contextType !== input.contextType || previous.contextId !== input.contextId) {
           throw new HttpsError('already-exists', 'This request key was already used for a different gift.');
         }
-        return { transactionId, giftId: gift.id, quantity: input.quantity, replayed: true, status: 'delivered' as const };
+        return { transactionId, giftId: gift.id, quantity: input.quantity, replayed: true, status: 'delivered' as const, testOnly: previous.testOnly === true };
       }
 
       if (!senderProfile.exists || !recipientProfile.exists) throw new HttpsError('not-found', 'The sender or recipient account could not be found.');
@@ -122,7 +122,7 @@ export const transferOwnedNexGift = onCall({ maxInstances: 20 }, async request =
       tx.create(requestRef, {
         transactionId, senderId, recipientId: input.recipientId, giftId: gift.id,
         quantity: input.quantity, contextType: input.contextType, contextId: input.contextId,
-        status: 'delivered', createdAt: now,
+        status: 'delivered', testOnly, createdAt: now,
       });
       tx.create(transferRef, {
         transactionId, senderId, recipientId: input.recipientId, giftId: gift.id,
@@ -148,11 +148,11 @@ export const transferOwnedNexGift = onCall({ maxInstances: 20 }, async request =
           recipientId: input.recipientId, senderId, senderName, creatorName: recipientName,
           giftId: gift.id, giftName: gift.name, giftImage: gift.image,
           animation: gift.animation, rarity: gift.rarity, quantity: input.quantity,
-          totalNex: 0, createdAt: now, status: 'queued', transferType: 'owned_inventory',
+          totalNex: 0, testOnly, createdAt: now, status: 'queued', transferType: 'owned_inventory',
         });
       }
 
-      return { transactionId, giftId: gift.id, quantity: input.quantity, replayed: false, status: 'delivered' as const };
+      return { transactionId, giftId: gift.id, quantity: input.quantity, replayed: false, status: 'delivered' as const, testOnly };
     });
   } catch (error) {
     if (error instanceof HttpsError) throw error;
