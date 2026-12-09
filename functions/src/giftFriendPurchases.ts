@@ -74,7 +74,7 @@ export const buyNexGiftForFriend = onCall({ maxInstances: 20 }, async request =>
         if (previous.senderId !== senderId || previous.recipientId !== recipientId || previous.giftId !== gift.id) {
           throw new HttpsError('already-exists', 'This purchase key was already used for another gift.');
         }
-        return { transactionId, giftId: gift.id, quantity: safeUnits(inventory.data()?.quantity, 'Gift quantity'), replayed: true, status: 'added_to_friend_collection' as const };
+        return { transactionId, giftId: gift.id, quantity: safeUnits(inventory.data()?.quantity, 'Gift quantity'), replayed: true, status: 'added_to_friend_collection' as const, testOnly: previous.testOnly === true };
       }
       if (!senderProfile.exists || !recipientProfile.exists) {
         throw new HttpsError('not-found', 'We could not find that NEXORA member.');
