@@ -149,7 +149,11 @@ export default function ImmersiveVideoViewer({
           const data = response.data as { views?: number };
           if (typeof data.views === 'number') window.dispatchEvent(new CustomEvent('nexora-post-views-updated', { detail: { postId: key, views: data.views } }));
         })
-        .catch(() => { openedViewIdsRef.current.delete(key); });
+        .catch((error: unknown) => {
+          openedViewIdsRef.current.delete(key);
+          const code = (error as { code?: unknown } | null)?.code;
+          console.warn('[NEXORA] Post view was not recorded', { postId: key, code: typeof code === 'string' ? code : 'unknown' });
+        });
     };
     if (auth.currentUser) recordView(auth.currentUser);
     const unsubscribe = onAuthStateChanged(auth, recordView);
