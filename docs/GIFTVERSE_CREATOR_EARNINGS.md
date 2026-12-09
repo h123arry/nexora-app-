@@ -26,7 +26,7 @@ NEX is the internal NEXORA wallet unit. This phase settles creator earnings in N
 
 A single explicitly allowlisted founder account has a server-side GiftVerse QA entitlement. It can buy catalogue items, buy collection gifts for friends, and deliver creator gifts without debiting a real NEX wallet. These QA actions are written to a separate `giftTestingEvents` / `giftTestingRequests` trail and do not create spendable ledger credits or debits.
 
-Creator-facing QA deliveries still create the recipient's normal gift gallery entry, notification, and live arrival event so the end-to-end presentation can be tested. Their earning record is tagged `testOnly: true` with status `test_only`; it is excluded from creator financial analytics, finance review, competitions, wallet balances, settlement, and all withdrawals. The entitlement does not grant finance-admin access or general wallet privileges. Other users continue through the normal server-priced NEX ledger path.
+Creator-facing QA deliveries still create the recipient's normal gift gallery entry, notification, and live arrival event so the end-to-end presentation can be tested. Their earning record is tagged `testOnly: true` with status `test_only`; it is excluded from creator financial analytics, finance review, competitions, wallet balances, settlement, and withdrawals under the current test-only policy. A future financial launch can introduce an explicit, audited migration if these test gifts are approved for conversion. The entitlement does not grant finance-admin access or general wallet privileges. Other users continue through the normal server-priced NEX ledger path.
 
 ## Security and operations
 
