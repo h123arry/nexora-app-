@@ -58,7 +58,7 @@ export const purchaseNexGift = onCall({ maxInstances: 20 }, async request => {
         if (data.uid !== uid || data.giftId !== gift.id) {
           throw new HttpsError('already-exists', 'This purchase key was already used.');
         }
-        return { giftId: gift.id, quantity: Number(inventory.data()?.quantity || 1), replayed: true, status: 'owned' as const };
+        return { giftId: gift.id, quantity: Number(inventory.data()?.quantity || 1), replayed: true, status: 'owned' as const, testOnly: data.testOnly === true };
       }
       const oldQuantity = inventory.data()?.quantity ?? 0;
       if (!Number.isSafeInteger(oldQuantity) || oldQuantity < 0 || oldQuantity >= Number.MAX_SAFE_INTEGER) {
