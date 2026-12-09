@@ -76,6 +76,7 @@ export const getCreatorGiftAnalytics = onCall({ maxInstances: 10 }, async reques
     let grossNex = 0, creatorShareNex = 0, gifts = 0, settledGifts = 0;
     for (const doc of snapshot.docs) {
       const row = doc.data();
+      if (row.testOnly === true || row.status === 'test_only') continue;
       const day = row.createdAt?.toDate?.()?.toISOString?.().slice(0, 10);
       if (!day || !Number.isSafeInteger(row.grossNex) || row.grossNex < 0) continue;
       const current = daily.get(day) || { grossNex: 0, creatorShareNex: 0, gifts: 0, settledGifts: 0 };
@@ -138,7 +139,7 @@ export const getGiftCompetitionLeaderboard = onCall({ maxInstances: 10 }, async 
   const totals = new Map<string, number>();
   for (const item of snapshot.docs) {
     const row = item.data();
-    if (typeof row.creatorId === 'string' && Number.isSafeInteger(row.grossNex) && row.grossNex > 0) totals.set(row.creatorId, (totals.get(row.creatorId) || 0) + row.grossNex);
+    if (row.testOnly !== true && row.status !== 'test_only' && typeof row.creatorId === 'string' && Number.isSafeInteger(row.grossNex) && row.grossNex > 0) totals.set(row.creatorId, (totals.get(row.creatorId) || 0) + row.grossNex);
   }
   return { competitionId, currency: 'NEX' as const, leaderboard: [...totals.entries()].sort((a,b) => b[1]-a[1]).slice(0,50).map(([creatorId,grossNex], index) => ({ rank:index+1, creatorId, grossNex })) };
 });
