@@ -11,6 +11,7 @@ interface GalleryGift {
   rarity?: string;
   quantity?: number;
   senderName?: string;
+  testOnly?: boolean;
 }
 function GiftGrid({ gifts, received = false }: { gifts: Array<GiftInventoryItem | GalleryGift>; received?: boolean }) {
   if (!gifts.length) return null;
@@ -23,6 +24,7 @@ function GiftGrid({ gifts, received = false }: { gifts: Array<GiftInventoryItem 
         <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-[radial-gradient(circle,rgba(124,58,237,.24),transparent_72%)] p-4">
           {image?.startsWith('/giftverse/gifts/') ? <img src={image} alt={name || 'NEXORA gift'} loading="lazy" decoding="async" className="h-full w-full object-contain transition-transform duration-500 hover:scale-105"/> : <Gift className="h-10 w-10 text-violet-300/60" aria-hidden="true"/>}
           <span className="absolute right-2 top-2 rounded-full border border-violet-300/25 bg-black/65 px-2 py-1 text-[10px] font-bold text-violet-100">×{quantity}</span>
+          {'testOnly' in gift && gift.testOnly === true && <span className="absolute bottom-2 left-2 rounded-full border border-amber-300/30 bg-black/75 px-2 py-1 text-[9px] font-bold text-amber-100">QA · non-withdrawable</span>}
         </div>
         <div className="p-3">
           <p className="truncate text-xs font-bold text-white">{name || 'Gift details unavailable'}</p>
