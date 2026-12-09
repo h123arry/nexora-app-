@@ -37,6 +37,7 @@ import { buildPostAnalytics } from '../services/analytics/postAnalytics';
 import { httpsCallable } from 'firebase/functions';
 import { onAuthStateChanged } from 'firebase/auth';
 import { functions } from '../lib/firebase';
+const GiftVerseView = React.lazy(() => import('./GiftVerseView'));
 
 // Interface extensions for threaded comments and advanced posts
 interface ThreadReply {
@@ -241,6 +242,29 @@ export default function FeedView({
   const reduceMotion = useReducedMotion();
   // Database states
   const [localPosts, setLocalPosts] = useState<RefactoredPost[]>([]);
+  const [giftPostTarget, setGiftPostTarget] = useState<Post | null>(null);
+
+  useEffect(() => {
+    const handlePostGiftDelivered = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId?: string; quantity?: number }>).detail;
+      if (!detail?.postId) return;
+      const quantity = Number.isSafeInteger(detail.quantity) && (detail.quantity as number) > 0 ? detail.quantity as number : 1;
+      setLocalPosts(previous => previous.map(post => post.id === detail.postId
+        ? { ...post, giftCount: (post.giftCount || 0) + quantity }
+        : post));
+    };
+    window.addEventListener('nexora-post-gift-delivered', handlePostGiftDelivered);
+    return () => window.removeEventListener('nexora-post-gift-delivered', handlePostGiftDelivered);
+  }, []);
+
+  const handleGiftPost = (post: Post) => {
+    if (!currentUser?.id || currentUser.id === 'public_explore_session') {
+      onRequireAuth?.();
+      return;
+    }
+    if (post.audience !== 'public' || !post.userId || post.userId === currentUser.id) return;
+    setGiftPostTarget(post);
+  };
   const [feedTab, setFeedTab] = useState<'posts' | 'following' | 'friends' | 'trending' | 'reels'>(() => {
     const saved = readUserScopedJson<string | null>(localStorage, 'nexora_feed_tab', currentUser.id, null);
     if (!saved || ['communities', 'polls', 'contributions', 'broadcast', 'pulse', 'for_you', 'forYou', 'local'].includes(saved)) return 'posts';
@@ -2540,6 +2564,7 @@ export default function FeedView({
                 onSpark={handleSpark}
                 onSave={handleSave}
                 onSharePost={onSharePost}
+                onGiftPost={handleGiftPost}
                 onRepostPost={onRepostPost}
                 onQuotePost={postId => { const target = localPosts.find(post => post.id === postId); if (target) { setQuoteTargetPost(target); setQuoteDraft(''); } }}
                 onVotePoll={handleVotePoll}
@@ -3698,6 +3723,22 @@ export default function FeedView({
           </div>
         )}
       </AnimatePresence>
+
+      {giftPostTarget && (
+        <div className="fixed inset-0 z-[160] overflow-y-auto bg-black/90 backdrop-blur-md">
+          <div className="sticky top-0 z-[170] flex justify-end border-b border-white/10 bg-[#090714]/95 p-3">
+            <button type="button" onClick={() => setGiftPostTarget(null)} className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-white">Close GiftVerse</button>
+          </div>
+          <React.Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-sm text-violet-200">Opening GiftVerse…</div>}>
+            <GiftVerseView
+              isLoggedIn={Boolean(currentUser?.id && currentUser.id !== 'public_explore_session')}
+              recipientId={giftPostTarget.userId}
+              deliveryContext="post"
+              deliveryContextId={giftPostTarget.id}
+            />
+          </React.Suspense>
+        </div>
+      )}
 
       {/* 12. UNDO FLOATING SNACKBAR (For reversing recommendation actions) */}
       <AnimatePresence>
