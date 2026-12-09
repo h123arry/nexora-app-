@@ -2,6 +2,7 @@ import { FieldValue, Timestamp, getFirestore, type DocumentSnapshot } from 'fire
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getFirebaseAdminApp, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import { assertCallableSessionActive } from './callableSession.js';
+import { hasUnlimitedGiftTestingAccess } from './giftTestingAccess.js';
 import { findNexoraGift } from './giftCatalogPolicy.js';
 import { validateGiftDeliveryInput, giftDeliveryReferences, isLiveGiftDeliveryEnabled } from './giftDeliveryPolicy.js';
 import { applyNexBalanceEntries, buildNexTransferEntries } from './nexLedgerPolicy.js';
@@ -19,6 +20,7 @@ function counter(value: unknown): number {
 export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
   if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in before sending a gift.');
   const senderId = request.auth.uid;
+  const testOnly = hasUnlimitedGiftTestingAccess(senderId);
   await assertCallableSessionActive(db, senderId, request.auth.token?.auth_time);
   let input;
   try { input = validateGiftDeliveryInput(request.data); }
@@ -35,7 +37,7 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
   const { transactionId, requestId } = giftDeliveryReferences(senderId, input.idempotencyKey);
   const senderWalletRef = db.collection('nexWallets').doc(senderId);
   const escrowWalletRef = db.collection('nexWallets').doc(ESCROW_ACCOUNT);
-  const requestRef = db.collection('nexLedgerRequests').doc(requestId);
+  const requestRef = db.collection(testOnly ? 'giftTestingRequests' : 'nexLedgerRequests').doc(requestId);
   const ledgerTransactionRef = db.collection('nexLedgerTransactions').doc(transactionId);
   const debitRef = db.collection('nexLedgerEntries').doc(transactionId + ':debit');
   const creditRef = db.collection('nexLedgerEntries').doc(transactionId + ':credit');
@@ -90,46 +92,49 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
       const escrowData = escrowWallet.data() || {};
       const senderBalance = counter(senderData.availableBalance);
       const escrowBalance = counter(escrowData.availableBalance);
-      if (senderBalance < units) throw new HttpsError('failed-precondition', 'Your NEX balance is too low for this gift.');
-      const entries = buildNexTransferEntries({
-        fromAccountId: senderId, toAccountId: ESCROW_ACCOUNT, units,
-        transactionId, idempotencyKey: requestId,
-      });
-      const nextSenderBalance = applyNexBalanceEntries(senderBalance, entries, senderId);
-      const nextEscrowBalance = applyNexBalanceEntries(escrowBalance, entries, ESCROW_ACCOUNT);
       const senderCredited = counter(senderData.lifetimeCredited);
       const senderDebited = counter(senderData.lifetimeDebited);
       const escrowCredited = counter(escrowData.lifetimeCredited);
       const escrowDebited = counter(escrowData.lifetimeDebited);
-      if (senderDebited > Number.MAX_SAFE_INTEGER - units || escrowCredited > Number.MAX_SAFE_INTEGER - units) {
+      const entries = testOnly ? null : buildNexTransferEntries({
+        fromAccountId: senderId, toAccountId: ESCROW_ACCOUNT, units,
+        transactionId, idempotencyKey: requestId,
+      });
+      if (!testOnly && senderBalance < units) throw new HttpsError('failed-precondition', 'Your NEX balance is too low for this gift.');
+      const nextSenderBalance = entries ? applyNexBalanceEntries(senderBalance, entries, senderId) : senderBalance;
+      const nextEscrowBalance = entries ? applyNexBalanceEntries(escrowBalance, entries, ESCROW_ACCOUNT) : escrowBalance;
+      if (!testOnly && (senderDebited > Number.MAX_SAFE_INTEGER - units || escrowCredited > Number.MAX_SAFE_INTEGER - units)) {
         throw new HttpsError('failed-precondition', 'Wallet lifetime totals are at their safe limit.');
       }
       const now = FieldValue.serverTimestamp();
       const senderName = String(senderProfile.data()?.username || senderProfile.data()?.name || 'NEXORA creator').slice(0, 80);
       const creatorName = String(recipientProfile.data()?.username || recipientProfile.data()?.name || 'Creator').slice(0, 80);
       const common = {
-        transactionId, idempotencyKey: requestId, units, currency: 'NEX', type: 'gift_send',
+        transactionId, idempotencyKey: requestId, units, currency: 'NEX', type: testOnly ? 'gift_test_send' : 'gift_send',
         description: 'GIFTVERSE: ' + gift.name, actorId: senderId, status: 'posted', createdAt: now,
+        ...(testOnly ? { testOnly: true } : {}),
       };
-      tx.set(senderWalletRef, {
-        currency: 'NEX', availableBalance: nextSenderBalance, lifetimeCredited: senderCredited,
-        lifetimeDebited: senderDebited + units, schemaVersion: 1,
-        createdAt: senderData.createdAt || now, updatedAt: now,
-      }, { merge: true });
-      tx.set(escrowWalletRef, {
-        currency: 'NEX', availableBalance: nextEscrowBalance, lifetimeCredited: escrowCredited + units,
-        lifetimeDebited: escrowDebited, schemaVersion: 1,
-        createdAt: escrowData.createdAt || now, updatedAt: now,
-      }, { merge: true });
-      tx.create(debitRef, { ...common, ...entries[0] });
-      tx.create(creditRef, { ...common, ...entries[1] });
-      tx.create(ledgerTransactionRef, { ...common, fromAccountId: senderId, toAccountId: ESCROW_ACCOUNT, entryIds: [entries[0].entryId, entries[1].entryId] });
+      if (entries) {
+        tx.set(senderWalletRef, {
+          currency: 'NEX', availableBalance: nextSenderBalance, lifetimeCredited: senderCredited,
+          lifetimeDebited: senderDebited + units, schemaVersion: 1,
+          createdAt: senderData.createdAt || now, updatedAt: now,
+        }, { merge: true });
+        tx.set(escrowWalletRef, {
+          currency: 'NEX', availableBalance: nextEscrowBalance, lifetimeCredited: escrowCredited + units,
+          lifetimeDebited: escrowDebited, schemaVersion: 1,
+          createdAt: escrowData.createdAt || now, updatedAt: now,
+        }, { merge: true });
+        tx.create(debitRef, { ...common, ...entries[0] });
+        tx.create(creditRef, { ...common, ...entries[1] });
+        tx.create(ledgerTransactionRef, { ...common, fromAccountId: senderId, toAccountId: ESCROW_ACCOUNT, entryIds: [entries[0].entryId, entries[1].entryId] });
+        tx.create(senderHistoryRef, { ...common, direction: 'debit', balanceAfter: nextSenderBalance, counterpartyAccountId: ESCROW_ACCOUNT });
+        tx.create(escrowHistoryRef, { ...common, direction: 'credit', balanceAfter: nextEscrowBalance, counterpartyAccountId: senderId });
+      }
       tx.create(requestRef, {
         transactionId, senderId, recipientId: input.recipientId, giftId: gift.id,
-        quantity: input.quantity, contextType: input.contextType, contextId: input.contextId, units, createdAt: now,
+        quantity: input.quantity, contextType: input.contextType, contextId: input.contextId, units, testOnly, createdAt: now,
       });
-      tx.create(senderHistoryRef, { ...common, direction: 'debit', balanceAfter: nextSenderBalance, counterpartyAccountId: ESCROW_ACCOUNT });
-      tx.create(escrowHistoryRef, { ...common, direction: 'credit', balanceAfter: nextEscrowBalance, counterpartyAccountId: senderId });
       const recentRows = recentSenderGifts.docs.map(item => item.data());
       const accountCreatedAt = senderProfile.data()?.createdAt?.toDate?.()?.getTime?.();
       const senderAccountAgeDays = Number.isFinite(accountCreatedAt) ? Math.max(0, (Date.now() - accountCreatedAt) / 86400000) : null;
@@ -142,7 +147,7 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
       const activeCompetition = competitions && !competitions.empty ? competitions.docs[0] : null;
       tx.create(earningRef, {
         creatorId: input.recipientId, senderId, giftId: gift.id, giftName: gift.name,
-        quantity: input.quantity, grossNex: units, status: 'pending_review',
+        quantity: input.quantity, grossNex: units, status: testOnly ? 'test_only' : 'pending_review', testOnly,
         riskScore: risk.score, riskTier: risk.tier, riskReasons: risk.reasons,
         ...(activeCompetition ? { competitionId: activeCompetition.id } : {}),
         source: 'giftverse', createdAt: now, updatedAt: now,
@@ -150,7 +155,7 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
       tx.create(db.collection('giftRiskSignals').doc(transactionId), {
         transactionId, senderId, creatorId: input.recipientId, grossNex: units,
         score: risk.score, tier: risk.tier, reasons: risk.reasons,
-        disposition: risk.tier === 'low' ? 'auto_cleared' : 'review_only', createdAt: now,
+        disposition: testOnly ? 'test_only' : risk.tier === 'low' ? 'auto_cleared' : 'review_only', testOnly, createdAt: now,
       });
       if (activeCompetition) tx.create(db.collection('giftCompetitionContributions').doc(transactionId), {
         competitionId: activeCompetition.id, transactionId, creatorId: input.recipientId,
@@ -160,7 +165,7 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
         giftId: gift.id, giftName: gift.name, image: gift.image, rarity: gift.rarity,
         animation: gift.animation, quantity: input.quantity, senderId, senderName,
         creatorId: input.recipientId, contextType: input.contextType,
-        contextId: input.contextId, transactionId, receivedAt: now,
+        contextId: input.contextId, transactionId, testOnly, receivedAt: now,
       });
       tx.create(notificationRef, {
         id: notificationRef.id,
@@ -170,7 +175,7 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
         actorName: String(senderProfile.data()?.name || senderName).slice(0, 100),
         avatar: typeof senderProfile.data()?.avatar === 'string' ? String(senderProfile.data()?.avatar).slice(0, 1000) : '',
         targetId: input.contextId,
-        content: `sent you ${input.quantity} × ${gift.name} (${units} NEX).`,
+        content: `sent you ${input.quantity} × ${gift.name}${testOnly ? ' (test gift)' : ` (${units} NEX).`}`,
         timestamp: new Date().toISOString(),
         isRead: false,
         category: 'creator',
@@ -183,10 +188,11 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
           recipientId: input.recipientId, senderId, senderName, creatorName,
           giftId: gift.id, giftName: gift.name, giftImage: gift.image,
           animation: gift.animation, rarity: gift.rarity, quantity: input.quantity,
-          totalNex: units, createdAt: now, status: 'queued',
+          totalNex: units, testOnly, createdAt: now, status: 'queued',
         });
       }
-      return { giftId: transactionId, replayed: false, status: 'delivered' as const, units, currency: 'NEX' as const };
+      if (testOnly) tx.create(db.collection('giftTestingEvents').doc(transactionId), { transactionId, actorId: senderId, recipientId: input.recipientId, giftId: gift.id, units, quantity: input.quantity, action: 'creator_gift_delivery', createdAt: now });
+      return { giftId: transactionId, replayed: false, status: 'delivered' as const, units, currency: 'NEX' as const, testOnly };
     });
   } catch (error) {
     if (error instanceof HttpsError) throw error;
