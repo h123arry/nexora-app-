@@ -191,6 +191,8 @@ export interface Post {
   commentsCount: number;
   shares: number;
   views?: number;
+  giftCount?: number;
+  giftNexTotal?: number;
   saves?: number;
   bookmarksCount?: number;
   likeCount?: number;
