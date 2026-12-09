@@ -22,6 +22,7 @@ import { EmailService } from '../services/firebase/emailService';
 import { SecurityNotificationService } from '../services/firebase/securityNotificationService';
 import { isPhoneAuthAvailable } from '../utils/authMethodAvailability';
 import { uploadMediaFile } from '../services/firebase/storageService';
+import BirthdayWheelPicker from './BirthdayWheelPicker';
 
 const runtimeEnv = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env || {}) as Record<string, string | undefined>;
 const PHONE_AUTH_ENABLED = isPhoneAuthAvailable(runtimeEnv);
@@ -88,6 +89,10 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
   const [signupName, setSignupName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
+  const [signupDateOfBirth, setSignupDateOfBirth] = useState('');
+  const [signupPhone, setSignupPhone] = useState('');
+  const [emailSignupStep, setEmailSignupStep] = useState<'birthday' | 'details'>('birthday');
+  const [isEmailRegistrationFlow, setIsEmailRegistrationFlow] = useState(false);
   const [emailOtpPending, setEmailOtpPending] = useState(false);
   const [emailVerificationCode, setEmailVerificationCode] = useState('');
   const [pendingEmailSignupUser, setPendingEmailSignupUser] = useState<User | null>(null);
@@ -159,7 +164,8 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
   // Clear messages on mode switch
   const switchAuthMode = (mode: 'login' | 'signup' | 'forgot_password') => {
     setAuthMode(mode);
-    setSignupMethod('choose');
+    setSignupMethod(mode === 'signup' ? 'email' : 'choose');
+    if (mode === 'signup') setEmailSignupStep('birthday');
     setErrorMsg('');
     setSuccessMsg('');
     setIsPending(false);
@@ -377,6 +383,19 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
     e.preventDefault();
     setErrorMsg('');
 
+    if (!signupDateOfBirth) {
+      setErrorMsg('Please add your birthday before continuing.');
+      setEmailSignupStep('birthday');
+      return;
+    }
+    const birthDate = new Date(signupDateOfBirth + 'T00:00:00.000Z');
+    const ageCutoff = new Date();
+    ageCutoff.setUTCFullYear(ageCutoff.getUTCFullYear() - 13);
+    if (!Number.isFinite(birthDate.getTime()) || birthDate > ageCutoff) {
+      setErrorMsg('You must be at least 13 years old to create a NEXORA account.');
+      setEmailSignupStep('birthday');
+      return;
+    }
     if (!signupName.trim()) {
       setErrorMsg('Please enter your full name.');
       return;
@@ -406,7 +425,8 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
         cleanEmail,
         signupPassword,
         signupName.trim(),
-        defaultUsername
+        defaultUsername,
+        { dateOfBirth: signupDateOfBirth, phone: signupPhone.trim() || undefined }
       );
       // Keep the created UID/profile and require a real email code before onboarding.
       setPendingEmailSignupUser(res.user);
@@ -443,10 +463,10 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
       setPendingEmailSignupUser(null);
       setIsPending(false);
       setSuccessMsg('');
-      // Email verification completes authentication. The profile was provisioned
-      // during registration, so take the member straight into NEXORA rather
-      // than showing another onboarding step that can look like a cancel gate.
-      onLoginSuccess(verifiedUser);
+      setIsEmailRegistrationFlow(true);
+      setOnboardingUser(verifiedUser);
+      setOnboardingUsername(verifiedUser.username);
+      setOnboardingStep(1);
     } catch (error) {
       setIsPending(false);
       setErrorMsg(error instanceof Error ? error.message : 'NEXORA could not verify that code. Please try again.');
@@ -530,8 +550,15 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
         ...onboardingUser,
         username: reservedUsername
       };
-      setOnboardingUser(updatedUser);
-      setOnboardingStep(2);
+      if (isEmailRegistrationFlow) {
+        await AuthService.updateUserProfile(onboardingUser.id, { username: reservedUsername });
+        localStorage.setItem('nexora_just_signed_up', 'true');
+        setOnboardingUser(null);
+        onLoginSuccess(updatedUser);
+      } else {
+        setOnboardingUser(updatedUser);
+        setOnboardingStep(2);
+      }
     } catch (error: any) {
       setErrorMsg(error?.message || 'That username is no longer available. Please choose another handle.');
     } finally {
@@ -1174,8 +1201,20 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                 </div>
               )}
 
+              {/* Birthday is collected before account credentials. */}
+              {signupMethod === 'email' && !emailOtpPending && emailSignupStep === 'birthday' && (
+                <div className="space-y-5">
+                  <div>
+                    <h2 className="text-xl font-black text-white">When's your birthday?</h2>
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">Your birthday stays private and is never shown on your public profile.</p>
+                  </div>
+                  <BirthdayWheelPicker value={signupDateOfBirth} onChange={setSignupDateOfBirth} />
+                  <button type="button" disabled={!signupDateOfBirth} onClick={() => { setErrorMsg(''); setEmailSignupStep('details'); }} className="w-full rounded-2xl bg-violet-600 py-3.5 text-sm font-bold text-white disabled:opacity-40">Continue <ArrowRight className="ml-2 inline h-4 w-4" /></button>
+                </div>
+              )}
+
               {/* Email Signup Form */}
-              {signupMethod === 'email' && !emailOtpPending && (
+              {signupMethod === 'email' && !emailOtpPending && emailSignupStep === 'details' && (
                 <form onSubmit={handleEmailSignupSubmit} className="space-y-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-zinc-300">Full Name</label>
@@ -1187,6 +1226,11 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                       required
                       className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-2xl text-sm font-medium text-white placeholder-zinc-600 focus:outline-none focus:border-violet-500 transition-all"
                     />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-zinc-300">Phone number <span className="font-normal text-zinc-500">(optional)</span></label>
+                    <input type="tel" autoComplete="tel" value={signupPhone} onChange={(e) => setSignupPhone(e.target.value)} placeholder="+234 800 000 0000" className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm font-medium text-white placeholder-zinc-600 focus:border-violet-500 focus:outline-none" />
                   </div>
 
                   <div className="space-y-1.5">
@@ -1262,7 +1306,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                   <div className="flex gap-2 pt-2">
                     <button
                       type="button"
-                      onClick={() => setSignupMethod('choose')}
+                      onClick={() => setEmailSignupStep('birthday')}
                       className="py-3 px-4 bg-white/5 hover:bg-white/10 text-zinc-300 font-bold rounded-2xl text-xs uppercase tracking-wider transition-all cursor-pointer"
                     >
                       Back
