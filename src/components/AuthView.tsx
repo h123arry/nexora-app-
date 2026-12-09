@@ -420,7 +420,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
       return;
     }
     if (!signupName.trim()) { setErrorMsg('Please enter your display name.'); return; }
-    if (!/^\\S+@\\S+\\.\\S+$/.test(signupEmail.trim())) { setErrorMsg('Please enter a valid email address.'); return; }
+    if (!/^\S+@\S+\.\S+$/.test(signupEmail.trim())) { setErrorMsg('Please enter a valid email address.'); return; }
     if (signupPassword.length < 8) { setErrorMsg('Password must be at least 8 characters long.'); return; }
     if (!acceptedTerms) { setErrorMsg('Please accept Nexora Terms of Service and Privacy Policy.'); return; }
     const suggested = signupEmail.trim().toLowerCase().split('@')[0].replace(/[^a-z0-9_]/g, '').slice(0, 20);
