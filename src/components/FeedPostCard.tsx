@@ -6,7 +6,7 @@ import {
   Zap, Repeat, Quote, MessageCircle, Bookmark, Play, Pause, Volume2, Send, 
   Globe, CheckCircle, MoreHorizontal, EyeOff, FolderPlus, ShieldAlert, 
   Edit2, UserPlus, VolumeX, Pin, BookOpen, Archive, Trash, Sparkles, 
-  BarChart2, Sliders, X, Check, ShieldCheck, Eye
+  BarChart2, Sliders, X, Check, ShieldCheck, Eye, Gift
 } from 'lucide-react';
 import { Post, User } from '../types';
 import NexoraVideoPlayer from './NexoraVideoPlayer';
@@ -36,6 +36,7 @@ interface FeedPostCardProps {
   onSpark: (postId: string) => void;
   onSave: (postId: string) => void;
   onSharePost?: (postId: string) => void;
+  onGiftPost?: (post: Post) => void;
   onRepostPost?: (postId: string) => void | Promise<boolean>;
   onQuotePost?: (postId: string) => void;
   onVotePoll?: (postId: string, optionId: string) => void;
@@ -89,6 +90,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
   onSpark,
   onSave,
   onSharePost,
+  onGiftPost,
   onRepostPost,
   onQuotePost,
   onVotePoll,
@@ -380,6 +382,19 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                       NIDA Diagnostics 🧬
                     </button>
 
+                    {!isOwnPost && post.audience === 'public' && onGiftPost && (
+                      <button
+                        role="menuitem"
+                        onClick={() => {
+                          onGiftPost(post);
+                          setActiveDotsMenuPostId(null);
+                        }}
+                        className="w-full text-left px-3 py-2.5 hover:bg-violet-500/10 text-violet-100 font-semibold flex items-center gap-2 text-xs transition-colors cursor-pointer border-b border-white/5"
+                      >
+                        <Gift className="w-3.5 h-3.5 shrink-0 text-violet-300" />
+                        Send a gift · {post.giftCount || 0}
+                      </button>
+                    )}
                     {isOwnPost && (
                       <button
                       role="menuitem"
