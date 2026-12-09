@@ -154,6 +154,29 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
     }
   }, [onboardingUsername, onboardingUser]);
 
+  // Check real username ownership while the new member edits their handle.
+  useEffect(() => {
+    const clean = signupUsername.trim().toLowerCase();
+    const localStatus = checkUsernameStatus(clean);
+    if (localStatus.status !== 'available') {
+      setSignupUsernameStatus(localStatus);
+      return;
+    }
+    let active = true;
+    setSignupUsernameStatus({ status: 'empty', message: 'Checking username availability…', suggestions: [] });
+    const timer = window.setTimeout(() => {
+      ProfileService.checkUsernameExists(clean).then(taken => {
+        if (!active) return;
+        setSignupUsernameStatus(taken
+          ? { status: 'taken', message: 'This username is already in use. Choose another.', suggestions: [] }
+          : { status: 'available', message: 'Username available ✓', suggestions: [] });
+      }).catch(() => {
+        if (active) setSignupUsernameStatus({ status: 'empty', message: 'Could not check availability. Try again.', suggestions: [] });
+      });
+    }, 300);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [signupUsername]);
+
   // OTP Timer countdown
   useEffect(() => {
     if (otpCountdown > 0) {
@@ -1363,7 +1386,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                     <button type="button" onClick={handleEmailOtpResend} disabled={isPending || otpCountdown > 0} className="text-violet-300 font-bold disabled:text-zinc-500">
                       {otpCountdown > 0 ? `Resend code in ${otpCountdown}s` : 'Resend code'}
                     </button>
-                    <button type="button" onClick={() => { setEmailOtpPending(false); setEmailVerificationCode(''); setSignupMethod('choose'); }} className="text-zinc-400 hover:text-white">
+                    <button type="button" onClick={() => { setEmailOtpPending(false); setEmailVerificationCode(''); setSignupMethod('email'); setEmailSignupStep('username'); }} className="text-zinc-400 hover:text-white">
                       Back
                     </button>
                   </div>
