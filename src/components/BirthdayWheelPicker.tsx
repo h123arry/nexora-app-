@@ -93,9 +93,10 @@ export default function BirthdayWheelPicker({ value, onChange }: BirthdayWheelPi
 
   useEffect(() => {
     if (!touched) return;
-    const date = new Date(Date.UTC(year, month, day + 1));
+    const safeDay = Math.min(day, daysInMonth - 1);
+    const date = new Date(Date.UTC(year, month, safeDay + 1));
     onChange(date.toISOString().slice(0, 10));
-  }, [month, day, year, touched, onChange]);
+  }, [month, day, year, daysInMonth, touched, onChange]);
 
   return (
     <div className="space-y-3">
