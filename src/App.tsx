@@ -403,12 +403,12 @@ export default function App() {
     if (localStorage.getItem('nexora_just_signed_up') !== 'true') return;
     const onboardingKey = 'nexora_onboarding_completed_' + currentUser.id;
     if (localStorage.getItem(onboardingKey) !== 'true') setShowOnboarding(true);
-    localStorage.removeItem('nexora_just_signed_up');
   }, [isLoggedIn, authInitializing, currentUser.id]);
 
   const completeOnboarding = () => {
     const onboardingKey = 'nexora_onboarding_completed_' + (isLoggedIn ? currentUser.id : 'guest');
     localStorage.setItem(onboardingKey, 'true');
+    localStorage.removeItem('nexora_just_signed_up');
     setShowOnboarding(false);
   };
 
