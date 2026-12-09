@@ -23,7 +23,7 @@ export interface SendGiftInput {
   recipientId: string;
   giftId: string;
   quantity?: number;
-  contextType: 'live' | 'profile';
+  contextType: 'live' | 'profile' | 'post';
   contextId: string;
   idempotencyKey: string;
 }
