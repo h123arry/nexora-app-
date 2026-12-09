@@ -86,16 +86,20 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
         if (!isLiveGiftDeliveryEnabled(session)) throw new HttpsError('failed-precondition', 'Gifting is disabled for this live room.');
       }
       if (input.contextType === 'live' && liveSession?.exists) {
-        tx.update(liveSession.ref, { giftCount: FieldValue.increment(input.quantity), giftNexTotal: FieldValue.increment(units), updatedAt: FieldValue.serverTimestamp() });
+        tx.update(liveSession.ref, {
+          giftCount: FieldValue.increment(input.quantity),
+          ...(!testOnly ? { giftNexTotal: FieldValue.increment(units) } : {}),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
       }
       const senderData = senderWallet.data() || {};
       const escrowData = escrowWallet.data() || {};
-      const senderBalance = counter(senderData.availableBalance);
-      const escrowBalance = counter(escrowData.availableBalance);
-      const senderCredited = counter(senderData.lifetimeCredited);
-      const senderDebited = counter(senderData.lifetimeDebited);
-      const escrowCredited = counter(escrowData.lifetimeCredited);
-      const escrowDebited = counter(escrowData.lifetimeDebited);
+      const senderBalance = testOnly ? 0 : counter(senderData.availableBalance);
+      const escrowBalance = testOnly ? 0 : counter(escrowData.availableBalance);
+      const senderCredited = testOnly ? 0 : counter(senderData.lifetimeCredited);
+      const senderDebited = testOnly ? 0 : counter(senderData.lifetimeDebited);
+      const escrowCredited = testOnly ? 0 : counter(escrowData.lifetimeCredited);
+      const escrowDebited = testOnly ? 0 : counter(escrowData.lifetimeDebited);
       const entries = testOnly ? null : buildNexTransferEntries({
         fromAccountId: senderId, toAccountId: ESCROW_ACCOUNT, units,
         transactionId, idempotencyKey: requestId,
@@ -135,13 +139,13 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
         transactionId, senderId, recipientId: input.recipientId, giftId: gift.id,
         quantity: input.quantity, contextType: input.contextType, contextId: input.contextId, units, testOnly, createdAt: now,
       });
-      const recentRows = recentSenderGifts.docs.map(item => item.data());
+      const recentRows = recentSenderGifts.docs.map(item => item.data()).filter(row => row.testOnly !== true);
       const accountCreatedAt = senderProfile.data()?.createdAt?.toDate?.()?.getTime?.();
       const senderAccountAgeDays = Number.isFinite(accountCreatedAt) ? Math.max(0, (Date.now() - accountCreatedAt) / 86400000) : null;
       const risk = assessGiftRisk({
-        senderGiftCount10m: recentRows.length,
-        senderGrossNex10m: recentRows.reduce((sum, row) => sum + (Number.isSafeInteger(row.grossNex) ? row.grossNex : 0), 0),
-        giftGrossNex: units, senderAccountAgeDays,
+        senderGiftCount10m: testOnly ? 0 : recentRows.length,
+        senderGrossNex10m: testOnly ? 0 : recentRows.reduce((sum, row) => sum + (Number.isSafeInteger(row.grossNex) ? row.grossNex : 0), 0),
+        giftGrossNex: testOnly ? 0 : units, senderAccountAgeDays,
         senderRestricted: blocked(senderStatus), recipientRestricted: blocked(recipientStatus),
       });
       const activeCompetition = competitions && !competitions.empty ? competitions.docs[0] : null;
@@ -157,7 +161,7 @@ export const sendNexGift = onCall({ maxInstances: 20 }, async (request) => {
         score: risk.score, tier: risk.tier, reasons: risk.reasons,
         disposition: testOnly ? 'test_only' : risk.tier === 'low' ? 'auto_cleared' : 'review_only', testOnly, createdAt: now,
       });
-      if (activeCompetition) tx.create(db.collection('giftCompetitionContributions').doc(transactionId), {
+      if (activeCompetition && !testOnly) tx.create(db.collection('giftCompetitionContributions').doc(transactionId), {
         competitionId: activeCompetition.id, transactionId, creatorId: input.recipientId,
         senderId, grossNex: units, createdAt: now,
       });
