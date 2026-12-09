@@ -120,6 +120,8 @@ export class ProfileService {
       reputationPoints: data.reputationPoints || 0,
       reputationBreakdown: data.reputationBreakdown || { contributions: 0, helpfulness: 0, missionsCompleted: 0, skillsVerified: 0 },
       interestDNA: data.interestDNA || {}, skills: data.skills || [],
+      ...(typeof data.dateOfBirth === 'string' && data.dateOfBirth ? { dateOfBirth: data.dateOfBirth } : {}),
+      ...(typeof data.phone === 'string' && data.phone.trim() ? { phone: data.phone.trim() } : {}),
       ...(data.statusText ? { statusText: data.statusText } : {}),
       ...(data.statusEmoji ? { statusEmoji: data.statusEmoji } : {}),
       ...(data.pinnedMusicSong ? { pinnedMusicSong: data.pinnedMusicSong } : {}),
