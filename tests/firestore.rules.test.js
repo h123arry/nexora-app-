@@ -61,6 +61,9 @@ const publicProfile = (uid) => ({
       await setDoc(doc(adminDb, 'posts', 'private-post'), {
         id: 'private-post', userId: 'alice', audience: 'followers', content: 'A private post'
       });
+      await setDoc(doc(adminDb, 'posts', 'archived-post'), {
+        id: 'archived-post', userId: 'alice', audience: 'public', isArchived: true, content: 'An archived post'
+      });
       await setDoc(doc(adminDb, 'posts', 'public-post', 'giftEvents', 'gift-1'), {
         transactionId: 'gift-1', postId: 'public-post', creatorId: 'alice',
         senderId: 'bob', giftName: 'Royal Crown', quantity: 1, testOnly: false
@@ -71,6 +74,7 @@ const publicProfile = (uid) => ({
     await assertSucceeds(getDoc(doc(bobDb, 'posts', 'public-post', 'giftEvents', 'gift-1')));
     await assertSucceeds(getDocs(collection(bobDb, 'posts', 'public-post', 'giftEvents')));
     await assertFails(getDocs(collection(bobDb, 'posts', 'private-post', 'giftEvents')));
+    await assertFails(getDocs(collection(bobDb, 'posts', 'archived-post', 'giftEvents')));
     await assertFails(setDoc(doc(bobDb, 'posts', 'public-post', 'giftEvents', 'forged'), {
       transactionId: 'forged', postId: 'public-post', creatorId: 'alice', senderId: 'bob'
     }));
