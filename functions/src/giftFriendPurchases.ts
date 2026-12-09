@@ -3,6 +3,7 @@ import { FieldValue, getFirestore, type DocumentSnapshot } from 'firebase-admin/
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getFirebaseAdminApp, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import { assertCallableSessionActive } from './callableSession.js';
+import { hasUnlimitedGiftTestingAccess } from './giftTestingAccess.js';
 import { findNexoraGift } from './giftCatalogPolicy.js';
 import { applyNexBalanceEntries, buildNexTransferEntries } from './nexLedgerPolicy.js';
 
@@ -21,6 +22,7 @@ function safeUnits(value: unknown, label: string): number {
 export const buyNexGiftForFriend = onCall({ maxInstances: 20 }, async request => {
   const senderId = request.auth?.uid;
   if (!senderId) throw new HttpsError('unauthenticated', 'Sign in to buy a gift for a friend.');
+  const testOnly = hasUnlimitedGiftTestingAccess(senderId);
   await assertCallableSessionActive(db, senderId, request.auth?.token?.auth_time);
 
   const recipientId = request.data?.recipientId;
@@ -46,7 +48,7 @@ export const buyNexGiftForFriend = onCall({ maxInstances: 20 }, async request =>
 
   const senderWalletRef = db.collection('nexWallets').doc(senderId);
   const treasuryWalletRef = db.collection('nexWallets').doc(TREASURY);
-  const requestRef = db.collection('nexLedgerRequests').doc('friend_purchase_' + requestId);
+  const requestRef = db.collection(testOnly ? 'giftTestingRequests' : 'nexLedgerRequests').doc('friend_purchase_' + requestId);
   const transactionRef = db.collection('nexLedgerTransactions').doc(transactionId);
   const debitRef = db.collection('nexLedgerEntries').doc(transactionId + ':debit');
   const creditRef = db.collection('nexLedgerEntries').doc(transactionId + ':credit');
@@ -100,6 +102,37 @@ export const buyNexGiftForFriend = onCall({ maxInstances: 20 }, async request =>
         throw new HttpsError('permission-denied', 'You cannot buy a gift for this member.');
       }
 
+      const oldQuantity = safeUnits(inventory.data()?.quantity, 'Friend gift quantity');
+      if (oldQuantity >= Number.MAX_SAFE_INTEGER) throw new HttpsError('failed-precondition', 'The recipient collection has reached its safe limit.');
+      const now = FieldValue.serverTimestamp();
+      const senderName = String(senderProfile.data()?.name || senderProfile.data()?.username || 'NEXORA member').slice(0, 80);
+      const recipientName = String(recipientProfile.data()?.name || recipientProfile.data()?.username || 'NEXORA member').slice(0, 80);
+      if (testOnly) {
+        const oldTestQuantity = safeUnits(inventory.data()?.testOnlyQuantity, 'Friend test gift quantity');
+        tx.set(inventoryRef, {
+          giftId: gift.id, giftName: gift.name, image: gift.image, rarity: gift.rarity,
+          animation: gift.animation, category: gift.category, priceNex: gift.priceNex,
+          quantity: oldQuantity + 1, testOnlyQuantity: oldTestQuantity + 1, testOnly: true,
+          firstPurchasedAt: inventory.data()?.firstPurchasedAt || now,
+          updatedAt: now, lastPurchaseTransactionId: transactionId,
+        }, { merge: true });
+        tx.create(requestRef, { senderId, recipientId, giftId: gift.id, transactionId, units, testOnly: true, createdAt: now });
+        tx.create(receivedEventRef, {
+          transactionId, type: 'gift_purchased_for_you', giftId: gift.id, giftName: gift.name,
+          image: gift.image, rarity: gift.rarity, quantity: 1,
+          senderId, senderName, testOnly: true, createdAt: now, status: 'added_to_collection',
+        });
+        tx.create(sentEventRef, {
+          transactionId, type: 'gift_purchased_for_friend', giftId: gift.id, giftName: gift.name,
+          image: gift.image, rarity: gift.rarity, quantity: 1,
+          recipientId, recipientName, createdAt: now, units, currency: 'NEX', testOnly: true,
+        });
+        tx.create(db.collection('giftTestingEvents').doc(transactionId), {
+          transactionId, actorId: senderId, recipientId, giftId: gift.id, units,
+          action: 'friend_collection_purchase', createdAt: now,
+        });
+        return { transactionId, giftId: gift.id, quantity: oldQuantity + 1, replayed: false, status: 'added_to_friend_collection' as const, testOnly: true };
+      }
       const sender = senderWallet.data() || {};
       const treasury = treasuryWallet.data() || {};
       const senderBalance = safeUnits(sender.availableBalance, 'Your NEX balance');
@@ -119,11 +152,6 @@ export const buyNexGiftForFriend = onCall({ maxInstances: 20 }, async request =>
       });
       const nextSender = applyNexBalanceEntries(senderBalance, entries, senderId);
       const nextTreasury = applyNexBalanceEntries(treasuryBalance, entries, TREASURY);
-      const oldQuantity = safeUnits(inventory.data()?.quantity, 'Friend gift quantity');
-      if (oldQuantity >= Number.MAX_SAFE_INTEGER) throw new HttpsError('failed-precondition', 'The recipient collection has reached its safe limit.');
-      const now = FieldValue.serverTimestamp();
-      const senderName = String(senderProfile.data()?.name || senderProfile.data()?.username || 'NEXORA member').slice(0, 80);
-      const recipientName = String(recipientProfile.data()?.name || recipientProfile.data()?.username || 'NEXORA member').slice(0, 80);
       const common = {
         transactionId, units, currency: 'NEX', type: 'gift_purchase_for_friend',
         description: 'GIFTVERSE gift for ' + recipientName + ': ' + gift.name,
