@@ -24,6 +24,7 @@ import { getPublicVideoViewRetryDelayMs } from '../services/videoViewRetryPolicy
 
 interface NexoraMediaPlugin {
   saveVideo(options: { filename: string; mimeType: string; base64Data: string }): Promise<{ saved: boolean; uri?: string }>;
+  addListener?: (eventName: 'videoSaveProgress', listener: (event: { progress: number }) => void) => Promise<{ remove: () => Promise<void> }>;
 }
 const NexoraMedia = registerPlugin<NexoraMediaPlugin>('NexoraMedia');
 
@@ -1114,149 +1115,266 @@ export default function NexoraVideoPlayer({
     setNewCollectionName('');
   };
 
-  // Export a clean playback stream into a branded file, then save it through
-  // Android MediaStore. Nothing is downloaded through a browser URL or anchor.
+  // Export a creator-branded copy for the device gallery. The in-app source
+  // remains untouched. Progress follows actual rendering and MediaStore writes.
   const handleSimulateDownload = async () => {
     if (!downloadsOn) {
       window.dispatchEvent(new CustomEvent('toast', { detail: 'Downloads are restricted for this video.' }));
       return;
     }
     const source = finalVideoUrl || videoUrl;
-    if (!source) return;
-    setExportState({ isExporting: true, progress: 5, statusText: 'Preparing branded video...' });
+    if (!source) {
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'This video is not available to download yet.' }));
+      return;
+    }
+
+    setExportState({ isExporting: true, progress: 1, statusText: 'Preparing video…' });
     let exportVideo: HTMLVideoElement | null = null;
     let recorder: MediaRecorder | null = null;
     let animationFrame = 0;
-    let objectUrl: string | null = null;
+    let audioContext: AudioContext | null = null;
+
     try {
-      const canvas = document.createElement('canvas');
-      const width = 720;
-      const height = 1280;
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Video export canvas is unavailable.');
       exportVideo = document.createElement('video');
       exportVideo.crossOrigin = 'anonymous';
       exportVideo.playsInline = true;
       exportVideo.preload = 'auto';
+      exportVideo.muted = false;
       exportVideo.src = source;
+
       await new Promise<void>((resolve, reject) => {
         exportVideo!.onloadedmetadata = () => resolve();
-        exportVideo!.onerror = () => reject(new Error('The original video could not be loaded for export.'));
+        exportVideo!.onerror = () => reject(new Error('The original video could not be loaded. Check its media access settings and try again.'));
         exportVideo!.load();
       });
+
+      const sourceWidth = exportVideo.videoWidth || 720;
+      const sourceHeight = exportVideo.videoHeight || 1280;
+      const scale = Math.min(1, 1080 / Math.max(sourceWidth, sourceHeight));
+      const width = Math.max(2, Math.floor((sourceWidth * scale) / 2) * 2);
+      const height = Math.max(2, Math.floor((sourceHeight * scale) / 2) * 2);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Video export is unavailable on this device.');
+
       const logoImage = new Image();
       logoImage.src = '/nexora-mark.png';
       await new Promise<void>((resolve, reject) => {
         logoImage.onload = () => resolve();
-        logoImage.onerror = () => reject(new Error('The official NEXORA watermark artwork could not be loaded.'));
+        logoImage.onerror = () => reject(new Error('NEXORA branding could not be loaded. Please retry.'));
       });
-      const aspect = exportVideo.videoWidth / Math.max(1, exportVideo.videoHeight);
-      const targetAspect = width / height;
-      let drawWidth = width;
-      let drawHeight = height;
-      if (aspect > targetAspect) drawWidth = height * aspect;
-      else drawHeight = width / aspect;
-      const drawX = (width - drawWidth) / 2;
-      const drawY = (height - drawHeight) / 2;
+
       const canvasStream = canvas.captureStream(30);
-      const sourceStream = (exportVideo as any).captureStream?.() || (exportVideo as any).mozCaptureStream?.();
-      sourceStream?.getAudioTracks().forEach((track: MediaStreamTrack) => canvasStream.addTrack(track));
+      let audioDestination: MediaStreamAudioDestinationNode | null = null;
+      try {
+        audioContext = new AudioContext();
+        audioDestination = audioContext.createMediaStreamDestination();
+        const videoAudio = audioContext.createMediaElementSource(exportVideo);
+        videoAudio.connect(audioDestination);
+        const audioTrack = audioDestination.stream.getAudioTracks()[0];
+        if (audioTrack) canvasStream.addTrack(audioTrack);
+        await audioContext.resume();
+      } catch (audioError) {
+        console.warn('[NEXORA] Audio capture is unavailable for this export.', audioError);
+      }
+
       const mimeType = ['video/mp4;codecs=h264,aac', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus']
         .find(type => MediaRecorder.isTypeSupported(type));
-      if (!mimeType) throw new Error('This device does not support video export.');
+      if (!mimeType) throw new Error('This device does not support branded video export.');
+
       recorder = new MediaRecorder(canvasStream, { mimeType, videoBitsPerSecond: 5_000_000 });
       const chunks: BlobPart[] = [];
       const recording = new Promise<Blob>((resolve, reject) => {
         recorder!.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
         recorder!.onstop = () => resolve(new Blob(chunks, { type: mimeType.split(';')[0] }));
-        recorder!.onerror = () => reject(new Error('Video encoding failed.'));
+        recorder!.onerror = () => reject(new Error('Video encoding failed. Please retry the download.'));
       });
-      const startedAt = performance.now();
-      const drawFrame = () => {
-        if (!exportVideo || !context) return;
+
+      const creatorLabel = `@${post.username || 'creator'}`;
+      const positions = (labelWidth: number, labelHeight: number): Array<[number, number]> => [
+        [24, 24],
+        [width - labelWidth - 24, 24],
+        [24, Math.round((height - labelHeight) * 0.55)],
+        [24, height - labelHeight - 24],
+        [width - labelWidth - 24, height - labelHeight - 24],
+      ];
+
+      const drawCreatorWatermark = (elapsedSeconds: number) => {
+        if (elapsedSeconds >= 5) return;
+        const fontSize = Math.max(13, Math.round(width * 0.023));
+        const labelHeight = Math.max(34, Math.round(width * 0.065));
         context.save();
-        context.clearRect(0, 0, width, height);
-        // Keep the entire video softly blurred; the diagonal creator/NEXORA
-        // signature is rendered sharply above it as the visual focal point.
-        context.filter = 'blur(13px) brightness(.62)';
-        context.drawImage(exportVideo, drawX, drawY, drawWidth, drawHeight);
-        context.restore();
-        const elapsed = (performance.now() - startedAt) / 1000;
-        const diagonal = Math.floor(elapsed / 5) % 2 === 0 ? -Math.PI / 4 : Math.PI / 4;
-        context.save();
-        context.translate(width / 2, height / 2);
-        context.rotate(diagonal);
-        const creatorLabel = `@${post.username || 'creator'}`;
-        context.font = '700 29px Arial';
-        context.textAlign = 'left';
-        context.textBaseline = 'middle';
-        const labelWidth = Math.min(width * 1.2, context.measureText(creatorLabel).width + (post.identityVerified ? 112 : 82));
-        context.fillStyle = 'rgba(5,7,20,.78)';
-        context.fillRect(-labelWidth / 2, -32, labelWidth, 64);
-        context.strokeStyle = 'rgba(255,255,255,.34)';
-        context.lineWidth = 2;
-        context.strokeRect(-labelWidth / 2, -32, labelWidth, 64);
-        context.drawImage(logoImage, -labelWidth / 2 + 12, -17, 34, 34);
+        context.font = `700 ${fontSize}px Arial`;
+        const labelWidth = Math.min(width - 48, context.measureText(creatorLabel).width + labelHeight + 28);
+        const [x, y] = positions(labelWidth, labelHeight)[Math.min(4, Math.floor(elapsedSeconds))];
+        context.globalAlpha = 0.68;
+        context.fillStyle = 'rgba(5,9,20,.68)';
+        context.fillRect(x, y, labelWidth, labelHeight);
+        const logoSize = labelHeight - 12;
+        context.drawImage(logoImage, x + 6, y + 6, logoSize, logoSize);
         context.fillStyle = '#fff';
-        context.fillText(creatorLabel, -labelWidth / 2 + 55, 1, labelWidth - 72);
-        if (post.isVerified) {
-          const badgeX = Math.min(labelWidth / 2 - 20, -labelWidth / 2 + 59 + context.measureText(creatorLabel).width);
+        context.textBaseline = 'middle';
+        context.textAlign = 'left';
+        context.fillText(creatorLabel, x + labelHeight, y + labelHeight / 2, labelWidth - labelHeight - 8);
+        if (post.isVerified || post.identityVerified) {
+          const badgeX = Math.min(labelWidth - 10, x + labelHeight + context.measureText(creatorLabel).width + 14);
           context.beginPath();
-          context.arc(badgeX, 0, 11, 0, Math.PI * 2);
+          context.arc(badgeX, y + labelHeight / 2, Math.max(5, fontSize * 0.42), 0, Math.PI * 2);
           context.fillStyle = '#7138ff';
           context.fill();
-          context.beginPath();
-          context.moveTo(badgeX - 5, 0);
-          context.lineTo(badgeX - 1, 4);
-          context.lineTo(badgeX + 6, -5);
           context.strokeStyle = '#fff';
-          context.lineWidth = 2.5;
-          context.lineCap = 'round';
-          context.lineJoin = 'round';
+          context.lineWidth = 1.8;
+          context.beginPath();
+          context.moveTo(badgeX - 4, y + labelHeight / 2);
+          context.lineTo(badgeX - 1, y + labelHeight / 2 + 3);
+          context.lineTo(badgeX + 4, y + labelHeight / 2 - 3);
           context.stroke();
         }
         context.restore();
-        if (!exportVideo!.ended && !exportVideo!.paused) animationFrame = requestAnimationFrame(drawFrame);
       };
+
+      const drawOutroFrame = (elapsedSeconds: number) => {
+        context.save();
+        context.fillStyle = '#050914';
+        context.fillRect(0, 0, width, height);
+        const glow = context.createRadialGradient(width / 2, height / 2, 12, width / 2, height / 2, Math.max(width, height) * 0.65);
+        glow.addColorStop(0, 'rgba(113,56,255,.22)');
+        glow.addColorStop(1, 'rgba(5,9,20,0)');
+        context.fillStyle = glow;
+        context.fillRect(0, 0, width, height);
+        const shake = Math.sin(elapsedSeconds * 28) * Math.max(1.5, width * 0.004);
+        context.translate(width / 2 + shake, height / 2);
+        context.rotate(Math.sin(elapsedSeconds * 24) * 0.035);
+        const logoSize = Math.min(width * 0.22, height * 0.14, 120);
+        context.drawImage(logoImage, -logoSize / 2, -logoSize * 1.05, logoSize, logoSize);
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillStyle = '#fff';
+        context.font = `900 ${Math.max(25, Math.round(width * 0.075))}px Arial`;
+        context.fillText('NEXORA', 0, logoSize * 0.22);
+        context.fillStyle = '#c4b5fd';
+        context.font = `700 ${Math.max(14, Math.round(width * 0.033))}px Arial`;
+        context.fillText(creatorLabel, 0, logoSize * 0.62);
+        context.restore();
+      };
+
+      let lastReportedProgress = 1;
+      const drawFrame = () => {
+        if (!exportVideo || !context) return;
+        context.save();
+        context.filter = 'none';
+        context.clearRect(0, 0, width, height);
+        context.drawImage(exportVideo, 0, 0, width, height);
+        drawCreatorWatermark(exportVideo.currentTime || 0);
+        context.restore();
+
+        const duration = Number.isFinite(exportVideo.duration) ? exportVideo.duration : 0;
+        if (duration > 0) {
+          const progress = Math.min(70, 1 + Math.floor((exportVideo.currentTime / duration) * 69));
+          if (progress > lastReportedProgress) {
+            lastReportedProgress = progress;
+            setExportState({ isExporting: true, progress, statusText: 'Adding creator watermark…' });
+          }
+        }
+        if (!exportVideo.ended && !exportVideo.paused) animationFrame = requestAnimationFrame(drawFrame);
+      };
+
       recorder.start(250);
+      const ended = new Promise<void>((resolve, reject) => {
+        exportVideo!.addEventListener('ended', () => resolve(), { once: true });
+        exportVideo!.addEventListener('error', () => reject(new Error('The video stopped before the branded copy was complete.')), { once: true });
+      });
       await exportVideo.play();
+      setExportState({ isExporting: true, progress: 1, statusText: 'Preparing your download…' });
       drawFrame();
-      setExportState({ isExporting: true, progress: 35, statusText: 'Rendering watermark...' });
-      await new Promise<void>(resolve => { exportVideo!.onended = () => resolve(); });
-      cancelAnimationFrame(animationFrame);
-      recorder.stop();
+      await ended;
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+
+      setExportState({ isExporting: true, progress: 71, statusText: 'Adding NEXORA outro…' });
+      if (audioContext && audioDestination) {
+        const now = audioContext.currentTime;
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(659.25, now);
+        oscillator.frequency.setValueAtTime(783.99, now + 0.18);
+        oscillator.frequency.setValueAtTime(987.77, now + 0.38);
+        oscillator.frequency.setValueAtTime(1318.51, now + 0.62);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+        oscillator.connect(gain);
+        gain.connect(audioDestination);
+        oscillator.start(now);
+        oscillator.stop(now + 1.4);
+      }
+      const outroStartedAt = performance.now();
+      await new Promise<void>(resolve => {
+        const drawOutro = () => {
+          const elapsed = (performance.now() - outroStartedAt) / 1000;
+          drawOutroFrame(elapsed);
+          const progress = Math.min(76, 71 + Math.floor((elapsed / 2.5) * 5));
+          if (progress > lastReportedProgress) {
+            lastReportedProgress = progress;
+            setExportState({ isExporting: true, progress, statusText: 'Adding NEXORA outro…' });
+          }
+          if (elapsed < 2.5) animationFrame = requestAnimationFrame(drawOutro);
+          else resolve();
+        };
+        drawOutro();
+      });
+
+      if (recorder.state !== 'inactive') recorder.stop();
       const brandedBlob = await recording;
       if (!brandedBlob.size) throw new Error('The branded video export was empty.');
-      setExportState({ isExporting: true, progress: 80, statusText: 'Saving to device...' });
+
+      setExportState({ isExporting: true, progress: 77, statusText: 'Preparing gallery save…' });
       const base64Data = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
+        reader.onprogress = event => {
+          if (event.lengthComputable) {
+            const progress = 77 + Math.round((event.loaded / Math.max(1, event.total)) * 7);
+            setExportState({ isExporting: true, progress: Math.min(84, progress), statusText: 'Preparing gallery save…' });
+          }
+        };
         reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
         reader.onerror = () => reject(new Error('Could not prepare the video for device storage.'));
         reader.readAsDataURL(brandedBlob);
       });
-      const extension = brandedBlob.type.includes('mp4') ? 'mp4' : 'webm';
-      const result = await NexoraMedia.saveVideo({
-        filename: `NEXORA_${(post.username || 'creator').replace(/[^a-z0-9_-]/gi, '_')}_${post.id || Date.now()}.${extension}`,
-        mimeType: brandedBlob.type,
-        base64Data,
+
+      setExportState({ isExporting: true, progress: 85, statusText: 'Saving to your gallery…' });
+      const progressListener = await NexoraMedia.addListener?.('videoSaveProgress', event => {
+        const progress = 85 + Math.round((Math.min(100, Math.max(0, event.progress)) / 100) * 14);
+        setExportState(previous => previous ? { ...previous, progress, statusText: 'Saving to your gallery…' } : previous);
       });
-      if (!result?.saved) throw new Error('Device storage did not confirm the saved file.');
-      window.dispatchEvent(new CustomEvent('toast', { detail: 'Branded video saved to Movies/NEXORA.' }));
-      setExportState({ isExporting: false, progress: 100, statusText: 'Saved to device' });
+      let result: { saved: boolean; uri?: string };
+      try {
+        result = await NexoraMedia.saveVideo({
+          filename: `NEXORA_${(post.username || 'creator').replace(/[^a-z0-9_-]/gi, '_')}_${post.id || Date.now()}.${brandedBlob.type.includes('mp4') ? 'mp4' : 'webm'}`,
+          mimeType: brandedBlob.type,
+          base64Data,
+        });
+      } finally {
+        await progressListener?.remove();
+      }
+      if (!result?.saved) throw new Error('Android did not confirm that the video was saved.');
+      setExportState({ isExporting: false, progress: 100, statusText: 'Saved to your gallery' });
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Video saved to Movies/NEXORA with creator branding.' }));
       if (exportStateTimeoutRef.current) clearTimeout(exportStateTimeoutRef.current);
-      exportStateTimeoutRef.current = setTimeout(() => setExportState(null), 1200);
+      exportStateTimeoutRef.current = setTimeout(() => setExportState(null), 2200);
     } catch (error) {
-      console.error('[NEXORA] Branded in-app video export failed:', error);
-      window.dispatchEvent(new CustomEvent('toast', { detail: 'Could not create or save the branded video. No browser download was started.' }));
+      console.error('[NEXORA] Branded video export failed:', error);
+      const message = error instanceof Error ? error.message : 'The video could not be saved. Please try again.';
+      window.dispatchEvent(new CustomEvent('toast', { detail: message }));
       setExportState(null);
     } finally {
       if (animationFrame) cancelAnimationFrame(animationFrame);
       if (recorder && recorder.state !== 'inactive') recorder.stop();
       exportVideo?.pause();
       if (exportVideo) { exportVideo.removeAttribute('src'); exportVideo.load(); }
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (audioContext && audioContext.state !== 'closed') void audioContext.close().catch(() => undefined);
     }
   };
 
@@ -1814,53 +1932,24 @@ export default function NexoraVideoPlayer({
         />
       </div>
 
-      {/* EXPORTING WATERMARKED VIDEO MODAL OVERLAY */}
+      {/* Non-blocking download progress: the feed remains usable. */}
       <AnimatePresence>
         {exportState && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-[#030112]/95 backdrop-blur-xl p-4"
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)] z-[200] mx-auto max-w-sm"
           >
-            <motion.div 
-              initial={{ scale: 0.95, y: 15 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 15 }}
-              className="w-full max-w-sm bg-[#09071d] border border-white/10 rounded-3xl p-6 shadow-md relative overflow-hidden flex flex-col items-center text-center"
-            >
-              {/* Decorative ambient background glow */}
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-violet-600/10 rounded-full blur-3xl pointer-events-none" />
-              
-              {/* Premium animated logo indicator */}
-              <div className="relative mb-5 flex justify-center">
-                <NexoraLoader size="lg" center={true} />
+            <div role="status" aria-live="polite" className="rounded-2xl border border-white/10 bg-[#080D19]/95 px-3.5 py-3 shadow-xl backdrop-blur-xl">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <span className="min-w-0 truncate text-[11px] font-semibold text-white">{exportState.statusText}</span>
+                <span className="shrink-0 text-xs font-extrabold tabular-nums text-violet-200">{exportState.progress}%</span>
               </div>
-
-              <h3 className="text-xs font-mono font-black text-white uppercase tracking-widest mb-1">
-                NEXORA STUDIO EXPORT
-              </h3>
-              <p className="text-[10px] font-sans text-zinc-400 mb-6">
-                Burning creator watermark for <span className="text-violet-400 font-semibold">@{post.username}</span>
-              </p>
-
-              {/* Modern progress track */}
-              <div className="w-full bg-slate-950/60 border border-white/5 rounded-full h-2.5 overflow-hidden mb-3 p-[2px]">
-                <div 
-                  className="h-full bg-gradient-to-r from-violet-600 to-pink-500 rounded-full transition-all duration-300 shadow-[0_0_10px_rgba(139,92,246,0.4)] animate-pulse"
-                  style={{ width: `${exportState.progress}%` }}
-                />
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full rounded-full bg-violet-500 transition-[width] duration-150" style={{ width: `${exportState.progress}%` }} />
               </div>
-
-              <div className="flex items-center justify-between w-full text-[9px] font-mono uppercase tracking-wider text-zinc-500 mb-5 px-1">
-                <span className="truncate max-w-[240px]">{exportState.statusText}</span>
-                <span className="text-zinc-300 font-extrabold text-xs">{exportState.progress}%</span>
-              </div>
-
-              <p className="text-[8px] font-mono text-zinc-600 max-w-[260px] leading-relaxed uppercase tracking-wider">
-                Please do not close this window during the watermark rendering phase.
-              </p>
-            </motion.div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
