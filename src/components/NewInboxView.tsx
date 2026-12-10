@@ -53,6 +53,7 @@ interface NewInboxViewProps {
   currentUser: User;
   creators?: User[];
   locale?: string;
+  onViewProfile?: (userId: string) => void;
 }
 
 function readChatIdList(userId: string, key: string): string[] {
@@ -70,7 +71,8 @@ function chatInitials(name?: string): string {
 export default function NewInboxView({
   currentUser,
   creators = [],
-  locale = 'en'
+  locale = 'en',
+  onViewProfile,
 }: NewInboxViewProps) {
   const copy = getTranslations(locale);
   const isServerBackedInbox = auth.currentUser?.uid === currentUser.id;
@@ -934,20 +936,30 @@ export default function NewInboxView({
                   <span className="sr-only">{copy.inboxBack}</span>
                 </button>
 
-                <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-violet-500/15 text-xs font-bold text-violet-200 shadow-md">
-                  {chatInitials(activeChat.partnerName)}
-                  {activeChat.partnerAvatar && <img src={activeChat.partnerAvatar} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-xl object-cover" />}
-                  {activeChat.isPartnerOnline && (
-                    <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-black" />
-                  )}
-                </div>
+                {activeChat.isGroup || !activeChat.partnerId ? (
+                  <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-violet-500/15 text-xs font-bold text-violet-200 shadow-md">
+                    {chatInitials(activeChat.partnerName)}
+                    {activeChat.partnerAvatar && <img src={activeChat.partnerAvatar} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-xl object-cover" />}
+                    {activeChat.isPartnerOnline && <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-black" />}
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => onViewProfile?.(activeChat.partnerId)} aria-label={`View ${activeChat.partnerName}'s profile`} className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-violet-500/15 text-xs font-bold text-violet-200 shadow-md focus-visible:outline-2 focus-visible:outline-violet-300">
+                    {chatInitials(activeChat.partnerName)}
+                    {activeChat.partnerAvatar && <img src={activeChat.partnerAvatar} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-xl object-cover" />}
+                    {activeChat.isPartnerOnline && <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-black" />}
+                  </button>
+                )}
 
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <h2 className="text-xs font-bold text-white font-sans">{activeChat.partnerName}</h2>
-                    {activeChat.isVerified && (
-                      <ShieldCheck className="w-3.5 h-3.5 text-violet-400" />
+                    {activeChat.isGroup || !activeChat.partnerId ? (
+                      <h2 className="text-xs font-bold text-white font-sans">{activeChat.partnerName}</h2>
+                    ) : (
+                      <button type="button" onClick={() => onViewProfile?.(activeChat.partnerId)} aria-label={`View ${activeChat.partnerName}'s profile`} className="text-xs font-bold text-white font-sans text-left hover:text-violet-300 focus-visible:outline-2 focus-visible:outline-violet-300">
+                        {activeChat.partnerName}
+                      </button>
                     )}
+                    {activeChat.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-violet-400" />}
                   </div>
                   <p className="text-[10px] text-zinc-400 font-mono">
                     {partnerTyping ? (
@@ -1074,6 +1086,7 @@ export default function NewInboxView({
                       isLastInGroup={true}
                       partnerName={activeChat.partnerName}
                       partnerAvatar={activeChat.partnerAvatar}
+                      onViewProfile={!activeChat.isGroup && activeChat.partnerId ? () => onViewProfile?.(activeChat.partnerId) : undefined}
                       onRetry={handleRetryMessage}
                       onJumpToReply={(messageId) => {
                         const container = messagesScrollRef.current;
