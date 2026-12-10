@@ -29,7 +29,7 @@ test('video exports stay non-blocking and use source-aware branded rendering', a
   assert.match(player, /drawCreatorWatermark/);
   assert.match(player, /drawOutroFrame/);
   assert.match(player, /videoSaveProgress/);
-  assert.match(player, /event\.onprogress/);
+  assert.match(player, /reader\\.onprogress/);
   assert.doesNotMatch(player, /fixed inset-0 z-\[200\]/);
   assert.match(player, /pointer-events-none fixed inset-x-4 bottom-/);
 });
