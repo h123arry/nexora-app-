@@ -762,6 +762,15 @@ export default function FeedView({
   const [activeDotsMenuPostId, setActiveDotsMenuPostId] = useState<string | null>(null);
   const [reportingPost, setReportingPost] = useState<any | null>(null);
 
+  // A post menu is contextual to the post that opened it. Dismiss it as soon
+  // as any feed/page scroll begins, including nested scroll containers.
+  useEffect(() => {
+    if (!activeDotsMenuPostId) return;
+    const closeMenuOnScroll = () => setActiveDotsMenuPostId(null);
+    document.addEventListener('scroll', closeMenuOnScroll, true);
+    return () => document.removeEventListener('scroll', closeMenuOnScroll, true);
+  }, [activeDotsMenuPostId]);
+
   useEffect(() => {
     const handleEscape = (e: Event) => {
       const customEvent = e as CustomEvent;
