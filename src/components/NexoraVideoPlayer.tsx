@@ -1177,7 +1177,13 @@ export default function NexoraVideoPlayer({
         if (audioTrack) canvasStream.addTrack(audioTrack);
         await audioContext.resume();
       } catch (audioError) {
-        console.warn('[NEXORA] Audio capture is unavailable for this export.', audioError);
+        console.warn('[NEXORA] Web Audio capture is unavailable; trying native media-stream audio.', audioError);
+        try {
+          const sourceStream = (exportVideo as any).captureStream?.() || (exportVideo as any).mozCaptureStream?.();
+          sourceStream?.getAudioTracks().forEach((track: MediaStreamTrack) => canvasStream.addTrack(track));
+        } catch (fallbackAudioError) {
+          console.warn('[NEXORA] Source audio could not be attached to this export.', fallbackAudioError);
+        }
       }
 
       const mimeType = ['video/mp4;codecs=h264,aac', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus']
