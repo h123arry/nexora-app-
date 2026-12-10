@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+
+test('direct-message profile identities open the existing visitor-profile route', async () => {
+  const [app, inbox, bubble] = await Promise.all([
+    read('../src/App.tsx'),
+    read('../src/components/NewInboxView.tsx'),
+    read('../src/components/MessageBubble.tsx'),
+  ]);
+  assert.match(app, /onViewProfile=\{handleViewProfile\}/);
+  assert.match(inbox, /onViewProfile\?\.\(activeChat\.partnerId\)/);
+  assert.match(inbox, /View \$\{activeChat\.partnerName\}'s profile/);
+  assert.match(bubble, /onViewProfile\?: \(\) => void/);
+  assert.match(bubble, /onClick=\{onViewProfile\}/);
+});
+
+test('post option menus dismiss when any feed scroll container scrolls', async () => {
+  const feed = await read('../src/components/FeedView.tsx');
+  assert.match(feed, /document\.addEventListener\('scroll', closeMenuOnScroll, true\)/);
+  assert.match(feed, /document\.removeEventListener\('scroll', closeMenuOnScroll, true\)/);
+});
+
+test('video exports stay non-blocking and use source-aware branded rendering', async () => {
+  const player = await read('../src/components/NexoraVideoPlayer.tsx');
+  assert.match(player, /context\.drawImage\(exportVideo, 0, 0, width, height\)/);
+  assert.match(player, /drawCreatorWatermark/);
+  assert.match(player, /drawOutroFrame/);
+  assert.match(player, /videoSaveProgress/);
+  assert.match(player, /event\.onprogress/);
+  assert.doesNotMatch(player, /fixed inset-0 z-\[200\]/);
+  assert.match(player, /pointer-events-none fixed inset-x-4 bottom-/);
+});
+
+test('Android MediaStore saves stream bytes and publish real write progress', async () => {
+  const plugin = await read('../android/app/src/main/java/com/voiceofharrison/nexora/NexoraMediaPlugin.java');
+  assert.match(plugin, /new Base64InputStream/);
+  assert.match(plugin, /byte\[\] buffer = new byte\[64 \* 1024\]/);
+  assert.match(plugin, /notifyListeners\("videoSaveProgress", progress\)/);
+  assert.doesNotMatch(plugin, /byte\[\] bytes = Base64\.decode\(encoded/);
+});
