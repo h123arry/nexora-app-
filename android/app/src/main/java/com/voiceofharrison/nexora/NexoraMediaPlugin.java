@@ -285,59 +285,61 @@ public class NexoraMediaPlugin extends Plugin {
             call.reject("A filename and encoded video are required.");
             return;
         }
-        Uri destination = null;
-        try {
-            ContentValues values = new ContentValues();
-            values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
-            values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/NEXORA");
-                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-            }
-            Uri collection = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                : MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
-            destination = getContext().getContentResolver().insert(collection, values);
-            if (destination == null) throw new IllegalStateException("Could not create a device media entry.");
-            long encodedLength = encoded.length();
-            long estimatedBytes = Math.max(1L, (encodedLength * 3L) / 4L);
-            long writtenBytes = 0L;
-            long lastProgressAt = 0L;
-            try (InputStream input = new Base64InputStream(
-                    new ByteArrayInputStream(encoded.getBytes(StandardCharsets.US_ASCII)), Base64.DEFAULT);
-                 OutputStream output = getContext().getContentResolver().openOutputStream(destination)) {
-                if (input == null || output == null) throw new IllegalStateException("Could not open device media storage.");
-                byte[] buffer = new byte[64 * 1024];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    output.write(buffer, 0, count);
-                    writtenBytes += count;
-                    long now = System.currentTimeMillis();
-                    if (now - lastProgressAt >= 100L) {
-                        JSObject progress = new JSObject();
-                        progress.put("progress", Math.min(99, Math.round((writtenBytes * 100.0f) / estimatedBytes)));
-                        notifyListeners("videoSaveProgress", progress);
-                        lastProgressAt = now;
-                    }
+        new Thread(() -> {
+            Uri destination = null;
+                try {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/NEXORA");
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
                 }
-                output.flush();
-            }
-            if (writtenBytes <= 0L) throw new IllegalStateException("The encoded video was empty.");
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ContentValues ready = new ContentValues();
-                ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                getContext().getContentResolver().update(destination, ready, null, null);
-            }
-            JSObject progress = new JSObject();
-            progress.put("progress", 100);
-            notifyListeners("videoSaveProgress", progress);
-            JSObject result = new JSObject();
-            result.put("saved", true);
-            result.put("uri", destination.toString());
-            call.resolve(result);
+                Uri collection = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    : MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
+                destination = getContext().getContentResolver().insert(collection, values);
+                if (destination == null) throw new IllegalStateException("Could not create a device media entry.");
+                long encodedLength = encoded.length();
+                long estimatedBytes = Math.max(1L, (encodedLength * 3L) / 4L);
+                long writtenBytes = 0L;
+                long lastProgressAt = 0L;
+                try (InputStream input = new Base64InputStream(
+                        new ByteArrayInputStream(encoded.getBytes(StandardCharsets.US_ASCII)), Base64.DEFAULT);
+                     OutputStream output = getContext().getContentResolver().openOutputStream(destination)) {
+                    if (input == null || output == null) throw new IllegalStateException("Could not open device media storage.");
+                    byte[] buffer = new byte[64 * 1024];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        output.write(buffer, 0, count);
+                        writtenBytes += count;
+                        long now = System.currentTimeMillis();
+                        if (now - lastProgressAt >= 100L) {
+                            JSObject progress = new JSObject();
+                            progress.put("progress", Math.min(99, Math.round((writtenBytes * 100.0f) / estimatedBytes)));
+                            notifyListeners("videoSaveProgress", progress);
+                            lastProgressAt = now;
+                        }
+                    }
+                    output.flush();
+                }
+                if (writtenBytes <= 0L) throw new IllegalStateException("The encoded video was empty.");
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues ready = new ContentValues();
+                    ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContext().getContentResolver().update(destination, ready, null, null);
+                }
+                JSObject progress = new JSObject();
+                progress.put("progress", 100);
+                notifyListeners("videoSaveProgress", progress);
+                JSObject result = new JSObject();
+                result.put("saved", true);
+                result.put("uri", destination.toString());
+                call.resolve(result);
         } catch (Exception error) {
-            if (destination != null) getContext().getContentResolver().delete(destination, null, null);
-            call.reject("Could not save the branded video to device storage.", error);
+                if (destination != null) getContext().getContentResolver().delete(destination, null, null);
+                call.reject("Could not save the branded video to device storage.", error);
         }
+        }, "nexora-gallery-save").start();
     }
 }
