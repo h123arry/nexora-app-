@@ -21,6 +21,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth } from '../services/firebase/config';
 import { playNexoraSound } from '../services/soundExperience';
 import { getPublicVideoViewRetryDelayMs } from '../services/videoViewRetryPolicy';
+import { beginVideoDownload, updateVideoDownload, finishVideoDownload } from '../services/videoDownloadStatus';
 
 interface NexoraMediaPlugin {
   saveVideo(options: { filename: string; mimeType: string; base64Data: string }): Promise<{ saved: boolean; uri?: string }>;
@@ -291,7 +292,6 @@ export default function NexoraVideoPlayer({
   const postRollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playStateIndicatorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const doubleTapHeartTimeoutRef = useRef<number | null>(null);
-  const exportStateTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sonicAudioRef = useRef<HTMLAudioElement | null>(null);
   
   // Double-tap pulse effect
@@ -319,11 +319,6 @@ export default function NexoraVideoPlayer({
   const [commentsOn, setCommentsOn] = useState(true);
   const [downloadsOn, setDownloadsOn] = useState(true);
   const [showCreatorToggles, setShowCreatorToggles] = useState(false);
-  const [exportState, setExportState] = useState<{
-    isExporting: boolean;
-    progress: number;
-    statusText: string;
-  } | null>(null);
 
   // Watch duration log trigger state
   const viewLoggedRef = useRef(false);
@@ -373,7 +368,6 @@ export default function NexoraVideoPlayer({
     if (singleTapTimeoutRef.current) clearTimeout(singleTapTimeoutRef.current);
     if (playStateIndicatorTimeoutRef.current) clearTimeout(playStateIndicatorTimeoutRef.current);
     if (doubleTapHeartTimeoutRef.current) clearTimeout(doubleTapHeartTimeoutRef.current);
-    if (exportStateTimeoutRef.current) clearTimeout(exportStateTimeoutRef.current);
     sonicAudioRef.current?.pause();
   }, []);
 
@@ -1133,7 +1127,10 @@ export default function NexoraVideoPlayer({
       return;
     }
 
-    setExportState({ isExporting: true, progress: 1, statusText: 'Preparing video…' });
+    if (!beginVideoDownload(post.id, 'Preparing video…')) {
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'A video download is already in progress. Wait for it to finish.' }));
+      return;
+    }
     let exportVideo: HTMLVideoElement | null = null;
     let recorder: MediaRecorder | null = null;
     let animationFrame = 0;
@@ -1291,7 +1288,7 @@ export default function NexoraVideoPlayer({
           const progress = Math.min(70, 1 + Math.floor((exportVideo.currentTime / duration) * 69));
           if (progress > lastReportedProgress) {
             lastReportedProgress = progress;
-            setExportState({ isExporting: true, progress, statusText: 'Adding creator watermark…' });
+            updateVideoDownload(progress, 'Adding creator watermark…');
           }
         }
         if (!exportVideo.ended && !exportVideo.paused) animationFrame = requestAnimationFrame(drawFrame);
@@ -1303,12 +1300,12 @@ export default function NexoraVideoPlayer({
         exportVideo!.addEventListener('error', () => reject(new Error('The video stopped before the branded copy was complete.')), { once: true });
       });
       await exportVideo.play();
-      setExportState({ isExporting: true, progress: 1, statusText: 'Preparing your download…' });
+      updateVideoDownload(1, 'Preparing your download…');
       drawFrame();
       await ended;
       if (animationFrame) cancelAnimationFrame(animationFrame);
 
-      setExportState({ isExporting: true, progress: 71, statusText: 'Adding NEXORA outro…' });
+      updateVideoDownload(71, 'Adding NEXORA outro…');
       if (audioContext && audioDestination) {
         const now = audioContext.currentTime;
         const oscillator = audioContext.createOscillator();
@@ -1334,7 +1331,7 @@ export default function NexoraVideoPlayer({
           const progress = Math.min(76, 71 + Math.floor((elapsed / 2.5) * 5));
           if (progress > lastReportedProgress) {
             lastReportedProgress = progress;
-            setExportState({ isExporting: true, progress, statusText: 'Adding NEXORA outro…' });
+            updateVideoDownload(progress, 'Adding NEXORA outro…');
           }
           if (elapsed < 2.5) animationFrame = requestAnimationFrame(drawOutro);
           else resolve();
@@ -1346,13 +1343,13 @@ export default function NexoraVideoPlayer({
       const brandedBlob = await recording;
       if (!brandedBlob.size) throw new Error('The branded video export was empty.');
 
-      setExportState({ isExporting: true, progress: 77, statusText: 'Preparing gallery save…' });
+      updateVideoDownload(77, 'Preparing gallery save…');
       const base64Data = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onprogress = event => {
           if (event.lengthComputable) {
             const progress = 77 + Math.round((event.loaded / Math.max(1, event.total)) * 7);
-            setExportState({ isExporting: true, progress: Math.min(84, progress), statusText: 'Preparing gallery save…' });
+            updateVideoDownload(Math.min(84, progress), 'Preparing gallery save…');
           }
         };
         reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
@@ -1360,10 +1357,10 @@ export default function NexoraVideoPlayer({
         reader.readAsDataURL(brandedBlob);
       });
 
-      setExportState({ isExporting: true, progress: 85, statusText: 'Saving to your gallery…' });
+      updateVideoDownload(85, 'Saving to your gallery…');
       const progressListener = await NexoraMedia.addListener?.('videoSaveProgress', event => {
         const progress = 85 + Math.round((Math.min(100, Math.max(0, event.progress)) / 100) * 14);
-        setExportState(previous => previous ? { ...previous, progress, statusText: 'Saving to your gallery…' } : previous);
+        updateVideoDownload(progress, 'Saving to your gallery…');
       });
       let result: { saved: boolean; uri?: string };
       try {
@@ -1376,15 +1373,13 @@ export default function NexoraVideoPlayer({
         await progressListener?.remove();
       }
       if (!result?.saved) throw new Error('Android did not confirm that the video was saved.');
-      setExportState({ isExporting: false, progress: 100, statusText: 'Saved to your gallery' });
+      finishVideoDownload(true, 'Saved to your gallery');
       window.dispatchEvent(new CustomEvent('toast', { detail: 'Video saved to Movies/NEXORA with creator branding.' }));
-      if (exportStateTimeoutRef.current) clearTimeout(exportStateTimeoutRef.current);
-      exportStateTimeoutRef.current = setTimeout(() => setExportState(null), 2200);
     } catch (error) {
       console.error('[NEXORA] Branded video export failed:', error);
       const message = error instanceof Error ? error.message : 'The video could not be saved. Please try again.';
       window.dispatchEvent(new CustomEvent('toast', { detail: message }));
-      setExportState(null);
+      finishVideoDownload(false, message);
     } finally {
       if (animationFrame) cancelAnimationFrame(animationFrame);
       if (recorder && recorder.state !== 'inactive') recorder.stop();
@@ -1948,27 +1943,6 @@ export default function NexoraVideoPlayer({
         />
       </div>
 
-      {/* Non-blocking download progress: the feed remains usable. */}
-      <AnimatePresence>
-        {exportState && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)] z-[200] mx-auto max-w-sm"
-          >
-            <div role="status" aria-live="polite" className="rounded-2xl border border-white/10 bg-[#080D19]/95 px-3.5 py-3 shadow-xl backdrop-blur-xl">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <span className="min-w-0 truncate text-[11px] font-semibold text-white">{exportState.statusText}</span>
-                <span className="shrink-0 text-xs font-extrabold tabular-nums text-violet-200">{exportState.progress}%</span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full bg-violet-500 transition-[width] duration-150" style={{ width: `${exportState.progress}%` }} />
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { httpsCallable } from 'firebase/functions';
 import { functions } from '../lib/firebase';
 import { isNativeRuntime } from '../lib/nativeRuntime';
 import { readSoundPreferences, saveSoundPreferences, readGiftSoundVolume, saveGiftSoundVolume, playNexoraSound, playGiftArrivalSound, type SoundPreferences } from '../services/soundExperience';
+import type { PersistedFeedTab } from '../services/discovery/feedPreferences';
 
 const PrivacySettingsModal = lazy(() => import('./PrivacySettingsModal'));
 const OriginAttributionInbox = lazy(() => import('./OriginAttributionInbox'));
@@ -34,7 +35,7 @@ export default function SettingsView({
 }: SettingsViewProps) {
   const [activeSection, setActiveSection] = useState<'home' | 'account' | 'privacy' | 'notifications' | 'appearance' | 'data' | 'feed' | 'security' | 'connected' | 'about' | 'beta' | 'origin' | 'activity' | 'messaging' | 'accessibility' | 'help'>(initialSection);
   const [settingsSearch, setSettingsSearch] = useState('');
-  const [feedTab, setFeedTab] = useState<'posts' | 'following' | 'friends' | 'trending' | 'reels'>('posts');
+  const [feedTab, setFeedTab] = useState<PersistedFeedTab>('posts');
   const [sensitiveContentFilter, setSensitiveContentFilter] = useState(true);
   const [recommendationsPersonalization, setRecommendationsPersonalization] = useState(true);
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md');
@@ -750,6 +751,7 @@ export default function SettingsView({
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {[
                     { id: 'posts', label: 'For You' },
+                    { id: 'videos', label: 'Videos' },
                     { id: 'following', label: 'Following' },
                     { id: 'friends', label: 'Friends' },
                     { id: 'trending', label: 'Trending' },

@@ -75,3 +75,11 @@ test('native gallery uses video-sized limits when Android returns a generic MIME
   assert.match(native, /normalizedName\.matches\("\.\*\\\\\.\(mp4\|m4v\|mov\|webm\|ogg\|ogv\)\$"\)/);
   assert.match(native, /long maxBytes = isVideoMedia \? 250L \* 1024L \* 1024L : 12L \* 1024L \* 1024L/);
 });
+
+test('native video save is only reported after MediaStore finalization and verification', () => {
+  assert.match(native, /IS_PENDING, 0/);
+  assert.match(native, /could not finalize the saved video/);
+  assert.match(native, /getContentResolver\(\)\.query\(destination/);
+  assert.match(native, /could not verify the saved video in your gallery/);
+  assert.match(native, /put\("saved", true\)/);
+});

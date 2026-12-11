@@ -35,7 +35,11 @@ test('video source changes cancel stale playback retries before resetting state'
 });
 
 test('video exports stay non-blocking and use source-aware branded rendering', async () => {
-  const player = await read('../src/components/NexoraVideoPlayer.tsx');
+  const [player, downloadStatus, downloadManager] = await Promise.all([
+    read('../src/components/NexoraVideoPlayer.tsx'),
+    read('../src/components/GlobalVideoDownloadStatus.tsx'),
+    read('../src/services/videoDownloadStatus.ts'),
+  ]);
   assert.match(player, /context\.drawImage\(exportVideo, 0, 0, width, height\)/);
   assert.match(player, /drawCreatorWatermark/);
   assert.match(player, /typeof MediaRecorder === 'undefined'/);
@@ -45,7 +49,11 @@ test('video exports stay non-blocking and use source-aware branded rendering', a
   assert.match(player, /videoSaveProgress/);
   assert.match(player, /reader\.onprogress/);
   assert.doesNotMatch(player, /fixed inset-0 z-\[200\]/);
-  assert.match(player, /pointer-events-none fixed inset-x-4 bottom-/);
+  assert.match(player, /beginVideoDownload\(post\.id/);
+  assert.match(player, /updateVideoDownload\(/);
+  assert.match(downloadStatus, /createPortal\(/);
+  assert.match(downloadStatus, /fixed inset-x-0 bottom-/);
+  assert.match(downloadManager, /snapshot\?\.status === 'downloading'/);
 });
 
 test('Android MediaStore saves stream bytes and publish real write progress', async () => {
