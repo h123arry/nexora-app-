@@ -1,6 +1,6 @@
 import type { NexoraSettings } from '../firebase/settingsService';
 
-export type PersistedFeedTab = 'posts' | 'following' | 'friends' | 'trending' | 'reels';
+export type PersistedFeedTab = 'posts' | 'videos' | 'following' | 'friends' | 'trending' | 'reels';
 
 export interface RecommendationSignals {
   tags: Record<string, number>;
@@ -53,7 +53,7 @@ export function normalizeRecommendationSignals(value?: Partial<RecommendationSig
 export function normalizeFeedPreferences(input?: Partial<FeedPreferences> | null): FeedPreferences {
   const tab = input?.tab;
   return {
-    tab: tab === 'following' || tab === 'friends' || tab === 'trending' || tab === 'reels' ? tab : 'posts',
+    tab: tab === 'videos' || tab === 'following' || tab === 'friends' || tab === 'trending' || tab === 'reels' ? tab : 'posts',
     notInterestedTags: cleanIds(input?.notInterestedTags, true),
     blockedCreatorIds: cleanIds(input?.blockedCreatorIds),
     mutedCreatorIds: cleanIds(input?.mutedCreatorIds),
