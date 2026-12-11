@@ -3,6 +3,7 @@ import { isNativeRuntime } from './lib/nativeRuntime';
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import GlobalVideoDownloadStatus from './components/GlobalVideoDownloadStatus';
 import './index.css';
 import './styles/nexora-midnight-luxury.css';
 import {FirebaseProvider} from './context/FirebaseContext.tsx';
@@ -66,6 +67,7 @@ createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <FirebaseProvider>
         <App />
+        <GlobalVideoDownloadStatus />
       </FirebaseProvider>
     </ErrorBoundary>
   </StrictMode>,
