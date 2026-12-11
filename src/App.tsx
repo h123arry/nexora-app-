@@ -2848,6 +2848,7 @@ export default function App() {
                         locale={resolveLocale(currentUser.preferredLanguage)}
                         currentUser={getRichUser(currentUser)}
                         creators={Object.values(globalUsersMap) as User[]}
+                        onViewProfile={handleViewProfile}
                       />
                     </div>
                   )}

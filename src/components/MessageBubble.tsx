@@ -14,6 +14,7 @@ interface MessageBubbleProps {
   isLastInGroup: boolean;
   partnerName?: string;
   partnerAvatar?: string;
+  onViewProfile?: () => void;
   onReply: (msg: ExtendedMessage) => void;
   onRetry?: (msg: ExtendedMessage) => void;
   onReact: (msgId: string, emoji: string) => void;
@@ -51,6 +52,7 @@ export default function MessageBubble({
   isLastInGroup,
   partnerName,
   partnerAvatar,
+  onViewProfile,
   onReply,
   onRetry,
   onReact,
@@ -245,12 +247,23 @@ export default function MessageBubble({
         
         {/* Avatar for incoming */}
         {!isMe && !isGrouped ? (
-          <img
-            src={partnerAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
-            alt="Partner avatar"
-            className="w-7 h-7 rounded-lg object-cover shrink-0 border border-white/10 shadow-md"
-            referrerPolicy="no-referrer"
-          />
+          onViewProfile ? (
+            <button type="button" onClick={onViewProfile} aria-label={`View ${partnerName || 'sender'}'s profile`} className="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-violet-300">
+              <img
+                src={partnerAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
+                alt=""
+                className="w-7 h-7 rounded-lg object-cover border border-white/10 shadow-md"
+                referrerPolicy="no-referrer"
+              />
+            </button>
+          ) : (
+            <img
+              src={partnerAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
+              alt="Partner avatar"
+              className="w-7 h-7 rounded-lg object-cover shrink-0 border border-white/10 shadow-md"
+              referrerPolicy="no-referrer"
+            />
+          )
         ) : (
           <div className="w-7 shrink-0" />
         )}
@@ -258,9 +271,15 @@ export default function MessageBubble({
         <div className="flex flex-col">
           {/* Display name */}
           {!isMe && !isGrouped && (
-            <span className="text-[9px] font-mono text-violet-400 font-extrabold mb-0.5 flex items-center gap-1">
-              <span>{partnerName}</span>
-            </span>
+            onViewProfile ? (
+              <button type="button" onClick={onViewProfile} aria-label={`View ${partnerName || 'sender'}'s profile`} className="mb-0.5 text-left text-[9px] font-mono font-extrabold text-violet-400 hover:text-violet-300 focus-visible:outline-2 focus-visible:outline-violet-300">
+                {partnerName}
+              </button>
+            ) : (
+              <span className="text-[9px] font-mono text-violet-400 font-extrabold mb-0.5 flex items-center gap-1">
+                <span>{partnerName}</span>
+              </span>
+            )
           )}
 
           {/* Bubble Container */}
