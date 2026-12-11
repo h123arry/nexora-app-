@@ -14,7 +14,7 @@ function emit() { listeners.forEach(listener => listener()); }
 
 export function subscribeVideoDownload(listener: Listener) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 
 export function getVideoDownloadSnapshot() { return snapshot; }
