@@ -241,7 +241,7 @@ export default function FeedView({
   const reduceMotion = useReducedMotion();
   // Database states
   const [localPosts, setLocalPosts] = useState<RefactoredPost[]>([]);
-  const [feedTab, setFeedTab] = useState<'posts' | 'following' | 'friends' | 'trending' | 'reels'>(() => {
+  const [feedTab, setFeedTab] = useState<'posts' | 'videos' | 'following' | 'friends' | 'trending' | 'reels'>(() => {
     const saved = readUserScopedJson<string | null>(localStorage, 'nexora_feed_tab', currentUser.id, null);
     if (!saved || ['communities', 'polls', 'contributions', 'broadcast', 'pulse', 'for_you', 'forYou', 'local'].includes(saved)) return 'posts';
     return (saved as any) || 'posts';
@@ -1541,7 +1541,9 @@ export default function FeedView({
     }
 
     // Tab indexing logic
-    if (feedTab === 'following') {
+    if (feedTab === 'videos') {
+      if (!post.videoUrl) return false;
+    } else if (feedTab === 'following') {
       const isPostFromFollowed = followingIds.includes(post.userId) || post.userId === currentUser.id;
       if (!isPostFromFollowed) return false;
     } else if (feedTab === 'friends') {
@@ -1664,7 +1666,7 @@ export default function FeedView({
     // Apply Posts Engagement boost only if not strictly sorted or in specialized feeds
     const sorted = (() => {
       let sortedList = [...list];
-      if (feedTab === 'posts' || feedTab === 'trending') {
+      if (feedTab === 'posts' || feedTab === 'trending' || feedTab === 'videos') {
         let viewedPostIds: string[] = [];
         try {
           const rawViewed = sessionStorage.getItem(`nexora_viewed_posts_${encodeURIComponent(auth.currentUser?.uid || 'guest')}`);
@@ -2109,6 +2111,7 @@ export default function FeedView({
           <div role="group" aria-label="Feed categories" className="relative flex flex-1 min-w-0 items-center gap-2 sm:gap-7 overflow-x-auto overscroll-x-contain scrollbar-none pr-3 sm:pr-2 py-0.5 sm:py-1 after:pointer-events-none after:content-[''] after:absolute after:right-0 after:top-0 after:bottom-0 after:w-5 after:bg-gradient-to-l after:from-zinc-950/90 after:to-transparent sm:after:hidden">
             {([
               { id: 'posts', label: 'For You' },
+              { id: 'videos', label: 'Videos' },
               { id: 'following', label: 'Following' },
               { id: 'friends', label: 'Friends' },
               { id: 'trending', label: 'Trending' },
