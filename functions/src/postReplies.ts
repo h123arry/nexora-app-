@@ -30,11 +30,15 @@ export async function addPublicPostCommentReply(
   const id = validId(replyId) ? replyId : `reply_${randomUUID()}`;
   const postRef = db.collection('posts').doc(postId);
   const actorRef = db.collection('publicProfiles').doc(uid);
+  const userRef = db.collection('users').doc(uid);
 
   return db.runTransaction(async transaction => {
     const [post, actor] = await Promise.all([transaction.get(postRef), transaction.get(actorRef)]);
     if (!post.exists || post.get('audience') !== 'public') throw new Error('This public post is unavailable.');
-    if (!actor.exists) throw new Error('Complete your public profile before replying.');
+    // Match top-level comments: publicProfiles is a projection and may lag
+    // behind a valid canonical users document for newly created accounts.
+    const userProfile = actor.exists ? null : await transaction.get(userRef);
+    if (!actor.exists && !userProfile?.exists) throw new Error('Complete your public profile before replying.');
     const comments = Array.isArray(post.get('comments')) ? [...post.get('comments')] : [];
     const index = comments.findIndex((comment: any) => comment?.id === commentId);
     if (index < 0) throw new Error('This comment is no longer available.');
@@ -44,7 +48,7 @@ export async function addPublicPostCommentReply(
     if (existing) return { reply: existing as PublicPostReply, created: false };
     if (replies.length >= 200) throw new Error('This comment has reached its reply limit.');
 
-    const profile = actor.data() || {};
+    const profile = (actor.exists ? actor.data() : userProfile?.data()) || {};
     const reply: PublicPostReply = {
       id,
       userId: uid,
