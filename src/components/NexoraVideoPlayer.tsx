@@ -506,6 +506,11 @@ export default function NexoraVideoPlayer({
 
 
   useEffect(() => {
+    // A retry scheduled for the previous post/source must never reload a
+    // different video after the feed recycles this player component.
+    if (playbackRetryTimerRef.current) clearTimeout(playbackRetryTimerRef.current);
+    playbackRetryTimerRef.current = null;
+    wasPlayingBeforeFailureRef.current = false;
     setIsReady(false);
     playbackRetryAttemptRef.current = 0;
     lastObservedMediaTimeRef.current = null;
