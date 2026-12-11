@@ -1331,7 +1331,7 @@ export default function NexoraVideoPlayer({
           const progress = Math.min(76, 71 + Math.floor((elapsed / 2.5) * 5));
           if (progress > lastReportedProgress) {
             lastReportedProgress = progress;
-            setExportState({ isExporting: true, progress, statusText: 'Adding NEXORA outro…' });
+            updateVideoDownload(progress, 'Adding NEXORA outro…');
           }
           if (elapsed < 2.5) animationFrame = requestAnimationFrame(drawOutro);
           else resolve();
