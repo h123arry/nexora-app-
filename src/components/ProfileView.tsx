@@ -1566,6 +1566,10 @@ export default function ProfileView({
       username: currentUser.username,
       name: currentUser.name,
       avatar: currentUser.avatar,
+      // The profile-grid viewer receives the same authoritative Spark state
+      // as the feed. Without this projection, reopening a video from the grid
+      // can render its stale post snapshot with an unfilled Spark icon.
+      isLikedByUser: userSparks.includes(post.id),
       isVerified: false,
       identityVerified: Boolean(identityVerification),
       comments: (post.comments || []).map(comment => comment.userId === currentUser.id
@@ -1573,7 +1577,7 @@ export default function ProfileView({
         : comment),
     }))
     .sort((left, right) => Date.parse(String(right.timestamp)) - Date.parse(String(left.timestamp))),
-  [posts, authorProfilePosts, currentUser.id, currentUser.username, currentUser.name, currentUser.avatar, identityVerification]);
+  [posts, authorProfilePosts, currentUser.id, currentUser.username, currentUser.name, currentUser.avatar, identityVerification, userSparks]);
   const [, setMetricsUpdateTick] = useState(0);
   
   useEffect(() => {
