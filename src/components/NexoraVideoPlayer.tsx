@@ -1131,42 +1131,6 @@ export default function NexoraVideoPlayer({
       window.dispatchEvent(new CustomEvent('toast', { detail: 'A video download is already in progress. Wait for it to finish.' }));
       return;
     }
-    // NexoraMedia is Android-only; use the browser download path on web.
-    if (!Capacitor.isNativePlatform()) {
-      const filename = `NEXORA_${(post.username || 'creator').replace(/[^a-z0-9_-]/gi, '_')}_${post.id || Date.now()}.mp4`;
-      try {
-        updateVideoDownload(15, 'Preparing browser download…');
-        const response = await fetch(source, { mode: 'cors', credentials: 'omit' });
-        if (!response.ok) throw new Error(`Video request failed (${response.status}).`);
-        const blob = await response.blob();
-        if (!blob.size) throw new Error('The video file is empty.');
-        updateVideoDownload(85, 'Starting download…');
-        const objectUrl = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = objectUrl;
-        link.download = filename;
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-        finishVideoDownload(true, 'Download started');
-        window.dispatchEvent(new CustomEvent('toast', { detail: 'Video download started.' }));
-      } catch {
-        // Cross-origin media may forbid fetch; open it directly as a browser fallback.
-        const link = document.createElement('a');
-        link.href = source;
-        link.download = filename;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        finishVideoDownload(true, 'Browser download opened');
-        window.dispatchEvent(new CustomEvent('toast', { detail: 'Opening the video so you can download it from your browser.' }));
-      }
-      return;
-    }
 
     let exportVideo: HTMLVideoElement | null = null;
     let recorder: MediaRecorder | null = null;
@@ -1325,7 +1289,7 @@ export default function NexoraVideoPlayer({
           const progress = Math.min(70, 1 + Math.floor((exportVideo.currentTime / duration) * 69));
           if (progress > lastReportedProgress) {
             lastReportedProgress = progress;
-            updateVideoDownload(progress, 'Adding creator watermark…');
+            updateVideoDownload(progress, 'Preparing your download…');
           }
         }
         if (!exportVideo.ended && !exportVideo.paused) animationFrame = requestAnimationFrame(drawFrame);
@@ -1342,7 +1306,7 @@ export default function NexoraVideoPlayer({
       await ended;
       if (animationFrame) cancelAnimationFrame(animationFrame);
 
-      updateVideoDownload(71, 'Adding NEXORA outro…');
+      updateVideoDownload(71, 'Finishing your download…');
       if (audioContext && audioDestination) {
         const now = audioContext.currentTime;
         const oscillator = audioContext.createOscillator();
@@ -1368,7 +1332,7 @@ export default function NexoraVideoPlayer({
           const progress = Math.min(76, 71 + Math.floor((elapsed / 2.5) * 5));
           if (progress > lastReportedProgress) {
             lastReportedProgress = progress;
-            updateVideoDownload(progress, 'Adding NEXORA outro…');
+            updateVideoDownload(progress, 'Finishing your download…');
           }
           if (elapsed < 2.5) animationFrame = requestAnimationFrame(drawOutro);
           else resolve();
@@ -1379,6 +1343,26 @@ export default function NexoraVideoPlayer({
       if (recorder.state !== 'inactive') recorder.stop();
       const brandedBlob = await recording;
       if (!brandedBlob.size) throw new Error('The branded video export was empty.');
+
+      // Web and Android now share the exact same branded render. Only the final
+      // delivery step differs: browser download on web, MediaStore on Android.
+      if (!Capacitor.isNativePlatform()) {
+        const extension = brandedBlob.type.includes('mp4') ? 'mp4' : 'webm';
+        const filename = `NEXORA_${(post.username || 'creator').replace(/[^a-z0-9_-]/gi, '_')}_${post.id || Date.now()}.${extension}`;
+        updateVideoDownload(90, 'Starting download…');
+        const objectUrl = URL.createObjectURL(brandedBlob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = filename;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+        finishVideoDownload(true, 'Download started');
+        window.dispatchEvent(new CustomEvent('toast', { detail: 'Video download started.' }));
+        return;
+      }
 
       updateVideoDownload(77, 'Preparing gallery save…');
       const base64Data = await new Promise<string>((resolve, reject) => {
@@ -1411,7 +1395,7 @@ export default function NexoraVideoPlayer({
       }
       if (!result?.saved) throw new Error('Android did not confirm that the video was saved.');
       finishVideoDownload(true, 'Saved to your gallery');
-      window.dispatchEvent(new CustomEvent('toast', { detail: 'Video saved to Movies/NEXORA with creator branding.' }));
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Video saved to Movies/NEXORA.' }));
     } catch (error) {
       console.error('[NEXORA] Branded video export failed:', error);
       const message = error instanceof Error ? error.message : 'The video could not be saved. Please try again.';
