@@ -327,7 +327,16 @@ public class NexoraMediaPlugin extends Plugin {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     ContentValues ready = new ContentValues();
                     ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                    getContext().getContentResolver().update(destination, ready, null, null);
+                    int updated = getContext().getContentResolver().update(destination, ready, null, null);
+                    if (updated <= 0) throw new IllegalStateException("Android could not finalize the saved video.");
+                } else {
+                    android.media.MediaScannerConnection.scanFile(getContext(), new String[] { destination.getPath() }, new String[] { mimeType }, null);
+                }
+                try (android.database.Cursor saved = getContext().getContentResolver().query(destination,
+                        new String[] { MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null)) {
+                    if (saved == null || !saved.moveToFirst() || saved.getLong(0) <= 0L) {
+                        throw new IllegalStateException("Android could not verify the saved video in your gallery.");
+                    }
                 }
                 JSObject progress = new JSObject();
                 progress.put("progress", 100);
