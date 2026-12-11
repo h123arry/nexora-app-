@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import QuickActionsSheet from './QuickActionsSheet';
 import ShareSheet from './ShareSheet';
 import { recordRecommendationEvent } from '../utils/recommendations';
@@ -1131,6 +1131,43 @@ export default function NexoraVideoPlayer({
       window.dispatchEvent(new CustomEvent('toast', { detail: 'A video download is already in progress. Wait for it to finish.' }));
       return;
     }
+    // NexoraMedia is Android-only; use the browser download path on web.
+    if (!Capacitor.isNativePlatform()) {
+      const filename = `NEXORA_${(post.username || 'creator').replace(/[^a-z0-9_-]/gi, '_')}_${post.id || Date.now()}.mp4`;
+      try {
+        updateVideoDownload(15, 'Preparing browser download…');
+        const response = await fetch(source, { mode: 'cors', credentials: 'omit' });
+        if (!response.ok) throw new Error(`Video request failed (${response.status}).`);
+        const blob = await response.blob();
+        if (!blob.size) throw new Error('The video file is empty.');
+        updateVideoDownload(85, 'Starting download…');
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = filename;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+        finishVideoDownload(true, 'Download started');
+        window.dispatchEvent(new CustomEvent('toast', { detail: 'Video download started.' }));
+      } catch {
+        // Cross-origin media may forbid fetch; open it directly as a browser fallback.
+        const link = document.createElement('a');
+        link.href = source;
+        link.download = filename;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        finishVideoDownload(true, 'Browser download opened');
+        window.dispatchEvent(new CustomEvent('toast', { detail: 'Opening the video so you can download it from your browser.' }));
+      }
+      return;
+    }
+
     let exportVideo: HTMLVideoElement | null = null;
     let recorder: MediaRecorder | null = null;
     let animationFrame = 0;
