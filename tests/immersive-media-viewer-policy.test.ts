@@ -32,3 +32,19 @@ test('profile immersive viewer uses restrained violet instead of pink for like a
   assert.ok(viewer.includes("c.isLikedByUser ? 'text-violet-200' : 'text-violet-400/50'"));
   assert.ok(!viewer.includes('hover:text-pink-400'));
 });
+
+
+test('profile-grid video posts inherit the authoritative Spark state', async () => {
+  const profile = await readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8');
+  const projectionStart = profile.indexOf('const myPosts = useMemo');
+  const projectionEnd = profile.indexOf('const [, setMetricsUpdateTick]', projectionStart);
+  assert.ok(projectionStart >= 0 && projectionEnd > projectionStart, 'profile post projection should exist');
+  const projection = profile.slice(projectionStart, projectionEnd);
+  assert.match(projection, /isLikedByUser: userSparks\.includes\(post\.id\)/);
+  assert.match(projection, /identityVerification, userSparks\]\)/);
+});
+
+test('video uploader identity displays the verified badge for canonical and legacy verified flags', async () => {
+  const player = await readFile(new URL('../src/components/NexoraVideoPlayer.tsx', import.meta.url), 'utf8');
+  assert.match(player, /\(post\.identityVerified \|\| post\.isVerified\) && <PurpleVerifiedBadge/);
+});
