@@ -1513,6 +1513,10 @@ export default function FeedView({
       notInterestedTags,
     })) return false;
 
+    // Keep all video posts in the dedicated Videos destination, not the mixed For You stream.
+    if (feedTab === 'posts' && post.videoUrl) return false;
+    if (feedTab === 'videos' && !post.videoUrl) return false;
+
     // 2. Prevent scheduled posts in the future from being visible to others
     if (post.scheduledTime) {
       const isFuture = new Date(post.scheduledTime).getTime() > Date.now();
@@ -1639,7 +1643,7 @@ export default function FeedView({
           blockedCreatorIds: blockedUserIds,
           mutedCreatorIds: [...mutedUserIds, ...mutedCreatorIds],
           notInterestedTags,
-        }) && !post.isBroadcastPost
+        }) && !post.isBroadcastPost && !post.videoUrl
       );
       if (fallbackList.length > 0) {
         list = fallbackList;
