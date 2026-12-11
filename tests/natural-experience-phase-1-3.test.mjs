@@ -28,6 +28,7 @@ test('video exports stay non-blocking and use source-aware branded rendering', a
   assert.match(player, /context\.drawImage\(exportVideo, 0, 0, width, height\)/);
   assert.match(player, /drawCreatorWatermark/);
   assert.match(player, /typeof MediaRecorder === 'undefined'/);
+  assert.ok(player.indexOf("typeof canvas.captureStream !== 'function'") < player.indexOf("const canvasStream = canvas.captureStream(30)"), 'capability guard must run before captureStream');
   assert.match(player, /Math\.min\(x \+ labelWidth - 10/);
   assert.match(player, /drawOutroFrame/);
   assert.match(player, /videoSaveProgress/);
