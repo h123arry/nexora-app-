@@ -112,3 +112,8 @@ test('normal feed and empty-feed recovery share the same exclusion policy', asyn
   assert.equal(allowed({ userId: 'muted-user' }), false);
   assert.equal(allowed({ isArchived: true }), false);
 });
+
+test('persists the dedicated Videos feed selection', () => {
+  assert.equal(normalizeFeedPreferences({ tab: 'videos' }).tab, 'videos');
+  assert.equal(mergeFeedPreferencePatch(normalizeFeedPreferences({ tab: 'posts' }), { tab: 'videos' }).tab, 'videos');
+});
