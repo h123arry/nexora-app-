@@ -23,6 +23,17 @@ test('post option menus dismiss when any feed scroll container scrolls', async (
   assert.match(feed, /document\.removeEventListener\('scroll', closeMenuOnScroll, true\)/);
 });
 
+test('video source changes cancel stale playback retries before resetting state', async () => {
+  const player = await read('../src/components/NexoraVideoPlayer.tsx');
+  const resetStart = player.indexOf('A retry scheduled for the previous post/source');
+  const resetEnd = player.indexOf('}, [finalVideoUrl, post.id]);', resetStart);
+  assert.ok(resetStart >= 0 && resetEnd > resetStart, 'source reset effect should exist');
+  const resetEffect = player.slice(resetStart, resetEnd);
+  assert.match(resetEffect, /clearTimeout\(playbackRetryTimerRef\.current\)/);
+  assert.match(resetEffect, /playbackRetryTimerRef\.current = null/);
+  assert.match(resetEffect, /wasPlayingBeforeFailureRef\.current = false/);
+});
+
 test('video exports stay non-blocking and use source-aware branded rendering', async () => {
   const player = await read('../src/components/NexoraVideoPlayer.tsx');
   assert.match(player, /context\.drawImage\(exportVideo, 0, 0, width, height\)/);
