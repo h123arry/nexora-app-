@@ -1186,6 +1186,9 @@ export default function NexoraVideoPlayer({
         }
       }
 
+      if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') {
+        throw new Error('Branded video export is not supported by this browser. Please update Nexora or use a supported device.');
+      }
       const mimeType = ['video/mp4;codecs=h264,aac', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus']
         .find(type => MediaRecorder.isTypeSupported(type));
       if (!mimeType) throw new Error('This device does not support branded video export.');
@@ -1225,7 +1228,7 @@ export default function NexoraVideoPlayer({
         context.textAlign = 'left';
         context.fillText(creatorLabel, x + labelHeight, y + labelHeight / 2, labelWidth - labelHeight - 8);
         if (post.isVerified || post.identityVerified) {
-          const badgeX = Math.min(labelWidth - 10, x + labelHeight + context.measureText(creatorLabel).width + 14);
+          const badgeX = Math.min(x + labelWidth - 10, x + labelHeight + context.measureText(creatorLabel).width + 14);
           context.beginPath();
           context.arc(badgeX, y + labelHeight / 2, Math.max(5, fontSize * 0.42), 0, Math.PI * 2);
           context.fillStyle = '#7138ff';
