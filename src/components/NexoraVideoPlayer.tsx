@@ -1166,6 +1166,11 @@ export default function NexoraVideoPlayer({
         logoImage.onerror = () => reject(new Error('NEXORA branding could not be loaded. Please retry.'));
       });
 
+      // Check browser capabilities before invoking captureStream; older WebViews
+      // may not expose it at all, and calling it first would throw a vague TypeError.
+      if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') {
+        throw new Error('Branded video export is not supported by this browser. Please update Nexora or use a supported device.');
+      }
       const canvasStream = canvas.captureStream(30);
       let audioDestination: MediaStreamAudioDestinationNode | null = null;
       try {
@@ -1186,9 +1191,6 @@ export default function NexoraVideoPlayer({
         }
       }
 
-      if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') {
-        throw new Error('Branded video export is not supported by this browser. Please update Nexora or use a supported device.');
-      }
       const mimeType = ['video/mp4;codecs=h264,aac', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus']
         .find(type => MediaRecorder.isTypeSupported(type));
       if (!mimeType) throw new Error('This device does not support branded video export.');
