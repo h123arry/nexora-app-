@@ -47,7 +47,8 @@ export const recordVideoWatchHeartbeat = onCall({ maxInstances: 20 }, async requ
     if (post.isArchived === true || post.isDraft === true) {
       throw new HttpsError('not-found', 'This video is no longer available.');
     }
-    const creatorId = typeof post.userId === 'string' ? post.userId : '';
+    const creatorId = typeof post.userId === 'string' ? post.userId
+      : typeof post.authorId === 'string' ? post.authorId : '';
     if (!creatorId || !(post.videoUrl || post.mediaType === 'video')) {
       throw new HttpsError('failed-precondition', 'This post is not a playable video.');
     }
@@ -194,7 +195,8 @@ export const recordPublicVideoView = onCall({ maxInstances: 20 }, async request 
     ]);
     if (!postSnap.exists) throw new HttpsError('not-found', 'This video is unavailable.');
     const post = postSnap.data()!;
-    const creatorId = typeof post.userId === 'string' ? post.userId : '';
+    const creatorId = typeof post.userId === 'string' ? post.userId
+      : typeof post.authorId === 'string' ? post.authorId : '';
     if (post.isArchived === true || post.isDraft === true || post.audience !== 'public'
       || !creatorId || !(post.videoUrl || post.mediaType === 'video')) {
       throw new HttpsError('not-found', 'This public video is unavailable.');

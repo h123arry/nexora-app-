@@ -629,7 +629,10 @@ export default function FeedView({
           });
         });
       }
-      if (!user || user.uid !== currentUser.id) return false;
+      // Firebase Auth is authoritative. The app profile can still be hydrating
+      // or temporarily represent a different profile while the signed-in viewer
+      // remains valid; do not drop a legitimate view on that client-side mismatch.
+      if (!user) return false;
       const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
       const response = await callable(isVideo ? { postId } : { postId, visibleSeconds });
       const result = response.data as { counted?: boolean; views?: number };
@@ -638,12 +641,17 @@ export default function FeedView({
         setAnalyticsPost(previous => previous?.id === postId ? { ...previous, views: result.views! } : previous);
       }
       return true;
-    } catch {
+    } catch (error) {
+      const code = (error as { code?: unknown } | null)?.code;
+      console.warn('[NEXORA] Public post view was not recorded', {
+        postId,
+        code: typeof code === 'string' ? code : 'unknown',
+      });
       return false;
     } finally {
       qualifiedPostViewsInFlightRef.current.delete(postId);
     }
-  }, [currentUser.id]);
+  }, []);
 
   useEffect(() => {
     const handleVideoViewsUpdated = (event: Event) => {
