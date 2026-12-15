@@ -1289,6 +1289,7 @@ export default function FeedView({
 
   // Spark / Like status toggle for comments
   const handleSparkComment = (postId: string, commentId: string) => {
+    if (replySparkLoadingPostId === postId || replySparkLoadFailedPostId === postId) return;
     const comment = localPosts.find(post => post.id === postId)?.comments.find(item => item.id === commentId);
     if (!comment) return;
     window.dispatchEvent(new CustomEvent('nexora-spark-comment', {
@@ -1311,10 +1312,18 @@ export default function FeedView({
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'Reply reactions could not be loaded.');
-        if (!active || !Array.isArray(result.likedReplyKeys)) return;
+        if (!active || !Array.isArray(result.likedReplyKeys) || !Array.isArray(result.likedCommentIds)) return;
         const likedKeys = result.likedReplyKeys.filter((item: any) =>
           item && typeof item.commentId === 'string' && typeof item.replyId === 'string',
         );
+        const likedCommentIds = new Set(result.likedCommentIds.filter((id: unknown): id is string => typeof id === 'string'));
+        setLocalPosts(previous => previous.map(post => post.id !== postId ? post : ({
+          ...post,
+          comments: (post.comments || []).map(comment => ({
+            ...comment,
+            isLikedByUser: likedCommentIds.has(comment.id),
+          })),
+        })));
         setReplySparkStates(previous => {
           const next = { ...previous };
           const prefix = `${postId}:`;
@@ -2706,6 +2715,7 @@ export default function FeedView({
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <button 
                                   onClick={() => handleSparkComment(post.id, c.id)}
+                                  disabled={replySparkLoadingPostId === post.id || replySparkLoadFailedPostId === post.id}
                                   className={`flex items-center gap-1 font-mono text-[10px] hover:text-pink-400 ${c.isLikedByUser ? 'text-pink-400' : 'text-violet-400/50'}`}
                                 >
                                   <Zap className="w-3 h-3 fill-current" />
