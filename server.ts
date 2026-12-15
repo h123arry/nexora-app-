@@ -634,13 +634,18 @@ app.get('/api/social/comment-reply-spark-state', async (req, res) => {
     if (!post.exists || post.get('audience') !== 'public') {
       return res.status(404).json({ code: 'post_unavailable', error: 'This public post is unavailable.' });
     }
-    const markers = await serverDb.collection('users').doc(uid).collection('commentReplyLikes')
-      .where('postId', '==', postId).limit(1000).get();
-    const likedReplyKeys = markers.docs.map(marker => ({
+    const userRef = serverDb.collection('users').doc(uid);
+    const [replyMarkers, commentMarkers] = await Promise.all([
+      userRef.collection('commentReplyLikes').where('postId', '==', postId).limit(1000).get(),
+      userRef.collection('commentLikes').where('postId', '==', postId).limit(1000).get(),
+    ]);
+    const likedReplyKeys = replyMarkers.docs.map(marker => ({
       commentId: String(marker.get('commentId') || ''),
       replyId: String(marker.get('replyId') || ''),
     })).filter(item => item.commentId && item.replyId);
-    return res.status(200).json({ likedReplyKeys });
+    const likedCommentIds = commentMarkers.docs
+      .map(marker => String(marker.get('commentId') || '')).filter(Boolean);
+    return res.status(200).json({ likedCommentIds, likedReplyKeys });
   } catch (error) {
     if (isResourceExhaustedError(error)) {
       return res.status(503).json({ code: 'database_rate_limited', error: 'NEXORA has reached a temporary database usage limit. Please try again later.' });
