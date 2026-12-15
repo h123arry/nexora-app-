@@ -10,17 +10,22 @@ const actorId = 'reply-test-actor';
 const authorId = 'reply-test-author';
 const postId = 'reply-test-post';
 const commentId = 'reply-test-comment';
+const legacyActorId = 'reply-test-legacy-actor';
 const app = initializeApp({ projectId }, 'post-reply-tests');
 const db = getFirestore(app);
 
 before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Reply tests require the Firestore Emulator.');
   await db.doc(`publicProfiles/${actorId}`).set({ username: actorId, name: 'Reply Actor', avatar: '' });
+  await db.doc(`users/${legacyActorId}`).set({ username: 'legacy-replier', name: 'Legacy Replier', avatar: '' });
   await db.doc(`publicProfiles/${authorId}`).set({ username: authorId, name: 'Reply Author', avatar: '' });
   await db.doc('publicProfiles/reply-mentioned').set({ username: 'replymentioned', name: 'Reply Mentioned', avatar: '' });
   await db.doc(`posts/${postId}`).set({
     id: postId, userId: authorId, audience: 'public', likes: 0, commentsCount: 1,
-    comments: [{ id: commentId, userId: authorId, content: 'Original comment', replies: [] }],
+    comments: [
+      { id: commentId, userId: authorId, content: 'Original comment', replies: [] },
+      { id: 'reply-test-legacy-comment', userId: authorId, content: 'Comment for a new account', replies: [] },
+    ],
   });
 });
 
@@ -28,6 +33,7 @@ after(async () => {
   await Promise.all([
     db.doc(`posts/${postId}`).delete(),
     db.doc(`publicProfiles/${actorId}`).delete(),
+    db.doc(`users/${legacyActorId}`).delete(),
     db.doc(`publicProfiles/${authorId}`).delete(),
     db.doc('publicProfiles/reply-mentioned').delete(),
     db.recursiveDelete(db.collection('users').doc('reply-mentioned').collection('notifications')),
@@ -48,6 +54,17 @@ test('stores a reply on the correct comment and notifies its author', async () =
   assert.equal(inbox.docs[0].get('actorName'), 'Reply Actor');
 });
 
+
+test('allows a newly created account with only its canonical user profile to reply', async () => {
+  const result = await addPublicPostCommentReply(
+    db, legacyActorId, postId, 'reply-test-legacy-comment', 'I can reply before projection.', 'reply-legacy-profile',
+  );
+  assert.equal(result.created, true);
+  assert.equal(result.reply.username, 'legacy-replier');
+  assert.equal(result.reply.name, 'Legacy Replier');
+  const snapshot = await db.doc(`posts/${postId}`).get();
+  assert.equal(snapshot.get('comments')[1].replies[0].userId, legacyActorId);
+});
 
 test('creates a mention notification for a profile tagged in a reply', async () => {
   await addPublicPostCommentReply(db, actorId, postId, commentId, 'Thanks @replymentioned!', 'reply-mention-id');
