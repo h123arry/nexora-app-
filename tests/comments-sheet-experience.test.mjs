@@ -203,10 +203,15 @@ test('reply Spark state is restored from authenticated server markers before tog
     server.indexOf("app.get('/api/social/comment-reply-spark-state'"),
     server.indexOf("app.post('/api/social/comment-reply-spark-state'"),
   );
-  assert.match(stateRoute, /users.*commentReplyLikes/);
+  assert.match(stateRoute, /collection\('users'\)/);
+  assert.match(stateRoute, /collection\('commentReplyLikes'\)/);
+  assert.match(stateRoute, /collection\('commentLikes'\)/);
   assert.match(stateRoute, /where\('postId', '==', postId\)/);
   assert.match(stateRoute, /likedReplyKeys/);
+  assert.match(stateRoute, /likedCommentIds/);
   assert.match(feed, /setReplySparkLoadingPostId\(postId\)/);
   assert.match(feed, /result\.likedReplyKeys/);
+  assert.match(feed, /result\.likedCommentIds/);
+  assert.match(feed, /setLocalPosts\(previous => previous\.map/);
   assert.match(feed, /replySparkLoadFailedPostId === post\.id/);
 });
