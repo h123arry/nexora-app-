@@ -573,7 +573,9 @@ export const replyToPublicPostComment = onCall({ maxInstances: 10 }, async reque
     if (isResourceExhaustedError(error)) throw new HttpsError('resource-exhausted', 'NEXORA has reached a temporary database usage limit. Your reply was not sent. Please try again later.');
     if (message.includes('valid post') || message.includes('between 1 and 500')) throw new HttpsError('invalid-argument', message);
     if (message === 'This public post is unavailable.' || message === 'This comment is no longer available.') throw new HttpsError('not-found', message);
-    if (message.includes('public profile')) throw new HttpsError('failed-precondition', message);
+    if (message.includes('public profile') || message.includes('disabled') || message.includes('already in use')) {
+      throw new HttpsError('failed-precondition', message);
+    }
     console.error('[Post comment reply] Reply transaction failed.', { uid: request.auth.uid, postId: request.data?.postId, commentId: request.data?.commentId, error });
     throw new HttpsError('internal', 'Your reply could not be saved. Please retry.');
   }
