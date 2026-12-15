@@ -470,6 +470,8 @@ export default function FeedView({
   const [activeReplyFieldId, setActiveReplyFieldId] = useState<string | null>(null);
   const [expandedCommentReplyIds, setExpandedCommentReplyIds] = useState<Record<string, boolean>>({});
   const [replySparkStates, setReplySparkStates] = useState<Record<string, { liked: boolean; likes: number; pending: boolean }>>({});
+  const [replySparkLoadingPostId, setReplySparkLoadingPostId] = useState<string | null>(null);
+  const [replySparkLoadFailedPostId, setReplySparkLoadFailedPostId] = useState<string | null>(null);
   const [quoteTargetPost, setQuoteTargetPost] = useState<Post | null>(null);
   const [quoteDraft, setQuoteDraft] = useState('');
   const [isSubmittingQuote, setIsSubmittingQuote] = useState(false);
@@ -1294,11 +1296,60 @@ export default function FeedView({
     }));
   };
 
+  useEffect(() => {
+    const postId = activeCommentsPostId;
+    const user = auth.currentUser;
+    if (!postId || !user || user.uid !== currentUser.id) return;
+    let active = true;
+    setReplySparkLoadingPostId(postId);
+    setReplySparkLoadFailedPostId(null);
+    void (async () => {
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch(`${apiRequestUrl('api/social/comment-reply-spark-state')}?postId=${encodeURIComponent(postId)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'Reply reactions could not be loaded.');
+        if (!active || !Array.isArray(result.likedReplyKeys)) return;
+        const likedKeys = result.likedReplyKeys.filter((item: any) =>
+          item && typeof item.commentId === 'string' && typeof item.replyId === 'string',
+        );
+        setReplySparkStates(previous => {
+          const next = { ...previous };
+          const prefix = `${postId}:`;
+          for (const key of Object.keys(next)) {
+            if (key.startsWith(prefix)) next[key] = { ...next[key], liked: false, pending: false };
+          }
+          for (const item of likedKeys) {
+            const key = `${postId}:${item.commentId}:${item.replyId}`;
+            next[key] = { liked: true, likes: next[key]?.likes || 0, pending: false };
+          }
+          return next;
+        });
+      } catch (error) {
+        if (active) {
+          setReplySparkLoadFailedPostId(postId);
+          window.dispatchEvent(new CustomEvent('toast', {
+            detail: getNexoraActionErrorMessage(error, 'Reply reactions could not be loaded. Please reopen comments and retry.'),
+          }));
+        }
+      } finally {
+        if (active) setReplySparkLoadingPostId(current => current === postId ? null : current);
+      }
+    })();
+    return () => {
+      active = false;
+      setReplySparkLoadingPostId(current => current === postId ? null : current);
+    };
+  }, [activeCommentsPostId, currentUser.id]);
+
   const handleSparkReply = async (postId: string, commentId: string, reply: ThreadReply) => {
     if (!currentUser?.id || currentUser.id === 'public_explore_session') {
       onRequireAuth?.();
       return;
     }
+    if (replySparkLoadingPostId === postId || replySparkLoadFailedPostId === postId) return;
     const key = `${postId}:${commentId}:${reply.id}`;
     const current = replySparkStates[key] || { liked: false, likes: Number((reply as any).likes) || 0, pending: false };
     if (current.pending) return;
