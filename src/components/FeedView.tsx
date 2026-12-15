@@ -465,6 +465,7 @@ export default function FeedView({
   const [commentErrors, setCommentErrors] = useState<Record<string, string>>({});
   const [submittingComments, setSubmittingComments] = useState<Record<string, boolean>>({});
   const [replyInputs, setReplyInputs] = useState<Record<string, string>>({});
+  const [replyErrors, setReplyErrors] = useState<Record<string, string>>({});
   const [submittingReplies, setSubmittingReplies] = useState<Record<string, boolean>>({});
   const [activeReplyFieldId, setActiveReplyFieldId] = useState<string | null>(null);
   const [expandedCommentReplyIds, setExpandedCommentReplyIds] = useState<Record<string, boolean>>({});
@@ -1378,13 +1379,16 @@ export default function FeedView({
         : `reply-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const saved = await onAddReply(postId, commentId, content, replyId);
       if (saved) {
+        setReplyErrors(previous => { const next = { ...previous }; delete next[commentId]; return next; });
         setReplyInputs(previous => ({ ...previous, [commentId]: '' }));
         setActiveReplyFieldId(null);
+      } else {
+        setReplyErrors(previous => ({ ...previous, [commentId]: 'NEXORA could not confirm that your reply was saved. Your draft is still here. Please retry.' }));
       }
     } catch (error) {
-      window.dispatchEvent(new CustomEvent('toast', {
-        detail: getNexoraActionErrorMessage(error, 'Your reply could not be sent. Please try again.'),
-      }));
+      const message = getNexoraActionErrorMessage(error, 'Your reply could not be sent. Please try again.');
+      setReplyErrors(previous => ({ ...previous, [commentId]: message }));
+      window.dispatchEvent(new CustomEvent('toast', { detail: message }));
     } finally {
       setSubmittingReplies(previous => ({ ...previous, [commentId]: false }));
     }
@@ -2720,6 +2724,7 @@ export default function FeedView({
 
                             {/* Reply compose activator */}
                             <div className="pl-9">
+                              {replyErrors[c.id] && <p role="status" aria-live="polite" className="mt-1 text-[10px] leading-relaxed text-amber-200/90">{replyErrors[c.id]}</p>}
                               {activeReplyFieldId === c.id ? (
                                 <div className="flex gap-2 mt-2">
                                   <input 
@@ -2727,7 +2732,10 @@ export default function FeedView({
                                     placeholder="Write nested thread reply..."
                                     aria-label={`Reply to ${c.username}'s comment`}
                                     value={replyInputs[c.id] || ''}
-                                    onChange={(e) => setReplyInputs(prev => ({ ...prev, [c.id]: e.target.value }))}
+                                    onChange={(e) => {
+                                      setReplyInputs(prev => ({ ...prev, [c.id]: e.target.value }));
+                                      if (replyErrors[c.id]) setReplyErrors(prev => { const next = { ...prev }; delete next[c.id]; return next; });
+                                    }}
                                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleAddReplySubmit(post.id, c.id); } }}
                                     className="flex-1 bg-slate-900 border border-white/10 rounded-xl py-1 px-3 text-xs text-white focus:outline-hidden"
                                   />
