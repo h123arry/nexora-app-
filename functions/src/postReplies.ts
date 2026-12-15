@@ -37,6 +37,7 @@ export async function addPublicPostCommentReply(
   return db.runTransaction(async transaction => {
     const post = await transaction.get(postRef);
     if (!post.exists || post.get('audience') !== 'public') throw new Error('This public post is unavailable.');
+    if (post.get('commentsDisabled') === true) throw new Error('Comments are disabled for this post.');
     const actor = await transaction.get(actorRef);
     const canonicalUser = actor.exists ? null : await transaction.get(userRef);
     if (!actor.exists && !canonicalUser?.exists) throw new Error('Complete your public profile before replying.');
