@@ -192,3 +192,21 @@ test('reply Spark callable enforces the revoked-session cutoff', async () => {
   );
   assert.match(replySparkHandler, /assertCallableSessionActive\(adminDb, request\.auth\.uid, request\.auth\.token\?\.auth_time\)/);
 });
+
+
+test('reply Spark state is restored from authenticated server markers before toggles are enabled', async () => {
+  const [server, feed] = await Promise.all([
+    readFile(new URL('../server.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8'),
+  ]);
+  const stateRoute = server.slice(
+    server.indexOf("app.get('/api/social/comment-reply-spark-state'"),
+    server.indexOf("app.post('/api/social/comment-reply-spark-state'"),
+  );
+  assert.match(stateRoute, /users.*commentReplyLikes/);
+  assert.match(stateRoute, /where\('postId', '==', postId\)/);
+  assert.match(stateRoute, /likedReplyKeys/);
+  assert.match(feed, /setReplySparkLoadingPostId\(postId\)/);
+  assert.match(feed, /result\.likedReplyKeys/);
+  assert.match(feed, /replySparkLoadFailedPostId === post\.id/);
+});
