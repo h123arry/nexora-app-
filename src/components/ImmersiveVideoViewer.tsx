@@ -40,7 +40,7 @@ interface ImmersiveVideoViewerProps {
   onToggleFollow?: (userId: string) => void;
   isFollowing?: boolean;
   followingIds?: string[];
-  onAddComment?: (postId: string, content: string) => void;
+  onAddComment?: (postId: string, content: string) => boolean | void | Promise<boolean | void>;
 }
 
 export default function ImmersiveVideoViewer({
@@ -184,6 +184,8 @@ export default function ImmersiveVideoViewer({
   const [sparkOverrides, setSparkOverrides] = useState<Record<string, boolean>>({});
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [commentInput, setCommentInput] = useState('');
+  const [isSendingComment, setIsSendingComment] = useState(false);
+  const [commentError, setCommentError] = useState('');
   const [activeReplyFieldId, setActiveReplyFieldId] = useState<string | null>(null);
   const [replyInputs, setReplyInputs] = useState<Record<string, string>>({});
 
@@ -294,10 +296,24 @@ export default function ImmersiveVideoViewer({
   };
 
   // Comment Actions
-  const handleSendComment = () => {
-    if (!commentInput.trim() || !onAddComment) return;
-    onAddComment(currentPost.id, commentInput.trim());
-    setCommentInput('');
+  const handleSendComment = async () => {
+    const content = commentInput.trim();
+    if (!content || !onAddComment || isSendingComment) return;
+    setIsSendingComment(true);
+    setCommentError('');
+    try {
+      const saved = await onAddComment(currentPost.id, content);
+      if (saved === false) {
+        setCommentError('Your comment was not confirmed as saved. Your draft is still here. Please try again.');
+        return;
+      }
+      setCommentInput('');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The comment could not be sent. Your draft is still here.';
+      setCommentError(message);
+    } finally {
+      setIsSendingComment(false);
+    }
   };
 
   const handleSparkCommentLocal = (commentId: string) => {
@@ -619,20 +635,23 @@ export default function ImmersiveVideoViewer({
               </div>
 
               {/* Main comment form */}
+              {commentError && <p role="alert" className="text-[11px] text-rose-300 px-1">{commentError}</p>}
               <div className="flex items-center gap-2 pt-2 border-t border-white/5 shrink-0">
                 <input 
                   type="text"
                   placeholder="Add a friendly comment..."
                   value={commentInput}
                   onChange={(e) => setCommentInput(e.target.value)}
-                  onKeyDown={(e) => { if(e.key === 'Enter') handleSendComment(); }}
+                  onKeyDown={(e) => { if(e.key === 'Enter' && !e.nativeEvent.isComposing) void handleSendComment(); }}
+                  disabled={isSendingComment}
                   className="flex-1 nx-field py-2 px-4 text-xs text-white placeholder-zinc-500"
                 />
                 <button 
-                  onClick={handleSendComment}
-                  className="nx-btn-primary !min-h-0 py-2 px-4 text-xs"
+                  onClick={() => void handleSendComment()}
+                  disabled={isSendingComment || !commentInput.trim()}
+                  className="nx-btn-primary !min-h-0 py-2 px-4 text-xs disabled:opacity-50"
                 >
-                  <span>Send</span>
+                  <span>{isSendingComment ? 'Sending…' : 'Send'}</span>
                   <Send className="w-3 h-3" />
                 </button>
               </div>
