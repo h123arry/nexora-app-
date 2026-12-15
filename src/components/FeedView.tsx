@@ -2747,7 +2747,7 @@ export default function FeedView({
                                         type="button"
                                         aria-label={replySparkStates[`${post.id}:${c.id}:${rep.id}`]?.liked ? 'Remove Spark from reply' : 'Spark reply'}
                                         aria-pressed={!!replySparkStates[`${post.id}:${c.id}:${rep.id}`]?.liked}
-                                        disabled={!!replySparkStates[`${post.id}:${c.id}:${rep.id}`]?.pending}
+                                        disabled={!!replySparkStates[`${post.id}:${c.id}:${rep.id}`]?.pending || replySparkLoadingPostId === post.id || replySparkLoadFailedPostId === post.id}
                                         onClick={() => void handleSparkReply(post.id, c.id, rep)}
                                         className={`inline-flex items-center gap-1 text-[10px] transition-colors ${replySparkStates[`${post.id}:${c.id}:${rep.id}`]?.liked ? 'text-violet-300' : 'text-violet-400/60 hover:text-violet-200'}`}
                                       >
