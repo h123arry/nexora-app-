@@ -182,3 +182,13 @@ test('reply policy restrictions return a recoverable failed-precondition respons
   assert.match(replyHandler, /message\.includes\('already in use'\)/);
   assert.match(replyHandler, /new HttpsError\('failed-precondition'/);
 });
+
+
+test('reply Spark callable enforces the revoked-session cutoff', async () => {
+  const functionsIndex = await readFile(new URL('../functions/src/index.ts', import.meta.url), 'utf8');
+  const replySparkHandler = functionsIndex.slice(
+    functionsIndex.indexOf('export const setPublicPostCommentReplyLikeState'),
+    functionsIndex.indexOf('export const replyToPublicPostComment'),
+  );
+  assert.match(replySparkHandler, /assertCallableSessionActive\(adminDb, request\.auth\.uid, request\.auth\.token\?\.auth_time\)/);
+});
