@@ -149,3 +149,24 @@ test('social actions report Firestore resource exhaustion instead of retrying it
   assert.match(replyHandler, /new HttpsError\('resource-exhausted'/);
   assert.match(server, /code: 'database_rate_limited'/);
 });
+
+
+test('immersive Reels comments and replies keep drafts until the save is confirmed', async () => {
+  const [viewer, feed] = await Promise.all([
+    readFile(new URL('../src/components/ImmersiveVideoViewer.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8'),
+  ]);
+  assert.match(viewer, /const saved = await onAddComment\(currentPost\.id, content\)/);
+  assert.match(viewer, /if \(saved === false\)[\s\S]*?Your draft is still here/);
+  assert.match(viewer, /const saved = await onAddReply\(currentPost\.id, commentId, content, replyId\)/);
+  assert.match(viewer, /if \(!saved\)[\s\S]*?Your draft is still here/);
+  assert.match(viewer, /setReplyInputs\(previous => \(\{ \.\.\.previous, \[commentId\]: '' \}\)\)/);
+  assert.match(feed, /onAddReply=\{onAddReply\}/);
+});
+
+test('reply submission failures remain visible without clearing the reply draft', async () => {
+  const feed = await readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8');
+  assert.match(feed, /if \(saved\) \{[\s\S]*?setReplyInputs\(previous => \(\{ \.\.\.previous, \[commentId\]: '' \}\)\)/);
+  assert.match(feed, /NEXORA could not confirm that your reply was saved\. Your draft is still here/);
+  assert.match(feed, /replyErrors\[c\.id\]/);
+});
