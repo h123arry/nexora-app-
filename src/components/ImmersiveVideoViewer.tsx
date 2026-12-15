@@ -40,7 +40,8 @@ interface ImmersiveVideoViewerProps {
   onToggleFollow?: (userId: string) => void;
   isFollowing?: boolean;
   followingIds?: string[];
-  onAddComment?: (postId: string, content: string) => void;
+  onAddComment?: (postId: string, content: string) => boolean | void | Promise<boolean | void>;
+  onAddReply?: (postId: string, commentId: string, content: string, replyId: string) => boolean | Promise<boolean>;
 }
 
 export default function ImmersiveVideoViewer({
@@ -52,7 +53,8 @@ export default function ImmersiveVideoViewer({
   onToggleFollow,
   isFollowing = false,
   followingIds,
-  onAddComment
+  onAddComment,
+  onAddReply
 }: ImmersiveVideoViewerProps) {
   if (!initialPost) {
     return (
@@ -184,8 +186,12 @@ export default function ImmersiveVideoViewer({
   const [sparkOverrides, setSparkOverrides] = useState<Record<string, boolean>>({});
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [commentInput, setCommentInput] = useState('');
+  const [isSendingComment, setIsSendingComment] = useState(false);
+  const [commentError, setCommentError] = useState('');
   const [activeReplyFieldId, setActiveReplyFieldId] = useState<string | null>(null);
   const [replyInputs, setReplyInputs] = useState<Record<string, string>>({});
+  const [sendingReplyIds, setSendingReplyIds] = useState<Record<string, boolean>>({});
+  const [replyErrors, setReplyErrors] = useState<Record<string, string>>({});
 
   // Save last watched position to localStorage whenever currentIndex changes
   useEffect(() => {
@@ -294,10 +300,23 @@ export default function ImmersiveVideoViewer({
   };
 
   // Comment Actions
-  const handleSendComment = () => {
-    if (!commentInput.trim() || !onAddComment) return;
-    onAddComment(currentPost.id, commentInput.trim());
-    setCommentInput('');
+  const handleSendComment = async () => {
+    const content = commentInput.trim();
+    if (!content || !onAddComment || isSendingComment) return;
+    setIsSendingComment(true);
+    setCommentError('');
+    try {
+      const saved = await onAddComment(currentPost.id, content);
+      if (saved === false) {
+        setCommentError('Your comment was not confirmed as saved. Your draft is still here. Please try again.');
+        return;
+      }
+      setCommentInput('');
+    } catch (error) {
+      setCommentError(error instanceof Error ? error.message : 'Your comment could not be sent. Your draft is still here.');
+    } finally {
+      setIsSendingComment(false);
+    }
   };
 
   const handleSparkCommentLocal = (commentId: string) => {
@@ -306,14 +325,27 @@ export default function ImmersiveVideoViewer({
     }));
   };
 
-  const handleSendReply = (commentId: string) => {
+  const handleSendReply = async (commentId: string) => {
     const content = replyInputs[commentId]?.trim();
-    if (!content) return;
-    window.dispatchEvent(new CustomEvent('nexora-add-reply', { 
-      detail: { postId: currentPost.id, commentId, replyContent: content } 
-    }));
-    setReplyInputs(prev => ({ ...prev, [commentId]: '' }));
-    setActiveReplyFieldId(null);
+    if (!content || !onAddReply || sendingReplyIds[commentId]) return;
+    setSendingReplyIds(previous => ({ ...previous, [commentId]: true }));
+    setReplyErrors(previous => ({ ...previous, [commentId]: '' }));
+    const replyId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `reply-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    try {
+      const saved = await onAddReply(currentPost.id, commentId, content, replyId);
+      if (!saved) {
+        setReplyErrors(previous => ({ ...previous, [commentId]: 'Your reply was not confirmed as saved. Your draft is still here.' }));
+        return;
+      }
+      setReplyInputs(previous => ({ ...previous, [commentId]: '' }));
+      setActiveReplyFieldId(null);
+    } catch (error) {
+      setReplyErrors(previous => ({ ...previous, [commentId]: error instanceof Error ? error.message : 'Your reply could not be sent. Your draft is still here.' }));
+    } finally {
+      setSendingReplyIds(previous => ({ ...previous, [commentId]: false }));
+    }
   };
 
 
@@ -582,6 +614,7 @@ export default function ImmersiveVideoViewer({
 
                     {/* Reply compose activator */}
                     <div className="pl-9">
+                      {replyErrors[c.id] && <p role="alert" className="mt-1 text-[10px] text-rose-300">{replyErrors[c.id]}</p>}
                       {activeReplyFieldId === c.id ? (
                         <div className="flex gap-2 mt-2">
                           <input 
@@ -589,14 +622,16 @@ export default function ImmersiveVideoViewer({
                             placeholder="Write nested thread reply..."
                             value={replyInputs[c.id] || ''}
                             onChange={(e) => setReplyInputs(prev => ({ ...prev, [c.id]: e.target.value }))}
-                            onKeyDown={(e) => { if(e.key === 'Enter') handleSendReply(c.id); }}
+                            onKeyDown={(e) => { if(e.key === 'Enter' && !e.nativeEvent.isComposing) void handleSendReply(c.id); }}
+                            disabled={!!sendingReplyIds[c.id]}
                             className="flex-1 nx-field py-1 px-3 text-xs text-white"
                           />
                           <button 
-                            onClick={() => handleSendReply(c.id)}
+                            onClick={() => void handleSendReply(c.id)}
+                            disabled={!!sendingReplyIds[c.id] || !replyInputs[c.id]?.trim()}
                             className="bg-violet-600 hover:bg-violet-500 p-1.5 rounded-xl text-white cursor-pointer"
                           >
-                            <Send className="w-3.5 h-3.5" />
+                            {sendingReplyIds[c.id] ? '…' : <Send className="w-3.5 h-3.5" />}
                           </button>
                           <button 
                             onClick={() => setActiveReplyFieldId(null)}
@@ -619,20 +654,23 @@ export default function ImmersiveVideoViewer({
               </div>
 
               {/* Main comment form */}
+              {commentError && <p role="alert" className="text-[11px] text-rose-300 px-1">{commentError}</p>}
               <div className="flex items-center gap-2 pt-2 border-t border-white/5 shrink-0">
                 <input 
                   type="text"
                   placeholder="Add a friendly comment..."
                   value={commentInput}
                   onChange={(e) => setCommentInput(e.target.value)}
-                  onKeyDown={(e) => { if(e.key === 'Enter') handleSendComment(); }}
+                  onKeyDown={(e) => { if(e.key === 'Enter' && !e.nativeEvent.isComposing) void handleSendComment(); }}
+                  disabled={isSendingComment}
                   className="flex-1 nx-field py-2 px-4 text-xs text-white placeholder-zinc-500"
                 />
                 <button 
-                  onClick={handleSendComment}
-                  className="nx-btn-primary !min-h-0 py-2 px-4 text-xs"
+                  onClick={() => void handleSendComment()}
+                  disabled={isSendingComment || !commentInput.trim()}
+                  className="nx-btn-primary !min-h-0 py-2 px-4 text-xs disabled:opacity-50"
                 >
-                  <span>Send</span>
+                  <span>{isSendingComment ? 'Sending…' : 'Send'}</span>
                   <Send className="w-3 h-3" />
                 </button>
               </div>
