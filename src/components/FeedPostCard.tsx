@@ -136,7 +136,39 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
 
   useEffect(() => {
     const target = cardRef.current;
-    if (!onImpression || !target || typeof IntersectionObserver === 'undefined') return;
+    if (!onImpression || !target) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      const checkVisibility = () => {
+        if (impressionRecordedRef.current) return;
+        const rect = target.getBoundingClientRect();
+        const visibleHeight = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+        const visibleEnough = visibleHeight >= Math.min(rect.height, window.innerHeight) * 0.5;
+        if (visibleEnough && document.visibilityState === 'visible') {
+          if (impressionTimerRef.current === null) {
+            impressionTimerRef.current = window.setTimeout(() => {
+              impressionTimerRef.current = null;
+              if (impressionRecordedRef.current) return;
+              impressionRecordedRef.current = true;
+              onImpression(post.id);
+            }, 1000);
+          }
+        } else if (impressionTimerRef.current !== null) {
+          window.clearTimeout(impressionTimerRef.current);
+          impressionTimerRef.current = null;
+        }
+      };
+      checkVisibility();
+      window.addEventListener('scroll', checkVisibility, true);
+      window.addEventListener('resize', checkVisibility);
+      document.addEventListener('visibilitychange', checkVisibility);
+      return () => {
+        window.removeEventListener('scroll', checkVisibility, true);
+        window.removeEventListener('resize', checkVisibility);
+        document.removeEventListener('visibilitychange', checkVisibility);
+        if (impressionTimerRef.current !== null) window.clearTimeout(impressionTimerRef.current);
+        impressionTimerRef.current = null;
+      };
+    }
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.target !== target) continue;
@@ -167,7 +199,40 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
   useEffect(() => {
     const target = cardRef.current;
     const isViewablePost = !post.isVoice && !post.voiceAudioUrl && !post.opportunityType && !post.isBroadcastPost;
-    if (!onQualifiedPostView || !target || !isViewablePost || typeof IntersectionObserver === 'undefined') return;
+    if (!onQualifiedPostView || !target || !isViewablePost) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      const checkVisibility = () => {
+        if (qualifiedTextViewRecordedRef.current) return;
+        const rect = target.getBoundingClientRect();
+        const visibleHeight = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+        const visibleEnough = document.visibilityState === 'visible'
+          && visibleHeight >= Math.min(rect.height, window.innerHeight) * 0.5;
+        if (visibleEnough && qualifiedTextViewTimerRef.current === null) {
+          qualifiedTextViewTimerRef.current = window.setTimeout(() => {
+            qualifiedTextViewTimerRef.current = null;
+            if (qualifiedTextViewRecordedRef.current || document.visibilityState !== 'visible') return;
+            qualifiedTextViewRecordedRef.current = true;
+            void Promise.resolve(onQualifiedPostView(post.id, 0, Boolean(post.videoUrl || post.mediaType === 'video'))).then(accepted => {
+              if (accepted === false) qualifiedTextViewRecordedRef.current = false;
+            });
+          }, 0);
+        } else if (!visibleEnough && qualifiedTextViewTimerRef.current !== null) {
+          window.clearTimeout(qualifiedTextViewTimerRef.current);
+          qualifiedTextViewTimerRef.current = null;
+        }
+      };
+      checkVisibility();
+      window.addEventListener('scroll', checkVisibility, true);
+      window.addEventListener('resize', checkVisibility);
+      document.addEventListener('visibilitychange', checkVisibility);
+      return () => {
+        window.removeEventListener('scroll', checkVisibility, true);
+        window.removeEventListener('resize', checkVisibility);
+        document.removeEventListener('visibilitychange', checkVisibility);
+        if (qualifiedTextViewTimerRef.current !== null) window.clearTimeout(qualifiedTextViewTimerRef.current);
+        qualifiedTextViewTimerRef.current = null;
+      };
+    }
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.target !== target) continue;
