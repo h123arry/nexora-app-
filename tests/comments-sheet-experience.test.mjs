@@ -149,3 +149,69 @@ test('social actions report Firestore resource exhaustion instead of retrying it
   assert.match(replyHandler, /new HttpsError\('resource-exhausted'/);
   assert.match(server, /code: 'database_rate_limited'/);
 });
+
+
+test('immersive Reels comments and replies keep drafts until the save is confirmed', async () => {
+  const [viewer, feed] = await Promise.all([
+    readFile(new URL('../src/components/ImmersiveVideoViewer.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8'),
+  ]);
+  assert.match(viewer, /const saved = await onAddComment\(currentPost\.id, content\)/);
+  assert.match(viewer, /if \(saved === false\)[\s\S]*?Your draft is still here/);
+  assert.match(viewer, /const saved = await onAddReply\(currentPost\.id, commentId, content, replyId\)/);
+  assert.match(viewer, /if \(!saved\)[\s\S]*?Your draft is still here/);
+  assert.match(viewer, /setReplyInputs\(previous => \(\{ \.\.\.previous, \[commentId\]: '' \}\)\)/);
+  assert.match(feed, /onAddReply=\{onAddReply\}/);
+});
+
+test('reply submission failures remain visible without clearing the reply draft', async () => {
+  const feed = await readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8');
+  assert.match(feed, /if \(saved\) \{[\s\S]*?setReplyInputs\(previous => \(\{ \.\.\.previous, \[commentId\]: '' \}\)\)/);
+  assert.match(feed, /NEXORA could not confirm that your reply was saved\. Your draft is still here/);
+  assert.match(feed, /replyErrors\[c\.id\]/);
+});
+
+
+test('reply policy restrictions return a recoverable failed-precondition response', async () => {
+  const functionsIndex = await readFile(new URL('../functions/src/index.ts', import.meta.url), 'utf8');
+  const replyHandler = functionsIndex.slice(
+    functionsIndex.indexOf('export const replyToPublicPostComment'),
+    functionsIndex.indexOf('export const repostPublicPost'),
+  );
+  assert.match(replyHandler, /message\.includes\('disabled'\)/);
+  assert.match(replyHandler, /message\.includes\('already in use'\)/);
+  assert.match(replyHandler, /new HttpsError\('failed-precondition'/);
+});
+
+
+test('reply Spark callable enforces the revoked-session cutoff', async () => {
+  const functionsIndex = await readFile(new URL('../functions/src/index.ts', import.meta.url), 'utf8');
+  const replySparkHandler = functionsIndex.slice(
+    functionsIndex.indexOf('export const setPublicPostCommentReplyLikeState'),
+    functionsIndex.indexOf('export const replyToPublicPostComment'),
+  );
+  assert.match(replySparkHandler, /assertCallableSessionActive\(adminDb, request\.auth\.uid, request\.auth\.token\?\.auth_time\)/);
+});
+
+
+test('reply Spark state is restored from authenticated server markers before toggles are enabled', async () => {
+  const [server, feed] = await Promise.all([
+    readFile(new URL('../server.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8'),
+  ]);
+  const stateRoute = server.slice(
+    server.indexOf("app.get('/api/social/comment-reply-spark-state'"),
+    server.indexOf("app.post('/api/social/comment-reply-spark-state'"),
+  );
+  assert.match(stateRoute, /collection\('users'\)/);
+  assert.match(stateRoute, /collection\('commentReplyLikes'\)/);
+  assert.match(stateRoute, /collection\('commentLikes'\)/);
+  assert.match(stateRoute, /where\('postId', '==', postId\)/);
+  assert.match(stateRoute, /likedReplyKeys/);
+  assert.match(stateRoute, /likedCommentIds/);
+  assert.match(feed, /setReplySparkLoadingPostId\(postId\)/);
+  assert.match(feed, /result\.likedReplyKeys/);
+  assert.match(feed, /result\.likedCommentIds/);
+  assert.match(feed, /setLocalPosts\(previous => previous\.map/);
+  assert.match(feed, /replySparkLoadFailedPostId === post\.id/);
+});

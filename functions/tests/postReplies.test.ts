@@ -10,12 +10,14 @@ const actorId = 'reply-test-actor';
 const authorId = 'reply-test-author';
 const postId = 'reply-test-post';
 const commentId = 'reply-test-comment';
+const canonicalActorId = 'reply-test-canonical-actor';
 const app = initializeApp({ projectId }, 'post-reply-tests');
 const db = getFirestore(app);
 
 before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Reply tests require the Firestore Emulator.');
   await db.doc(`publicProfiles/${actorId}`).set({ username: actorId, name: 'Reply Actor', avatar: '' });
+  await db.doc(`users/${canonicalActorId}`).set({ username: 'new-member', name: 'New Member', avatar: 'https://cdn.example.com/new-member.webp' });
   await db.doc(`publicProfiles/${authorId}`).set({ username: authorId, name: 'Reply Author', avatar: '' });
   await db.doc('publicProfiles/reply-mentioned').set({ username: 'replymentioned', name: 'Reply Mentioned', avatar: '' });
   await db.doc(`posts/${postId}`).set({
@@ -28,6 +30,7 @@ after(async () => {
   await Promise.all([
     db.doc(`posts/${postId}`).delete(),
     db.doc(`publicProfiles/${actorId}`).delete(),
+    db.doc(`users/${canonicalActorId}`).delete(),
     db.doc(`publicProfiles/${authorId}`).delete(),
     db.doc('publicProfiles/reply-mentioned').delete(),
     db.recursiveDelete(db.collection('users').doc('reply-mentioned').collection('notifications')),
@@ -73,4 +76,39 @@ test('rejects invalid, private, missing and oversized replies', async () => {
   await db.doc(`posts/${postId}`).update({ audience: 'followers' });
   await assert.rejects(addPublicPostCommentReply(db, actorId, postId, commentId, 'reply', 'private'), /unavailable/);
   await db.doc(`posts/${postId}`).update({ audience: 'public' });
+});
+
+
+test('allows canonical user profile to reply before public profile projection exists', async () => {
+  const result = await addPublicPostCommentReply(
+    db, canonicalActorId, postId, commentId, 'Reply before profile projection.', 'reply-before-projection',
+  );
+  assert.equal(result.created, true);
+  assert.equal(result.reply.userId, canonicalActorId);
+  assert.equal(result.reply.username, 'new-member');
+  assert.equal(result.reply.name, 'New Member');
+  assert.equal(result.reply.avatar, 'https://cdn.example.com/new-member.webp');
+  const snapshot = await db.doc(`posts/${postId}`).get();
+  assert.ok(snapshot.get('comments')[0].replies.some((reply: { id: string }) => reply.id === 'reply-before-projection'));
+});
+
+test('rejects a reused reply ID owned by another user', async () => {
+  await addPublicPostCommentReply(db, actorId, postId, commentId, 'Original reply', 'reply-owned-id');
+  await assert.rejects(
+    addPublicPostCommentReply(db, canonicalActorId, postId, commentId, 'Attempted collision', 'reply-owned-id'),
+    /already in use/,
+  );
+});
+
+
+test('rejects replies when the post owner has disabled comments', async () => {
+  await db.doc(`posts/${postId}`).update({ commentsDisabled: true });
+  try {
+    await assert.rejects(
+      addPublicPostCommentReply(db, actorId, postId, commentId, 'This should not be accepted', 'reply-comments-disabled'),
+      /Comments are disabled/,
+    );
+  } finally {
+    await db.doc(`posts/${postId}`).update({ commentsDisabled: false });
+  }
 });

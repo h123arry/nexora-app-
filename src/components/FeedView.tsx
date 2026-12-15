@@ -465,10 +465,13 @@ export default function FeedView({
   const [commentErrors, setCommentErrors] = useState<Record<string, string>>({});
   const [submittingComments, setSubmittingComments] = useState<Record<string, boolean>>({});
   const [replyInputs, setReplyInputs] = useState<Record<string, string>>({});
+  const [replyErrors, setReplyErrors] = useState<Record<string, string>>({});
   const [submittingReplies, setSubmittingReplies] = useState<Record<string, boolean>>({});
   const [activeReplyFieldId, setActiveReplyFieldId] = useState<string | null>(null);
   const [expandedCommentReplyIds, setExpandedCommentReplyIds] = useState<Record<string, boolean>>({});
   const [replySparkStates, setReplySparkStates] = useState<Record<string, { liked: boolean; likes: number; pending: boolean }>>({});
+  const [replySparkLoadingPostId, setReplySparkLoadingPostId] = useState<string | null>(null);
+  const [replySparkLoadFailedPostId, setReplySparkLoadFailedPostId] = useState<string | null>(null);
   const [quoteTargetPost, setQuoteTargetPost] = useState<Post | null>(null);
   const [quoteDraft, setQuoteDraft] = useState('');
   const [isSubmittingQuote, setIsSubmittingQuote] = useState(false);
@@ -1286,6 +1289,7 @@ export default function FeedView({
 
   // Spark / Like status toggle for comments
   const handleSparkComment = (postId: string, commentId: string) => {
+    if (replySparkLoadingPostId === postId || replySparkLoadFailedPostId === postId) return;
     const comment = localPosts.find(post => post.id === postId)?.comments.find(item => item.id === commentId);
     if (!comment) return;
     window.dispatchEvent(new CustomEvent('nexora-spark-comment', {
@@ -1293,11 +1297,68 @@ export default function FeedView({
     }));
   };
 
+  useEffect(() => {
+    const postId = activeCommentsPostId;
+    const user = auth.currentUser;
+    if (!postId || !user || user.uid !== currentUser.id) return;
+    let active = true;
+    setReplySparkLoadingPostId(postId);
+    setReplySparkLoadFailedPostId(null);
+    void (async () => {
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch(`${apiRequestUrl('api/social/comment-reply-spark-state')}?postId=${encodeURIComponent(postId)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'Reply reactions could not be loaded.');
+        if (!active || !Array.isArray(result.likedReplyKeys) || !Array.isArray(result.likedCommentIds)) return;
+        const likedKeys = result.likedReplyKeys.filter((item: any) =>
+          item && typeof item.commentId === 'string' && typeof item.replyId === 'string',
+        );
+        const likedCommentIds = new Set(result.likedCommentIds.filter((id: unknown): id is string => typeof id === 'string'));
+        setLocalPosts(previous => previous.map(post => post.id !== postId ? post : ({
+          ...post,
+          comments: (post.comments || []).map(comment => ({
+            ...comment,
+            isLikedByUser: likedCommentIds.has(comment.id),
+          })),
+        })));
+        setReplySparkStates(previous => {
+          const next = { ...previous };
+          const prefix = `${postId}:`;
+          for (const key of Object.keys(next)) {
+            if (key.startsWith(prefix)) next[key] = { ...next[key], liked: false, pending: false };
+          }
+          for (const item of likedKeys) {
+            const key = `${postId}:${item.commentId}:${item.replyId}`;
+            next[key] = { liked: true, likes: next[key]?.likes || 0, pending: false };
+          }
+          return next;
+        });
+      } catch (error) {
+        if (active) {
+          setReplySparkLoadFailedPostId(postId);
+          window.dispatchEvent(new CustomEvent('toast', {
+            detail: getNexoraActionErrorMessage(error, 'Reply reactions could not be loaded. Please reopen comments and retry.'),
+          }));
+        }
+      } finally {
+        if (active) setReplySparkLoadingPostId(current => current === postId ? null : current);
+      }
+    })();
+    return () => {
+      active = false;
+      setReplySparkLoadingPostId(current => current === postId ? null : current);
+    };
+  }, [activeCommentsPostId, currentUser.id]);
+
   const handleSparkReply = async (postId: string, commentId: string, reply: ThreadReply) => {
     if (!currentUser?.id || currentUser.id === 'public_explore_session') {
       onRequireAuth?.();
       return;
     }
+    if (replySparkLoadingPostId === postId || replySparkLoadFailedPostId === postId) return;
     const key = `${postId}:${commentId}:${reply.id}`;
     const current = replySparkStates[key] || { liked: false, likes: Number((reply as any).likes) || 0, pending: false };
     if (current.pending) return;
@@ -1378,13 +1439,16 @@ export default function FeedView({
         : `reply-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const saved = await onAddReply(postId, commentId, content, replyId);
       if (saved) {
+        setReplyErrors(previous => { const next = { ...previous }; delete next[commentId]; return next; });
         setReplyInputs(previous => ({ ...previous, [commentId]: '' }));
         setActiveReplyFieldId(null);
+      } else {
+        setReplyErrors(previous => ({ ...previous, [commentId]: 'NEXORA could not confirm that your reply was saved. Your draft is still here. Please retry.' }));
       }
     } catch (error) {
-      window.dispatchEvent(new CustomEvent('toast', {
-        detail: getNexoraActionErrorMessage(error, 'Your reply could not be sent. Please try again.'),
-      }));
+      const message = getNexoraActionErrorMessage(error, 'Your reply could not be sent. Please try again.');
+      setReplyErrors(previous => ({ ...previous, [commentId]: message }));
+      window.dispatchEvent(new CustomEvent('toast', { detail: message }));
     } finally {
       setSubmittingReplies(previous => ({ ...previous, [commentId]: false }));
     }
@@ -2038,6 +2102,7 @@ export default function FeedView({
             onToggleFollow={onToggleFollow}
             followingIds={followingIds}
             onAddComment={onAddComment}
+            onAddReply={onAddReply}
           />
         )}
 
@@ -2650,6 +2715,7 @@ export default function FeedView({
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <button 
                                   onClick={() => handleSparkComment(post.id, c.id)}
+                                  disabled={replySparkLoadingPostId === post.id || replySparkLoadFailedPostId === post.id}
                                   className={`flex items-center gap-1 font-mono text-[10px] hover:text-pink-400 ${c.isLikedByUser ? 'text-pink-400' : 'text-violet-400/50'}`}
                                 >
                                   <Zap className="w-3 h-3 fill-current" />
@@ -2691,7 +2757,7 @@ export default function FeedView({
                                         type="button"
                                         aria-label={replySparkStates[`${post.id}:${c.id}:${rep.id}`]?.liked ? 'Remove Spark from reply' : 'Spark reply'}
                                         aria-pressed={!!replySparkStates[`${post.id}:${c.id}:${rep.id}`]?.liked}
-                                        disabled={!!replySparkStates[`${post.id}:${c.id}:${rep.id}`]?.pending}
+                                        disabled={!!replySparkStates[`${post.id}:${c.id}:${rep.id}`]?.pending || replySparkLoadingPostId === post.id || replySparkLoadFailedPostId === post.id}
                                         onClick={() => void handleSparkReply(post.id, c.id, rep)}
                                         className={`inline-flex items-center gap-1 text-[10px] transition-colors ${replySparkStates[`${post.id}:${c.id}:${rep.id}`]?.liked ? 'text-violet-300' : 'text-violet-400/60 hover:text-violet-200'}`}
                                       >
@@ -2719,6 +2785,7 @@ export default function FeedView({
 
                             {/* Reply compose activator */}
                             <div className="pl-9">
+                              {replyErrors[c.id] && <p role="status" aria-live="polite" className="mt-1 text-[10px] leading-relaxed text-amber-200/90">{replyErrors[c.id]}</p>}
                               {activeReplyFieldId === c.id ? (
                                 <div className="flex gap-2 mt-2">
                                   <input 
@@ -2726,7 +2793,10 @@ export default function FeedView({
                                     placeholder="Write nested thread reply..."
                                     aria-label={`Reply to ${c.username}'s comment`}
                                     value={replyInputs[c.id] || ''}
-                                    onChange={(e) => setReplyInputs(prev => ({ ...prev, [c.id]: e.target.value }))}
+                                    onChange={(e) => {
+                                      setReplyInputs(prev => ({ ...prev, [c.id]: e.target.value }));
+                                      if (replyErrors[c.id]) setReplyErrors(prev => { const next = { ...prev }; delete next[c.id]; return next; });
+                                    }}
                                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleAddReplySubmit(post.id, c.id); } }}
                                     className="flex-1 bg-slate-900 border border-white/10 rounded-xl py-1 px-3 text-xs text-white focus:outline-hidden"
                                   />

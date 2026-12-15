@@ -620,6 +620,40 @@ app.post('/api/social/post-spark-state', async (req, res) => {
 });
 
 app.use('/api/social/comment-reply-spark-state', requireFirebaseUser, socialSparkHttpLimiter);
+app.get('/api/social/comment-reply-spark-state', async (req, res) => {
+  const uid = res.locals.userId;
+  const postId = req.query.postId;
+  if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
+    return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to view reply Sparks.' });
+  }
+  if (typeof postId !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(postId)) {
+    return res.status(400).json({ code: 'invalid_post_id', error: 'A valid post is required.' });
+  }
+  try {
+    const post = await serverDb.collection('posts').doc(postId).get();
+    if (!post.exists || post.get('audience') !== 'public') {
+      return res.status(404).json({ code: 'post_unavailable', error: 'This public post is unavailable.' });
+    }
+    const userRef = serverDb.collection('users').doc(uid);
+    const [replyMarkers, commentMarkers] = await Promise.all([
+      userRef.collection('commentReplyLikes').where('postId', '==', postId).limit(1000).get(),
+      userRef.collection('commentLikes').where('postId', '==', postId).limit(1000).get(),
+    ]);
+    const likedReplyKeys = replyMarkers.docs.map(marker => ({
+      commentId: String(marker.get('commentId') || ''),
+      replyId: String(marker.get('replyId') || ''),
+    })).filter(item => item.commentId && item.replyId);
+    const likedCommentIds = commentMarkers.docs
+      .map(marker => String(marker.get('commentId') || '')).filter(Boolean);
+    return res.status(200).json({ likedCommentIds, likedReplyKeys });
+  } catch (error) {
+    if (isResourceExhaustedError(error)) {
+      return res.status(503).json({ code: 'database_rate_limited', error: 'NEXORA has reached a temporary database usage limit. Please try again later.' });
+    }
+    console.error('[SocialReplySpark] Reply Spark state could not be loaded.', { uid, postId, code: (error as { code?: string } | null)?.code || 'unknown' });
+    return res.status(503).json({ code: 'reply_spark_service_unavailable', error: 'Reply reactions could not be loaded right now.' });
+  }
+});
 app.post('/api/social/comment-reply-spark-state', async (req, res) => {
   const uid = res.locals.userId;
   if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
