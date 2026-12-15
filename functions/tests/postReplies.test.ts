@@ -99,3 +99,16 @@ test('rejects a reused reply ID owned by another user', async () => {
     /already in use/,
   );
 });
+
+
+test('rejects replies when the post owner has disabled comments', async () => {
+  await db.doc(`posts/${postId}`).update({ commentsDisabled: true });
+  try {
+    await assert.rejects(
+      addPublicPostCommentReply(db, actorId, postId, commentId, 'This should not be accepted', 'reply-comments-disabled'),
+      /Comments are disabled/,
+    );
+  } finally {
+    await db.doc(`posts/${postId}`).update({ commentsDisabled: false });
+  }
+});
