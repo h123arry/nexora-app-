@@ -170,3 +170,15 @@ test('reply submission failures remain visible without clearing the reply draft'
   assert.match(feed, /NEXORA could not confirm that your reply was saved\. Your draft is still here/);
   assert.match(feed, /replyErrors\[c\.id\]/);
 });
+
+
+test('reply policy restrictions return a recoverable failed-precondition response', async () => {
+  const functionsIndex = await readFile(new URL('../functions/src/index.ts', import.meta.url), 'utf8');
+  const replyHandler = functionsIndex.slice(
+    functionsIndex.indexOf('export const replyToPublicPostComment'),
+    functionsIndex.indexOf('export const repostPublicPost'),
+  );
+  assert.match(replyHandler, /message\.includes\('disabled'\)/);
+  assert.match(replyHandler, /message\.includes\('already in use'\)/);
+  assert.match(replyHandler, /new HttpsError\('failed-precondition'/);
+});
