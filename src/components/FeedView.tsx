@@ -2038,6 +2038,7 @@ export default function FeedView({
             onToggleFollow={onToggleFollow}
             followingIds={followingIds}
             onAddComment={onAddComment}
+            onAddReply={onAddReply}
           />
         )}
 
