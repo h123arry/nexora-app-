@@ -407,6 +407,12 @@ export default function NexoraVideoPlayer({
   // Used for preloading / unloading (lazy loading far off-screen videos to free memory)
   useEffect(() => {
     if (!containerRef.current) return;
+    // Older Android WebViews may not expose IntersectionObserver. Keep the
+    // player usable there; FeedView still selects a single active post.
+    if (typeof IntersectionObserver === 'undefined') {
+      setIsNearby(true);
+      return;
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -429,6 +435,10 @@ export default function NexoraVideoPlayer({
   // Keep a strict viewport signal separate from the wider preload signal.
   useEffect(() => {
     if (!containerRef.current) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setIsVisible(true);
+      return;
+    }
     const observer = new IntersectionObserver(
       ([entry]) => setIsVisible(entry.isIntersecting && entry.intersectionRatio >= 0.45),
       { threshold: [0, 0.45, 0.7] }
@@ -450,6 +460,11 @@ export default function NexoraVideoPlayer({
       setIsPlaying(false);
       return;
     }
+
+    // The visibility fallback above already supplies the active signal when
+    // IntersectionObserver is unavailable, so this optional scroll observer
+    // must not prevent playback in older WebViews.
+    if (typeof IntersectionObserver === 'undefined') return;
 
     const observer = new IntersectionObserver(
       (entries) => {
