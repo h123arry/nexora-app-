@@ -545,6 +545,7 @@ export const setPublicPostCommentLikeState = onCall({ maxInstances: 10 }, async 
 
 export const setPublicPostCommentReplyLikeState = onCall({ maxInstances: 10 }, async request => {
   if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to Spark a reply.');
+  await assertCallableSessionActive(adminDb, request.auth.uid, request.auth.token?.auth_time);
   const { postId, commentId, replyId, liked } = request.data || {};
   if (typeof postId !== 'string' || typeof commentId !== 'string' || typeof replyId !== 'string' || typeof liked !== 'boolean') {
     throw new HttpsError('invalid-argument', 'A valid reply reaction is required.');
