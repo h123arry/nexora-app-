@@ -23,28 +23,36 @@ export async function addPublicPostCommentReply(
   rawContent: string,
   replyId?: string,
 ): Promise<{ reply: PublicPostReply; created: boolean }> {
-  if (!uid) throw new Error('Authentication is required.');
+  if (!validId(uid)) throw new Error('Authentication is required.');
   if (!validId(postId) || !validId(commentId)) throw new Error('A valid post and comment are required.');
   const content = typeof rawContent === 'string' ? rawContent.trim() : '';
   if (!content || content.length > 500) throw new Error('Replies must be between 1 and 500 characters.');
   const id = validId(replyId) ? replyId : `reply_${randomUUID()}`;
   const postRef = db.collection('posts').doc(postId);
   const actorRef = db.collection('publicProfiles').doc(uid);
+  // publicProfiles is a read-optimized projection; a new account may only
+  // have its canonical users record while that projection is being created.
+  const userRef = db.collection('users').doc(uid);
 
   return db.runTransaction(async transaction => {
-    const [post, actor] = await Promise.all([transaction.get(postRef), transaction.get(actorRef)]);
+    const post = await transaction.get(postRef);
     if (!post.exists || post.get('audience') !== 'public') throw new Error('This public post is unavailable.');
-    if (!actor.exists) throw new Error('Complete your public profile before replying.');
+    const actor = await transaction.get(actorRef);
+    const canonicalUser = actor.exists ? null : await transaction.get(userRef);
+    if (!actor.exists && !canonicalUser?.exists) throw new Error('Complete your public profile before replying.');
     const comments = Array.isArray(post.get('comments')) ? [...post.get('comments')] : [];
     const index = comments.findIndex((comment: any) => comment?.id === commentId);
     if (index < 0) throw new Error('This comment is no longer available.');
     const comment = comments[index] as Record<string, any>;
     const replies = Array.isArray(comment.replies) ? [...comment.replies] : [];
     const existing = replies.find((reply: any) => reply?.id === id);
-    if (existing) return { reply: existing as PublicPostReply, created: false };
+    if (existing) {
+      if (existing.userId !== uid) throw new Error('This reply ID is already in use.');
+      return { reply: existing as PublicPostReply, created: false };
+    }
     if (replies.length >= 200) throw new Error('This comment has reached its reply limit.');
 
-    const profile = actor.data() || {};
+    const profile = (actor.exists ? actor.data() : canonicalUser?.data()) || {};
     const reply: PublicPostReply = {
       id,
       userId: uid,
