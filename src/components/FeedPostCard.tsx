@@ -130,6 +130,9 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
   const impressionTimerRef = useRef<number | null>(null);
   const impressionRecordedRef = useRef(false);
   const qualifiedTextViewTimerRef = useRef<number | null>(null);
+  const qualifiedTextViewRetryTimerRef = useRef<number | null>(null);
+  const qualifiedTextViewAttemptRef = useRef(0);
+  const qualifiedTextViewVisibleRef = useRef(false);
   const qualifiedTextViewRecordedRef = useRef(false);
   const [originPreviewAssetId, setOriginPreviewAssetId] = useState<string | null>(null);
   const [isReposting, setIsReposting] = useState(false);
@@ -168,36 +171,77 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
     const target = cardRef.current;
     const isViewablePost = !post.isVoice && !post.voiceAudioUrl && !post.opportunityType && !post.isBroadcastPost;
     if (!onQualifiedPostView || !target || !isViewablePost || typeof IntersectionObserver === 'undefined') return;
+
+    function recordQualifiedView() {
+      if (!qualifiedTextViewVisibleRef.current || qualifiedTextViewRecordedRef.current) return;
+      if (document.visibilityState !== 'visible') return;
+      qualifiedTextViewRecordedRef.current = true;
+      qualifiedTextViewAttemptRef.current += 1;
+      void Promise.resolve(onQualifiedPostView(post.id, 0, Boolean(post.videoUrl || post.mediaType === 'video')))
+        .then(accepted => {
+          if (accepted !== false) return;
+          qualifiedTextViewRecordedRef.current = false;
+          scheduleQualifiedViewRetry();
+        })
+        .catch(() => {
+          qualifiedTextViewRecordedRef.current = false;
+          scheduleQualifiedViewRetry();
+        });
+    }
+
+    function scheduleQualifiedViewRetry() {
+      if (!qualifiedTextViewVisibleRef.current || qualifiedTextViewRecordedRef.current
+        || qualifiedTextViewAttemptRef.current >= 5 || qualifiedTextViewRetryTimerRef.current !== null) return;
+      const delay = Math.min(1000 * (2 ** Math.max(0, qualifiedTextViewAttemptRef.current - 1)), 15000);
+      qualifiedTextViewRetryTimerRef.current = window.setTimeout(() => {
+        qualifiedTextViewRetryTimerRef.current = null;
+        recordQualifiedView();
+      }, delay);
+    }
+
+    const handleDocumentVisibility = () => {
+      if (document.visibilityState !== 'visible' || !qualifiedTextViewVisibleRef.current
+        || qualifiedTextViewRecordedRef.current || qualifiedTextViewTimerRef.current !== null
+        || qualifiedTextViewRetryTimerRef.current !== null) return;
+      qualifiedTextViewTimerRef.current = window.setTimeout(() => {
+        qualifiedTextViewTimerRef.current = null;
+        recordQualifiedView();
+      }, 0);
+    };
+    document.addEventListener('visibilitychange', handleDocumentVisibility);
+
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.target !== target) continue;
         const visibleEnough = entry.intersectionRect.height >= Math.min(entry.boundingClientRect.height, window.innerHeight) * 0.5;
         if (entry.isIntersecting && visibleEnough) {
-          if (qualifiedTextViewTimerRef.current === null && !qualifiedTextViewRecordedRef.current) {
+          qualifiedTextViewVisibleRef.current = true;
+          if (qualifiedTextViewTimerRef.current === null && !qualifiedTextViewRecordedRef.current
+            && qualifiedTextViewRetryTimerRef.current === null) {
             qualifiedTextViewTimerRef.current = window.setTimeout(() => {
               qualifiedTextViewTimerRef.current = null;
-              if (qualifiedTextViewRecordedRef.current) return;
-              qualifiedTextViewRecordedRef.current = true;
-              if (document.visibilityState !== 'visible') {
-                qualifiedTextViewRecordedRef.current = false;
-                return;
-              }
-              void Promise.resolve(onQualifiedPostView(post.id, 0, Boolean(post.videoUrl || post.mediaType === 'video'))).then(accepted => {
-                if (accepted === false) qualifiedTextViewRecordedRef.current = false;
-              });
+              recordQualifiedView();
             }, 0);
           }
-        } else if (qualifiedTextViewTimerRef.current !== null) {
-          window.clearTimeout(qualifiedTextViewTimerRef.current);
+        } else {
+          qualifiedTextViewVisibleRef.current = false;
+          if (qualifiedTextViewTimerRef.current !== null) window.clearTimeout(qualifiedTextViewTimerRef.current);
+          if (qualifiedTextViewRetryTimerRef.current !== null) window.clearTimeout(qualifiedTextViewRetryTimerRef.current);
           qualifiedTextViewTimerRef.current = null;
+          qualifiedTextViewRetryTimerRef.current = null;
+          qualifiedTextViewAttemptRef.current = 0;
         }
       }
     }, { threshold: [0, 0.05, 0.1, 0.25, 0.5] });
     observer.observe(target);
     return () => {
       observer.disconnect();
+      document.removeEventListener('visibilitychange', handleDocumentVisibility);
+      qualifiedTextViewVisibleRef.current = false;
       if (qualifiedTextViewTimerRef.current !== null) window.clearTimeout(qualifiedTextViewTimerRef.current);
+      if (qualifiedTextViewRetryTimerRef.current !== null) window.clearTimeout(qualifiedTextViewRetryTimerRef.current);
       qualifiedTextViewTimerRef.current = null;
+      qualifiedTextViewRetryTimerRef.current = null;
     };
   }, [post.id, post.videoUrl, post.media, post.mediaType, post.image, post.images, post.isVoice, post.voiceAudioUrl, post.opportunityType, post.isBroadcastPost, onQualifiedPostView]);
 
