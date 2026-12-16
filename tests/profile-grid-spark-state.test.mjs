@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 
 test('open profile-grid viewer resolves its selected post from the latest Spark-aware profile projection', async () => {
   const source = await readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8');
-  assert.match(source, /const selectedGridPostForViewer = selectedGridPost\\s*\\?\\s*myPosts\\.find\\(post => post\\.id === selectedGridPost\\.id\\) \\|\\| selectedGridPost\\s*:\\s*null/);
-  assert.match(source, /initialPost=\\{selectedGridPostForViewer\\}/);
-  assert.match(source, /isLikedByUser: userSparks\\.includes\\(post\\.id\\)/);
+  assert.ok(source.includes('const selectedGridPostForViewer = selectedGridPost'));
+  assert.ok(source.includes('myPosts.find(post => post.id === selectedGridPost.id) || selectedGridPost'));
+  assert.ok(source.includes('initialPost={selectedGridPostForViewer}'));
+  assert.ok(source.includes('isLikedByUser: userSparks.includes(post.id)'));
 });
