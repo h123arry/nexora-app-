@@ -68,14 +68,14 @@ test('live watch-time accounting accepts Firestore timestamps and clamps corrupt
 
 test('live room titles normalize Unicode and remove control-character spoofing', () => {
   assert.equal(validateLiveSessionTitle('  Ｃｒｅａｔｏｒ   Q&A  '), 'Creator Q&A');
-  assert.equal(validateLiveSessionTitle('Live\\u0000 room'), 'Live room');
+  assert.equal(validateLiveSessionTitle('Live\u0000 room'), 'Live room');
   assert.throws(() => validateLiveSessionTitle('  '));
   assert.throws(() => validateLiveSessionTitle('x'.repeat(81)));
 });
 
 test('live chat normalizes Unicode, whitespace and control characters before length checks', () => {
-  assert.equal(validateLiveChatMessage('  Ｈｅｌｌｏ\\n\\t live  '), 'Hello live');
-  assert.equal(validateLiveChatMessage('Hi\\u0000there'), 'Hi there');
+  assert.equal(validateLiveChatMessage('  Ｈｅｌｌｏ\n\t live  '), 'Hello live');
+  assert.equal(validateLiveChatMessage('Hi\u0000there'), 'Hi there');
   assert.throws(() => validateLiveChatMessage('x'.repeat(501)));
-  assert.throws(() => validateLiveChatMessage('\\u0000\\n'));
+  assert.throws(() => validateLiveChatMessage('\u0000\n'));
 });
