@@ -7,8 +7,8 @@ const DESCRIPTION_LIMIT = 1200;
 
 function cleanText(value: unknown): string {
   return typeof value === 'string' ? value.normalize('NFKC')
-    .replace(/[\\u0000-\\u001F\\u007F-\\u009F]/g, ' ')
-    .replace(/\\s+/g, ' ').trim() : '';
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(/\s+/g, ' ').trim() : '';
 }
 
 function validId(value: unknown): value is string {
