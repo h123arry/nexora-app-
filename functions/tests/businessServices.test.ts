@@ -26,6 +26,14 @@ describe('business service catalogue', () => {
     await setBusinessServiceStatus(db, 'owner', 'business-service-test', created.serviceId, 'paused');
     assert.equal((await ref.get()).get('bookable'), false);
   });
+  it('normalizes service names and descriptions before persistence', async () => {
+    const created = await publishBusinessService(db, 'owner', 'business-service-test', {
+      name: '  Ｃｒｅａｔｏｒ   Session\\u0000 ', description: '  A   focused\\n consultation  ', durationMinutes: 45,
+    });
+    const saved = await page.collection('services').doc(created.serviceId).get();
+    assert.equal(saved.get('name'), 'Creator Session');
+    assert.equal(saved.get('description'), 'A focused consultation');
+  });
   it('rejects non-owners and invalid service values', async () => {
     await assert.rejects(publishBusinessService(db, 'intruder', 'business-service-test', {
       name: 'Service', description: '', durationMinutes: 30,
