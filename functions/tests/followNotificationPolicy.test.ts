@@ -6,8 +6,8 @@ const base = {
   eventId: 'event-123',
   followerId: 'follower-123',
   followingId: 'creator-456',
-  username: '  @ｈａｒｒｉｓｏｎ\\u0000  ',
-  actorName: '  Harrison\\n VOH  ',
+  username: '  @ｈａｒｒｉｓｏｎ\u0000  ',
+  actorName: '  Harrison\n VOH  ',
   avatar: 'https://cdn.example.test/avatar.png',
   timestamp: '2026-12-16T09:00:00.000Z',
 };
