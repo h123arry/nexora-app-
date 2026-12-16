@@ -7,8 +7,8 @@ const KEY_PATTERN = /^[A-Za-z0-9_-]{16,100}$/;
 
 function cleanBookingNote(value: string): string {
   return value.normalize('NFKC')
-    .replace(/[\\u0000-\\u001F\\u007F-\\u009F]/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
