@@ -12,8 +12,8 @@ export type FollowNotificationInput = {
 
 function cleanText(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.normalize('NFKC')
-    .replace(/[\\u0000-\\u001F\\u007F-\\u009F]/g, ' ')
-    .replace(/\\s+/g, ' ').trim().slice(0, maxLength) : '';
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, maxLength) : '';
 }
 
 function safeAvatar(value: unknown): string {
