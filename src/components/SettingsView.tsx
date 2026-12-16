@@ -81,6 +81,11 @@ export default function SettingsView({
   const [betaInviteLink, setBetaInviteLink] = useState('');
   const [betaInviteError, setBetaInviteError] = useState('');
 
+  // Keep deep-linked settings sections in sync when the parent changes the requested section.
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
+
   useEffect(() => {
     const handleOpenSettingsSection = (event: Event) => {
       const section = (event as CustomEvent<{ section?: string }>).detail?.section;
