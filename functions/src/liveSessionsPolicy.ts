@@ -102,3 +102,18 @@ export function validateLiveConnectionId(value: unknown): string {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{8,80}$/.test(value)) throw new Error('A valid live connection reference is required.');
   return value;
 }
+
+export const LIVE_SESSION_MAX_CONNECTIONS_PER_VIEWER = 5;
+
+/** Add a distinct connection without allowing one account to grow unbounded state. */
+export function addLiveConnection(current: unknown, connectionId: string): string[] {
+  const connections = Array.isArray(current)
+    ? current.filter((item): item is string => typeof item === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(item))
+    : [];
+  const unique = [...new Set(connections)];
+  if (unique.includes(connectionId)) return unique;
+  if (unique.length >= LIVE_SESSION_MAX_CONNECTIONS_PER_VIEWER) {
+    throw new Error('This account has reached the live room connection limit.');
+  }
+  return [...unique, connectionId];
+}
