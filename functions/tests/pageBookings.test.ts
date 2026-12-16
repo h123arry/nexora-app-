@@ -63,7 +63,7 @@ describe('trusted business booking requests', () => {
   it('normalizes booking notes before storing customer input', async () => {
     const created = await createPageBookingRequest(
       db, 'customer-note-clean', 'booking-test-page', 'consultation',
-      new Date(Date.now() + 4 * 86400000).toISOString(), '  Ｐｌｅａｓｅ\n call\u0000 me  ', 'note-clean-key-000001',
+      new Date(Date.now() + 4 * 86400000).toISOString(), '  Ｐｌｅａｓｅ\\n call\\u0000 me  ', 'note-clean-key-000001',
     );
     const booking = await db.collection('pageBookings').doc(created.bookingId).get();
     assert.equal(booking.get('note'), 'Please call me');
