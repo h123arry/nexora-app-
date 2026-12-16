@@ -17,4 +17,5 @@ test('post-view retries stop when the card leaves the visible area or unmounts',
   assert.match(source, /qualifiedTextViewAttemptRef\.current = 0/);
   assert.match(source, /document.addEventListener\('visibilitychange', handleDocumentVisibility\)/);
   assert.match(source, /document.removeEventListener\('visibilitychange', handleDocumentVisibility\)/);
+  assert.ok(source.indexOf('if (!onQualifiedPostView') < source.indexOf("document.addEventListener('visibilitychange', handleDocumentVisibility)"), 'foreground listener belongs to the qualified-view effect');
 });
