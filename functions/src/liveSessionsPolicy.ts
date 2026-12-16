@@ -59,8 +59,8 @@ export function validateLiveGuestDecision(value: unknown): LiveGuestDecision {
 
 function normalizeLiveText(value: string): string {
   return value.normalize('NFKC')
-    .replace(/[\\u0000-\\u001F\\u007F-\\u009F]/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
