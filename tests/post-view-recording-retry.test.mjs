@@ -15,4 +15,6 @@ test('post-view retries stop when the card leaves the visible area or unmounts',
   assert.match(source, /qualifiedTextViewVisibleRef\.current = false/);
   assert.match(source, /window\.clearTimeout\(qualifiedTextViewRetryTimerRef\.current\)/);
   assert.match(source, /qualifiedTextViewAttemptRef\.current = 0/);
+  assert.match(source, /document.addEventListener\\('visibilitychange', handleDocumentVisibility\\)/);
+  assert.match(source, /document.removeEventListener\\('visibilitychange', handleDocumentVisibility\\)/);
 });
