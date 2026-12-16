@@ -60,6 +60,15 @@ describe('trusted business booking requests', () => {
     assert.equal(ownerNotification.get('isRead'), false);
   });
 
+  it('normalizes booking notes before storing customer input', async () => {
+    const created = await createPageBookingRequest(
+      db, 'customer-note-clean', 'booking-test-page', 'consultation',
+      new Date(Date.now() + 4 * 86400000).toISOString(), '  Ｐｌｅａｓｅ\\n call\\u0000 me  ', 'note-clean-key-000001',
+    );
+    const booking = await db.collection('pageBookings').doc(created.bookingId).get();
+    assert.equal(booking.get('note'), 'Please call me');
+  });
+
   it('scopes idempotency keys to the selected service', async () => {
     const key = 'same-service-key-0001';
     const requestedAt = new Date(Date.now() + 259200000).toISOString();
