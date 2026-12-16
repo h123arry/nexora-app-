@@ -40,7 +40,7 @@ after(async () => {
       item.ref.delete(),
     ]);
   }));
-  await Promise.all(['customer-1', 'customer-2', 'customer-3', 'customer-rate-test', 'customer-service-scope', 'customer-booking-conflict-1', 'customer-booking-conflict-2', 'customer-booking-clear', 'customer-booking-cancel', 'customer-booking-cancel-owner', 'customer-booking-declined'].map(id => db.collection('pageBookingRateLimits').doc(id).delete()));
+  await Promise.all(['customer-1', 'customer-2', 'customer-3', 'customer-note-clean', 'customer-rate-test', 'customer-service-scope', 'customer-booking-conflict-1', 'customer-booking-conflict-2', 'customer-booking-clear', 'customer-booking-cancel', 'customer-booking-cancel-owner', 'customer-booking-declined'].map(id => db.collection('pageBookingRateLimits').doc(id).delete()));
   await deleteApp(app);
 });
 
