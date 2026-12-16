@@ -1578,6 +1578,11 @@ export default function ProfileView({
     }))
     .sort((left, right) => Date.parse(String(right.timestamp)) - Date.parse(String(left.timestamp))),
   [posts, authorProfilePosts, currentUser.id, currentUser.username, currentUser.name, currentUser.avatar, identityVerification, userSparks]);
+  // Resolve the open viewer from the latest Spark-aware profile projection,
+  // rather than the post snapshot captured when its thumbnail was tapped.
+  const selectedGridPostForViewer = selectedGridPost
+    ? myPosts.find(post => post.id === selectedGridPost.id) || selectedGridPost
+    : null;
   const [, setMetricsUpdateTick] = useState(0);
   
   useEffect(() => {
@@ -4250,9 +4255,9 @@ export default function ProfileView({
 
       {/* 14. GRID SELECTION DETAIL DRAWER (Clicking a thumbnail post opens it) */}
       <AnimatePresence>
-        {selectedGridPost && (
+        {selectedGridPostForViewer && (
           <ImmersiveVideoViewer
-            initialPost={selectedGridPost}
+            initialPost={selectedGridPostForViewer}
             creatorPosts={orderedGridPosts}
             currentUser={currentUser}
             onClose={() => setSelectedGridPost(null)}
