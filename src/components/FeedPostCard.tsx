@@ -140,6 +140,17 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
   useEffect(() => {
     const target = cardRef.current;
     if (!onImpression || !target || typeof IntersectionObserver === 'undefined') return;
+    const handleDocumentVisibility = () => {
+      if (document.visibilityState !== 'visible' || !qualifiedTextViewVisibleRef.current
+        || qualifiedTextViewRecordedRef.current || qualifiedTextViewTimerRef.current !== null
+        || qualifiedTextViewRetryTimerRef.current !== null) return;
+      qualifiedTextViewTimerRef.current = window.setTimeout(() => {
+        qualifiedTextViewTimerRef.current = null;
+        recordQualifiedView();
+      }, 0);
+    };
+    document.addEventListener('visibilitychange', handleDocumentVisibility);
+
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.target !== target) continue;
@@ -225,6 +236,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
     observer.observe(target);
     return () => {
       observer.disconnect();
+      document.removeEventListener('visibilitychange', handleDocumentVisibility);
       qualifiedTextViewVisibleRef.current = false;
       if (qualifiedTextViewTimerRef.current !== null) window.clearTimeout(qualifiedTextViewTimerRef.current);
       if (qualifiedTextViewRetryTimerRef.current !== null) window.clearTimeout(qualifiedTextViewRetryTimerRef.current);
