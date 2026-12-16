@@ -79,3 +79,13 @@ test('live chat normalizes Unicode, whitespace and control characters before len
   assert.throws(() => validateLiveChatMessage('x'.repeat(501)));
   assert.throws(() => validateLiveChatMessage('\u0000\n'));
 });
+
+
+test('live viewer connections are unique and bounded per account', async () => {
+  const { addLiveConnection, LIVE_SESSION_MAX_CONNECTIONS_PER_VIEWER } = await import('../src/liveSessionsPolicy.ts');
+  const initial = ['connection_01', 'connection_02'];
+  assert.deepEqual(addLiveConnection(initial, 'connection_02'), initial);
+  const full = Array.from({ length: LIVE_SESSION_MAX_CONNECTIONS_PER_VIEWER }, (_, i) => 'connection_' + String(i).padStart(2, '0'));
+  assert.throws(() => addLiveConnection(full, 'connection_new'));
+  assert.equal(addLiveConnection(full.slice(0, 2), 'connection_new').length, 3);
+});

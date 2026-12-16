@@ -39,7 +39,7 @@ test('creator membership text is normalized and control characters cannot be sto
   assert.throws(() => validateCreatorMembershipTierInput({
     name: 'Insider Tier',
     description: 'A valid description',
-    benefits: ['Same benefit', 'Same\u0000 benefit'],
+    benefits: ['Same benefit', 'Same\\u0000 benefit'],
   }));
 });
 
