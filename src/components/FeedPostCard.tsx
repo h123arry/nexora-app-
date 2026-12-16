@@ -172,7 +172,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
     const isViewablePost = !post.isVoice && !post.voiceAudioUrl && !post.opportunityType && !post.isBroadcastPost;
     if (!onQualifiedPostView || !target || !isViewablePost || typeof IntersectionObserver === 'undefined') return;
 
-    const recordQualifiedView = () => {
+    function recordQualifiedView() {
       if (!qualifiedTextViewVisibleRef.current || qualifiedTextViewRecordedRef.current) return;
       if (document.visibilityState !== 'visible') return;
       qualifiedTextViewRecordedRef.current = true;
@@ -187,9 +187,9 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
           qualifiedTextViewRecordedRef.current = false;
           scheduleQualifiedViewRetry();
         });
-    };
+    }
 
-    const scheduleQualifiedViewRetry = () => {
+    function scheduleQualifiedViewRetry() {
       if (!qualifiedTextViewVisibleRef.current || qualifiedTextViewRecordedRef.current
         || qualifiedTextViewAttemptRef.current >= 5 || qualifiedTextViewRetryTimerRef.current !== null) return;
       const delay = Math.min(1000 * (2 ** Math.max(0, qualifiedTextViewAttemptRef.current - 1)), 15000);
@@ -197,7 +197,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
         qualifiedTextViewRetryTimerRef.current = null;
         recordQualifiedView();
       }, delay);
-    };
+    }
 
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
