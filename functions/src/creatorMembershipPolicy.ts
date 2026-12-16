@@ -9,7 +9,7 @@ export interface CreatorMembershipTierInput {
 
 function cleanText(value: unknown, label: string, min: number, max: number): string {
   if (typeof value !== 'string') throw new Error(`${label} must be text.`);
-  const normalized = value.normalize('NFKC').replace(/[\\u0000-\\u001F\\u007F]/g, '').replace(/\\s+/g, ' ').trim();
+  const normalized = value.normalize('NFKC').replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
   if (normalized.length < min || normalized.length > max) throw new Error(`${label} must be between ${min} and ${max} characters.`);
   return normalized;
 }
