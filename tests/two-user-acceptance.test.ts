@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { readFile } from 'node:fs/promises';
 import {
   collection,
   deleteDoc,
@@ -26,6 +27,7 @@ const { serializeOutgoingMessage } = await import('../src/utils/messageSerializa
 const { initializeTestEnvironment } = await import('@firebase/rules-unit-testing');
 const adminTestEnvironment = await initializeTestEnvironment({
   projectId: String(auth.app.options.projectId || process.env.GCLOUD_PROJECT || 'demo-nexora-auth'),
+  firestore: { rules: await readFile(new URL('../firestore.rules', import.meta.url), 'utf8') },
 });
 
 const testPassword = 'Nexora-Two-User-Test-42!';
