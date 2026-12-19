@@ -29,7 +29,10 @@ test('comments sheet is portaled above animated feed cards and keeps its compose
   assert.match(feed, /ChevronUp/);
   assert.match(feed, /handleSparkReply/);
   assert.match(feed, /api\/social\/comment-reply-spark-state/);
-  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const [server, app] = await Promise.all([
+    readFile(new URL('../server.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
+  ]);
   assert.match(server, /app\.use\('\/api\/social\/comment-reply-spark-state', requireFirebaseUser, socialSparkHttpLimiter\)/);
   assert.match(server, /setPublicPostCommentReplyLike\(serverDb, uid, postId, commentId, replyId, liked\)/);
   assert.match(server, /app\.set\('trust proxy', 1\)/);
