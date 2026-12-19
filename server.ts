@@ -627,26 +627,7 @@ app.post('/api/chat/request', async (req, res) => {
     const participants = [senderId, recipientId].sort();
     const chatId = 'dm-' + participants.join('-');
     const chatRef = serverDb.collection('chats').doc(chatId);
-    const existing = await chatRef.get();
-    if (existing.exists) {
-      const storedParticipants = existing.get('participants');
-      if (!Array.isArray(storedParticipants) || !storedParticipants.includes(senderId) || !storedParticipants.includes(recipientId)) {
-        return res.status(409).json({ code: 'conversation_conflict', error: 'This conversation could not be opened safely.' });
-      }
-      const status = existing.get('requestStatus');
-      if (status === 'pending' || status === 'accepted' || !status) {
-        let requestMessageId = String(existing.get('requestMessageId') || '');
-        if (status === 'pending' && !requestMessageId) {
-          requestMessageId = 'request-' + randomUUID();
-          await chatRef.update({ requestMessageId });
-        }
-        return res.status(200).json({
-          chatId, status: status || 'accepted', created: false,
-          ...(status === 'pending' ? { requestMessageId, requesterId: String(existing.get('requesterId') || '') } : {}),
-        });
-      }
-    }
-
+    const notificationRef = serverDb.collection('users').doc(recipientId).collection('notifications').doc('message_request_' + chatId);
     const now = new Date();
     const timestamp = now.toISOString();
     const senderName = String(sender.get('name') || sender.get('username') || 'NEXORA member').slice(0, 100);
@@ -663,19 +644,42 @@ app.post('/api/chat/request', async (req, res) => {
       requestStatus: 'pending', requesterId: senderId, requestMessageId,
       requestCreatedAt: now, requestResolvedAt: FieldValue.delete(), createdAt: now,
     };
-    const batch = serverDb.batch();
-    batch.set(chatRef, chat, { merge: true });
-    const notificationRef = serverDb.collection('users').doc(recipientId).collection('notifications').doc('message_request_' + chatId);
-    batch.set(notificationRef, {
-      id: notificationRef.id, type: 'message_request', category: 'messages',
-      userId: senderId, username: senderUsername, actorName: senderName, avatar: senderAvatar,
-      targetId: chatId, content: 'sent you a message request',
-      timestamp, isRead: false, priority: 4,
-      actionText: 'Review request', actionType: 'open_chat',
-    }, { merge: true });
-    await batch.commit();
-    return res.status(201).json({ chatId, status: 'pending', requestMessageId, requesterId: senderId, created: true });
+    const outcome = await serverDb.runTransaction(async transaction => {
+      const existing = await transaction.get(chatRef);
+      if (existing.exists) {
+        const storedParticipants = existing.get('participants');
+        if (!Array.isArray(storedParticipants) || !storedParticipants.includes(senderId) || !storedParticipants.includes(recipientId)) {
+          throw new Error('conversation_conflict');
+        }
+        const status = existing.get('requestStatus');
+        if (status === 'pending' || status === 'accepted' || !status) {
+          let currentRequestMessageId = String(existing.get('requestMessageId') || '');
+          const requesterId = String(existing.get('requesterId') || '');
+          if (status === 'pending' && !currentRequestMessageId) {
+            currentRequestMessageId = requestMessageId;
+            transaction.update(chatRef, { requestMessageId: currentRequestMessageId });
+          }
+          return {
+            chatId, status: status || 'accepted', created: false,
+            ...(status === 'pending' ? { requestMessageId: currentRequestMessageId, requesterId } : {}),
+          };
+        }
+      }
+      transaction.set(chatRef, chat, { merge: true });
+      transaction.set(notificationRef, {
+        id: notificationRef.id, type: 'message_request', category: 'messages',
+        userId: senderId, username: senderUsername, actorName: senderName, avatar: senderAvatar,
+        targetId: chatId, content: 'sent you a message request',
+        timestamp, isRead: false, priority: 4,
+        actionText: 'Review request', actionType: 'open_chat',
+      }, { merge: true });
+      return { chatId, status: 'pending', requestMessageId, requesterId: senderId, created: true };
+    });
+    return res.status(outcome.created ? 201 : 200).json(outcome);
   } catch (error) {
+    if (error instanceof Error && error.message === 'conversation_conflict') {
+      return res.status(409).json({ code: 'conversation_conflict', error: 'This conversation could not be opened safely.' });
+    }
     if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Message requests are temporarily busy. Please retry.' });
     console.error('[MessageRequest] Creation failed.', { senderId, recipientId, code: (error as { code?: string } | null)?.code || 'unknown' });
     return res.status(503).json({ code: 'message_request_unavailable', error: 'NEXORA could not send this message request right now.' });
