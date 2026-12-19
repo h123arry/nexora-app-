@@ -126,6 +126,20 @@ test('group member search is authenticated and searches the complete server-side
   assert.match(modal, /Search all group members/);
 });
 
+test('conversation mute preferences sync across devices and suppress matching push alerts', async () => {
+  const preferences = await readFile(new URL('../src/services/firebase/inboxPreferencesService.ts', import.meta.url), 'utf8');
+  assert.match(preferences, /muted: boolean/);
+  assert.match(preferences, /muted: item\.data\(\)\.muted === true/);
+  assert.match(preferences, /item\.pinned \|\| item\.archived \|\| item\.muted/);
+  assert.match(preferences, /muted: typeof patch\.muted === 'boolean'/);
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /'chatId', 'pinned', 'archived', 'muted', 'updatedAt'/);
+  assert.match(rules, /request\.resource\.data\.muted is bool/);
+  const push = await readFile(new URL('../functions/src/pushDelivery.ts', import.meta.url), 'utf8');
+  assert.match(push, /collection\('inboxPreferences'\)\.doc\(targetId\)/);
+  assert.match(push, /shouldSendChatNotificationPush/);
+});
+
 test('HTTP message activity retries do not duplicate unread counts or exceed batch limits', async () => {
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   const start = server.indexOf("app.post('/api/chat/message-notification'");
