@@ -283,15 +283,13 @@ test('universal search dialog traps and restores keyboard focus', async () => {
 });
 
 
-test('privacy center does not present device-only previews as active server safeguards', async () => {
+test('privacy center distinguishes enforced message-request privacy from preview-only controls', async () => {
   const privacy = await read('../src/components/PrivacySettingsModal.tsx');
-  assert.match(privacy, /Privacy control availability/);
-  assert.match(privacy, /not every control here is an active privacy safeguard/);
-  assert.match(privacy, /not currently enforced by NEXORA's messaging servers/);
-  assert.match(privacy, /do not currently change your server-side search or recommendation visibility/);
-  assert.match(privacy, /This does not lock or encrypt chats/);
-  assert.match(privacy, /PREVIEW MODE IS ON — Your account remains visible in NEXORA search and suggestions/);
-  assert.doesNotMatch(privacy, /Your account will not appear in search or suggestions|Hidden Active|badge: 'Locked'/);
+  assert.match(privacy, /Direct-message request permission and blocked accounts are saved to your NEXORA account and enforced by the messaging server/);
+  assert.match(privacy, /Accept new message requests/);
+  assert.match(privacy, /SettingsService\.updatePrivacy\(userId, \{ allowDms: next \}\)/);
+  assert.match(privacy, /Other presence, read-receipt, call, group, broadcast and discoverability controls in this panel are previews/);
+  assert.doesNotMatch(privacy, /not currently enforced by NEXORA's messaging servers/);
   assert.match(privacy, /nx_privacy_presence/);
   assert.match(privacy, /nx_privacy_messaging/);
   assert.match(privacy, /nx_privacy_discoverability/);
@@ -311,12 +309,14 @@ test('unimplemented hidden-chat PIN controls cannot collect or store a real secr
 });
 
 
-test('video player refreshes the displayed view total from the authoritative server response', async () => {
+test('video player refreshes view totals from the authenticated Render API response', async () => {
   const player = await read('../src/components/NexoraVideoPlayer.tsx');
   assert.match(player, /const \[displayedViews, setDisplayedViews\] = useState/);
   assert.match(player, /setDisplayedViews\(Math\.max\(0, Number\(post\.views\) \|\| 0\)\)/);
-  assert.match(player, /recordPublicView\(\{ postId: post\.id \}\)\.then\(result =>/);
-  assert.match(player, /const payload = result\.data as \{ counted\?: boolean; views\?: number \}/);
+  assert.match(player, /const authenticatedUser = auth\.currentUser/);
+  assert.match(player, /fetch\(apiRequestUrl\('api\/social\/post-view'\)/);
+  assert.match(player, /body: JSON\.stringify\(\{ postId: post\.id, kind: 'video' \}\)/);
+  assert.match(player, /return await response\.json\(\) as \{ counted\?: boolean; views\?: number \}/);
   assert.match(player, /Number\.isSafeInteger\(payload\?\.views\)/);
   assert.match(player, /setDisplayedViews\(payload\.views as number\)/);
   assert.match(player, /<span>\{formatPostViews\(displayedViews\)\}<\/span>/);
