@@ -587,18 +587,26 @@ app.post('/api/chat/request', async (req, res) => {
     return res.status(400).json({ code: 'invalid_message_request', error: 'Choose a valid NEXORA member.' });
   }
   try {
-    const [sender, recipient, senderSettings, recipientSettings] = await Promise.all([
+    const [sender, recipient, senderSettings, recipientSettings, senderStatus, recipientStatus] = await Promise.all([
       serverDb.collection('users').doc(senderId).get(),
       serverDb.collection('users').doc(recipientId).get(),
       serverDb.collection('users').doc(senderId).collection('settings').doc('preferences').get(),
       serverDb.collection('users').doc(recipientId).collection('settings').doc('preferences').get(),
+      serverDb.collection('accountStatus').doc(senderId).get(),
+      serverDb.collection('accountStatus').doc(recipientId).get(),
     ]);
+    const restrictionActive = (snapshot: FirebaseFirestore.DocumentSnapshot, field: string) => {
+      if (!snapshot.exists || snapshot.get(field) !== true) return false;
+      const expiry = snapshot.get('expiresAt');
+      return !(expiry && typeof expiry.toDate === 'function' && expiry.toDate().getTime() < Date.now());
+    };
     if (!sender.exists || sender.get('isBanned') === true || sender.get('isSuspended') === true
-      || sender.get('messagingRestricted') === true) {
+      || sender.get('messagingRestricted') === true || restrictionActive(senderStatus, 'messagingRestricted')
+      || restrictionActive(senderStatus, 'suspended')) {
       return res.status(403).json({ code: 'sender_restricted', error: 'Your account cannot send message requests right now.' });
     }
     if (!recipient.exists || recipient.get('isBanned') === true || recipient.get('isSuspended') === true
-      || recipient.get('isSeedProfile') === true) {
+      || recipient.get('isSeedProfile') === true || restrictionActive(recipientStatus, 'suspended')) {
       return res.status(404).json({ code: 'recipient_unavailable', error: 'This account is not available for messaging.' });
     }
     const senderMessaging = senderSettings.get('messaging') || {};
