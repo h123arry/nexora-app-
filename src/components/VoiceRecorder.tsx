@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Mic, Trash2, Send, Play, Pause, X, Lock } from 'lucide-react';
+import { Mic, Trash2, Send, Play, Pause, X } from 'lucide-react';
 import { selectVoiceRecordingMimeType } from '../utils/chatMediaPolicy';
 
 interface VoiceRecorderProps {
