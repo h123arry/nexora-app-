@@ -72,19 +72,25 @@ export function createDirectMessageNotificationDelivery(db: Firestore) {
           : new Date().toISOString();
       const preview = messagePreview(message);
 
-      const refs = recipients.map(recipientId =>
-        db.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`));
-      const existing = await db.getAll(...refs);
-      const batch = db.batch();
-      let writes = 0;
-      existing.forEach(snapshot => {
-        if (snapshot.exists) return;
-        batch.set(snapshot.ref, buildDirectMessageNotification({
-          messageId, chatId, senderId, username, actorName, avatar, preview, timestamp,
-        }));
-        writes++;
-      });
-      if (writes) await batch.commit();
+      // Firestore batches are capped at 500 writes. Keep a lower ceiling so
+      // retries have headroom, and use deterministic notification IDs so a
+      // retried delivery resumes safely without duplicating completed chunks.
+      for (let offset = 0; offset < recipients.length; offset += 400) {
+        const recipientChunk = recipients.slice(offset, offset + 400);
+        const refs = recipientChunk.map(recipientId =>
+          db.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`));
+        const existing = await db.getAll(...refs);
+        const batch = db.batch();
+        let writes = 0;
+        existing.forEach(snapshot => {
+          if (snapshot.exists) return;
+          batch.create(snapshot.ref, buildDirectMessageNotification({
+            messageId, chatId, senderId, username, actorName, avatar, preview, timestamp,
+          }));
+          writes++;
+        });
+        if (writes) await batch.commit();
+      }
     },
   );
 }
