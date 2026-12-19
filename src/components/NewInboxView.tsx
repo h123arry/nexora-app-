@@ -129,7 +129,6 @@ export default function NewInboxView({
   const attachmentUploadRef = useRef(false);
   const uploadControllersRef = useRef<Map<string, AbortController>>(new Map());
   const pendingUploadFilesRef = useRef<Map<string, { file: File; forcedType?: 'image' | 'video' | 'audio' | 'document'; previewUrl: string }>>(new Map());
-  const [attachmentProgress, setAttachmentProgress] = useState(0);
   const [pendingAttachmentRetry, setPendingAttachmentRetry] = useState<{ chatId: string; files: File[]; forcedType?: 'image' | 'video' | 'audio' | 'document'; error: string } | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -665,7 +664,6 @@ export default function NewInboxView({
     } finally {
       attachmentUploadRef.current = false;
       setIsUploadingAttachment(false);
-      setAttachmentProgress(0);
     }
   };
 
@@ -1328,7 +1326,6 @@ export default function NewInboxView({
             ) : (
             <div className="p-3 border-t border-white/10 bg-black/80 backdrop-blur-md relative">
               <div className="flex items-center gap-2">
-                {isUploadingAttachment && <span role="status" className="max-w-16 text-[9px] text-violet-200">{attachmentProgress}%</span>}
                 <button
                   type="button"
                   aria-label="Open attachment options"
