@@ -342,13 +342,24 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
         // Resolve actual uploaded media and saved posters across legacy and current post schemas.
         // Video tiles must never fall back to post.image/images: legacy posts can
         // store caption cards or generated text artwork there, not a video frame.
+        // Only render known media references. Legacy posts can contain a
+        // caption, provider placeholder, or stale object in image fields; passing
+        // those values to <img> produces the broken-file badge seen in profile tiles.
         const thumbnail = isVideo
-          ? (post as any).videoThumbnailUrl
-            || (post as any).posterUrl
-            || (isUsablePosterReference(post.image) ? post.image : '')
-            || post.images?.find(isUsablePosterReference)
-            || repairedPosters[post.id]
-          : post.image || post.images?.find(Boolean) || (post as any).thumbnailUrl || (post as any).thumbnail || mediaUrl;
+          ? [
+              (post as any).videoThumbnailUrl,
+              (post as any).posterUrl,
+              post.image,
+              ...(post.images || []),
+              repairedPosters[post.id],
+            ].find(isUsablePosterReference) || ''
+          : [
+              post.image,
+              ...(post.images || []),
+              (post as any).thumbnailUrl,
+              (post as any).thumbnail,
+              mediaUrl,
+            ].find(isUsablePosterReference) || '';
         const voiceAudioUrl = post.voiceAudioUrl || (post as any).audioUrl;
         const isMultiImage = !isVideo && (post.images?.filter(Boolean).length || 0) > 1;
         const isPinned = pinnedPostIds.includes(post.id);
@@ -447,9 +458,15 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" 
-                  alt={post.content || 'Post image'}
+                  alt=""
+                  aria-hidden="true"
                   referrerPolicy="no-referrer"
-                  onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                  onError={(event) => {
+                    const image = event.currentTarget;
+                    image.onerror = null;
+                    image.removeAttribute('src');
+                    image.style.display = 'none';
+                  }}
                 />
                 </>
               ) : isVoice ? (
