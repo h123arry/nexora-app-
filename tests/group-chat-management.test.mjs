@@ -80,3 +80,19 @@ test('group membership directory supports bounded cursor pages', async () => {
   assert.match(modal, /Load more members/);
   assert.match(modal, /loadingMoreMembers/);
 });
+
+test('group invite links are hashed, expire, can be revoked, and accept members', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /action === 'create-invite'/);
+  assert.match(server, /createHash\('sha256'\)\.update\(token\)/);
+  assert.match(server, /7 \* 24 \* 60 \* 60_000/);
+  assert.match(server, /action === 'revoke-invite'/);
+  assert.match(server, /action === 'join-by-invite'/);
+  assert.match(server, /invite_unavailable/);
+  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /joinGroupByInvite/);
+  assert.match(app, /params\.get\('joinGroup'\)/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /Invite link/);
+  assert.match(modal, /revokeGroupInviteLinks/);
+});
