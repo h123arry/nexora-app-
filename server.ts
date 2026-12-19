@@ -915,7 +915,7 @@ app.post('/api/chat/group-action', async (req, res) => {
     if (action === 'details' || action === 'members-page') {
       const rawCursor = req.body?.cursor;
       const cursor = typeof rawCursor === 'number' && Number.isFinite(rawCursor) ? rawCursor : 0;
-      const pageSize = 50;
+      const pageSize = 15;
       const memberDirectory = chatRef.collection('members');
       let memberDocs = await memberDirectory.orderBy('sortKey').startAfter(cursor).limit(pageSize + 1).get();
       let memberRows = memberDocs.docs;
