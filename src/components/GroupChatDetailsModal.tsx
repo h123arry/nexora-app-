@@ -14,9 +14,10 @@ interface Props {
   onClose: () => void;
   onLeft: () => void;
   onUpdated: (patch: Partial<Chat>) => void;
+  onViewProfile?: (userId: string) => void;
 }
 
-export default function GroupChatDetailsModal({ chat, currentUserId, creators, onClose, onLeft, onUpdated }: Props) {
+export default function GroupChatDetailsModal({ chat, currentUserId, creators, onClose, onLeft, onUpdated, onViewProfile }: Props) {
   const [details, setDetails] = useState<GroupChatDetails | null>(null);
   const [nextMemberCursor, setNextMemberCursor] = useState<number | null>(null);
   const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
@@ -152,7 +153,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         {loading ? <div className="flex items-center justify-center gap-2 py-10 text-xs text-zinc-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading members…</div> : <div className="space-y-1">
           {(details?.members || []).map(member => <div key={member.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.035]">
             <img src={member.avatar || ''} alt="" className="h-10 w-10 rounded-full border border-white/10 bg-white/5 object-cover" />
-            <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><span className="truncate text-xs font-semibold text-white">{member.name}</span>{member.isOwner && <Crown className="h-3 w-3 text-amber-300" />}{member.isAdmin && !member.isOwner && <ShieldCheck className="h-3 w-3 text-violet-300" />}{member.id === currentUserId && <span className="text-[9px] text-zinc-500">(you)</span>}</div><span className="text-[10px] text-zinc-500">@{member.username}</span></div>
+            <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><button type="button" onClick={() => { onClose(); onViewProfile?.(member.id); }} className="truncate text-left text-xs font-semibold text-white hover:text-violet-200 focus-visible:outline-none focus-visible:underline">{member.name}</button>{member.isOwner && <Crown className="h-3 w-3 text-amber-300" />}{member.isAdmin && !member.isOwner && <ShieldCheck className="h-3 w-3 text-violet-300" />}{member.id === currentUserId && <span className="text-[9px] text-zinc-500">(you)</span>}</div><span className="text-[10px] text-zinc-500">@{member.username}</span></div>
             {isAdmin && member.id !== currentUserId && !member.isOwner && <div className="flex items-center gap-1">
               {isOwner && <button type="button" disabled={busy} onClick={() => void run(() => setGroupAdmin(chat.id, member.id, !member.isAdmin))} className="rounded-lg p-2 text-zinc-400 hover:bg-violet-500/10 hover:text-violet-200" title={member.isAdmin ? 'Remove admin' : 'Make admin'} aria-label={member.isAdmin ? 'Remove group admin' : 'Make group admin'}><ShieldCheck className="h-4 w-4" /></button>}
               {(!member.isAdmin || isOwner) && <button type="button" disabled={busy} onClick={() => removeMember(member.id)} className="rounded-lg p-2 text-zinc-500 hover:bg-rose-500/10 hover:text-rose-300" title="Remove member" aria-label="Remove group member"><UserMinus className="h-4 w-4" /></button>}
