@@ -32,6 +32,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
   const lockAfterStartRef = useRef(false);
   const discardRef = useRef(false);
   const sendingRef = useRef(false);
+  const startingRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -124,7 +125,8 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
   };
 
   const startRecording = async () => {
-    if (recorderRef.current?.state === 'recording' || sendingRef.current) return;
+    if (recorderRef.current?.state === 'recording' || startingRef.current || sendingRef.current) return;
+    startingRef.current = true;
     stopAfterStartRef.current = false;
     cancelAfterStartRef.current = false;
     lockAfterStartRef.current = false;
@@ -188,6 +190,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
       setTimer(0);
       setWaveform(Array.from({ length: 32 }, () => 3));
       recorder.start(250);
+      startingRef.current = false;
       setIsRecording(true);
       setIsPaused(false);
       const lockedAfterPermission = lockAfterStartRef.current;
@@ -205,6 +208,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
         window.setTimeout(() => { if (recorder.state !== 'inactive') stopAndSend(); }, 300);
       }
     } catch (error) {
+      startingRef.current = false;
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
       closeAudioContext();
