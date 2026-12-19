@@ -642,7 +642,7 @@ app.post('/api/chat/request', async (req, res) => {
         }
         return res.status(200).json({
           chatId, status: status || 'accepted', created: false,
-          ...(status === 'pending' ? { requestMessageId } : {}),
+          ...(status === 'pending' ? { requestMessageId, requesterId: String(existing.get('requesterId') || '') } : {}),
         });
       }
     }
@@ -674,7 +674,7 @@ app.post('/api/chat/request', async (req, res) => {
       actionText: 'Review request', actionType: 'open_chat',
     }, { merge: true });
     await batch.commit();
-    return res.status(201).json({ chatId, status: 'pending', requestMessageId, created: true });
+    return res.status(201).json({ chatId, status: 'pending', requestMessageId, requesterId: senderId, created: true });
   } catch (error) {
     if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Message requests are temporarily busy. Please retry.' });
     console.error('[MessageRequest] Creation failed.', { senderId, recipientId, code: (error as { code?: string } | null)?.code || 'unknown' });
