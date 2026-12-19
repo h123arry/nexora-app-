@@ -626,16 +626,16 @@ export default function NewInboxView({
                 : item),
             })),
           });
-          pendingUploadFilesRef.current.delete(uploadId);
-          uploadControllersRef.current.delete(uploadId);
-          if (previewUrl) URL.revokeObjectURL(previewUrl);
-          setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== uploadId) }));
           if (sendingMessageRef.current) throw new Error('Another message is still being sent. Please retry this attachment.');
           const sent = await handleSendMessage('', {
             type: detectedType, url: uploaded.storagePath, name: file.name,
             contentType: uploaded.contentType, size: uploaded.size,
           });
           if (!sent) throw new Error('The attachment uploaded, but its message could not be saved. Use Retry on that message.');
+          pendingUploadFilesRef.current.delete(uploadId);
+          uploadControllersRef.current.delete(uploadId);
+          if (previewUrl) URL.revokeObjectURL(previewUrl);
+          setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== uploadId) }));
           nextFileIndex = index + 1;
         } catch (error) {
           uploadControllersRef.current.delete(uploadId);
