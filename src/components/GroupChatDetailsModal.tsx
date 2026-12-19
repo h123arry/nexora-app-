@@ -131,7 +131,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
             <p className="mt-1 text-xs text-zinc-400">{details?.membersCount ?? chat.membersCount ?? details?.members.length ?? 0} members · {details?.adminIds.length ?? chat.adminsCount ?? 1} admins</p>
           </div>
           {isAdmin && <button type="button" onClick={() => setEditing(value => !value)} className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-zinc-200 hover:border-violet-300/30" aria-label="Edit group information"><Pencil className="h-4 w-4" /></button>}
-        </div>
+        </div>}
         {editing && !showAllMembers && <div className="relative mt-4 space-y-2">
           <input value={name} onChange={event => setName(event.target.value)} maxLength={80} aria-label="Group name" className="nx-field w-full px-3 py-2 text-sm" placeholder="Group name" />
           <textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={500} rows={2} aria-label="Group description" className="nx-field w-full px-3 py-2 text-xs" placeholder="Group description" />
