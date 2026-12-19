@@ -6,6 +6,15 @@ import { ChevronRight, Plus, Search, Check } from 'lucide-react';
 const COMMON_REACTIONS = ['👍', '❤️', '😂', '😮', '🔥', '🙏'];
 const EXTENDED_REACTIONS = ['👏', '😍', '😭', '🤔', '💯', '🎉', '😎', '🤯', '🥳', '✨'];
 const ALL_REACTIONS = [...COMMON_REACTIONS, ...EXTENDED_REACTIONS];
+const REACTION_SEARCH_TERMS: Record<string, string> = {
+  '👏': 'clap applause praise', '😍': 'love heart eyes adore', '😭': 'cry tears sad',
+  '🤔': 'think wonder question', '💯': 'hundred perfect score', '🎉': 'party celebrate',
+  '😎': 'cool sunglasses', '🤯': 'mind blown shock', '🥳': 'party birthday',
+  '✨': 'sparkle shine magic', '💖': 'heart love affection', '🎈': 'balloon party',
+  '🌟': 'star shine', '👀': 'eyes look notice', '🚀': 'rocket launch hype',
+  '🙌': 'hands celebrate praise', '💀': 'skull dead laugh', '🥺': 'pleading cute',
+  '👾': 'alien game', '🙏': 'pray thanks gratitude', '🔥': 'fire lit amazing',
+};
 
 interface ReactionBarProps {
   onSelect: (emoji: string) => void;
@@ -36,14 +45,18 @@ export default function ReactionBar({ onSelect, onClose }: ReactionBarProps) {
     }
   };
 
-  const filteredExtended = EXTENDED_REACTIONS.filter(emoji => 
-    searchQuery ? true : true // Basic filter (can expand if search keywords mapped)
-  );
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const filteredExtended = EXTENDED_REACTIONS.filter(emoji => {
+    if (!normalizedSearch) return true;
+    return `${emoji} ${REACTION_SEARCH_TERMS[emoji] || ''}`.toLowerCase().includes(normalizedSearch);
+  });
 
   return (
     <motion.div
       ref={containerRef}
       {...getMotionPreset('panel', Boolean(reduceMotion))}
+      role="dialog"
+      aria-label="Choose a reaction"
       className="bg-[#09071c]/95 backdrop-blur-xl border border-white/10 rounded-2xl p-2 shadow-md z-50 flex flex-col gap-2 w-[280px] md:w-[320px] select-none"
     >
       <div className="relative flex items-center w-full">
@@ -56,8 +69,10 @@ export default function ReactionBar({ onSelect, onClose }: ReactionBarProps) {
           {ALL_REACTIONS.map(emoji => (
             <button 
               key={emoji} 
-              onClick={() => onSelect(emoji)} 
-              className="text-2xl hover:scale-130 active:scale-95 transition-all duration-150 p-1 cursor-pointer shrink-0 snap-center"
+              type="button"
+              aria-label={`React with ${REACTION_SEARCH_TERMS[emoji] || emoji}`}
+              onClick={() => onSelect(emoji)}
+              className="text-2xl hover:scale-110 active:scale-95 transition-all duration-150 p-1 cursor-pointer shrink-0 snap-center"
             >
               {emoji}
             </button>
@@ -69,7 +84,10 @@ export default function ReactionBar({ onSelect, onClose }: ReactionBarProps) {
 
         {/* Plus / Expand indicator */}
         <button 
-          onClick={() => setShowExtended(!showExtended)} 
+          type="button"
+          aria-label={showExtended ? 'Hide more reactions' : 'Show more reactions'}
+          aria-expanded={showExtended}
+          onClick={() => setShowExtended(!showExtended)}
           className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border transition-all cursor-pointer ${
             showExtended 
               ? 'bg-violet-600 text-white border-violet-400' 
@@ -84,7 +102,7 @@ export default function ReactionBar({ onSelect, onClose }: ReactionBarProps) {
       {/* Swipe/Scroll Help Indicator */}
       <div className="flex justify-between items-center px-2 text-[8px] font-mono text-violet-400/60 uppercase tracking-wider">
         <span>← Swipe for more</span>
-        <span>Premium reactions</span>
+        <span>More reactions</span>
       </div>
 
       {/* Optional Expandable Reaction Search Grid */}
@@ -104,7 +122,8 @@ export default function ReactionBar({ onSelect, onClose }: ReactionBarProps) {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search premium emoji..."
+                aria-label="Search reactions"
+                placeholder="Search reactions..."
                 className="w-full bg-slate-950/80 border border-white/10 rounded-lg pl-8 pr-3 py-1 text-[10px] text-white placeholder-violet-400/30 font-sans focus:outline-none focus:border-white/10"
                 autoFocus
               />
@@ -112,15 +131,18 @@ export default function ReactionBar({ onSelect, onClose }: ReactionBarProps) {
 
             {/* Grid display */}
             <div className="grid grid-cols-6 gap-2 max-h-[100px] overflow-y-auto pr-1">
-              {['💖', '🎈', '🎉', '🌟', '👏', '🔥', '👀', '💯', '🚀', '🥳', '🙌', '💀', '💩', '🤯', '😭', '🥺', '👾', '✨'].map(emoji => (
+              {filteredExtended.map(emoji => (
                 <button
                   key={emoji}
+                  type="button"
+                  aria-label={`React with ${REACTION_SEARCH_TERMS[emoji] || emoji}`}
                   onClick={() => onSelect(emoji)}
-                  className="text-xl hover:scale-125 transition-transform p-1.5 rounded-lg hover:bg-violet-600/10 cursor-pointer"
+                  className="text-xl hover:scale-110 transition-transform p-1.5 rounded-lg hover:bg-violet-600/10 cursor-pointer"
                 >
                   {emoji}
                 </button>
               ))}
+              {filteredExtended.length === 0 && <p className="col-span-6 py-3 text-center text-xs text-violet-200/60">No matching reactions</p>}
             </div>
           </motion.div>
         )}
