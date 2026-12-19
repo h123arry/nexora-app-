@@ -336,7 +336,7 @@ export default function NotificationsView({
         window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userIdOrUsername: notif.userId || notif.username } }));
         addToast(`Viewing profile of @${notif.username}`);
       }
-    } else if (notif.type === 'message') {
+    } else if (notif.type === 'message' || notif.type === 'message_request') {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'inbox' } }));
       if (notif.targetId) window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: notif.targetId } })), 650);
     } else if (notif.type === 'pulse_alert') {
@@ -377,7 +377,7 @@ export default function NotificationsView({
       if (activeCategory === 'likes') return n.type === 'like' || n.type === 'spark';
       if (activeCategory === 'reposts') return n.type === 'repost';
       if (activeCategory === 'followers') return n.type === 'follow';
-      if (activeCategory === 'messages') return n.type === 'message';
+      if (activeCategory === 'messages') return n.type === 'message' || n.type === 'message_request';
       if (activeCategory === 'profile_views') return n.type === 'profile_view';
       if (activeCategory === 'system' || activeCategory === 'account') return n.category === 'account' || n.type === 'system' || n.type === 'security';
       if (activeCategory === 'origin') return n.type === 'origin_attribution';
