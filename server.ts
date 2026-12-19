@@ -911,7 +911,15 @@ app.post('/api/chat/group-action', async (req, res) => {
       const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
       const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 500) : '';
       if (name.length < 2) return res.status(400).json({ code: 'invalid_group_name', error: 'Group name must contain at least two characters.' });
-      await chatRef.update({ name, groupName: name, partnerName: name, groupDescription: description, partnerBio: description, updatedAt: FieldValue.serverTimestamp() });
+      await serverDb.runTransaction(async transaction => {
+        const latest = await transaction.get(chatRef);
+        const latestParticipants = latest.get('participants');
+        const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
+        const latestAdmins = latest.get('admins');
+        const canManage = latestOwner === uid || (Array.isArray(latestAdmins) && latestAdmins.includes(uid));
+        if (!latest.exists || !Array.isArray(latestParticipants) || !latestParticipants.includes(uid) || !canManage) throw new Error('group_admin_required');
+        transaction.update(chatRef, { name, groupName: name, partnerName: name, groupDescription: description, partnerBio: description, updatedAt: FieldValue.serverTimestamp() });
+      });
       return res.status(200).json({ name, description });
     }
 
@@ -947,27 +955,33 @@ app.post('/api/chat/group-action', async (req, res) => {
       const nextParticipants = await serverDb.runTransaction(async transaction => {
         const latest = await transaction.get(chatRef);
         const current = latest.get('participants');
+        const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
+        const latestAdmins = latest.get('admins');
+        const canManage = latestOwner === uid || (Array.isArray(latestAdmins) && latestAdmins.includes(uid));
         if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
+        if (!canManage) throw new Error('group_admin_required');
         const merged = [...new Set([...current, ...memberIds])];
         if (merged.length > 50) throw new Error('group_full');
         transaction.update(chatRef, { participants: merged, membersCount: merged.length, adminsCount: adminIds.length, updatedAt: FieldValue.serverTimestamp() });
         return merged;
       });
-      const ownerProfile = await serverDb.collection('users').doc(uid).get();
-      const batch = serverDb.batch();
-      for (const memberId of memberIds.filter(id => nextParticipants.includes(id))) {
-        if (participants.includes(memberId)) continue;
-        const notificationRef = serverDb.collection('users').doc(memberId).collection('notifications').doc('group_' + chatId);
-        batch.set(notificationRef, {
-          id: notificationRef.id, userId: uid, type: 'message', category: 'messages', targetId: chatId,
-          content: 'added you to ' + String(chatSnap.get('groupName') || chatSnap.get('partnerName') || 'a group').slice(0, 80),
-          actorName: String(ownerProfile.get('name') || 'A NEXORA member').slice(0, 100),
-          username: String(ownerProfile.get('username') || '').slice(0, 40),
-          avatar: typeof ownerProfile.get('avatar') === 'string' ? String(ownerProfile.get('avatar')).slice(0, 1000) : '',
-          timestamp: new Date().toISOString(), isRead: false, priority: 3,
-        }, { merge: true });
+      const newlyAdded = memberIds.filter(id => nextParticipants.includes(id) && !participants.includes(id));
+      if (newlyAdded.length) {
+        const ownerProfile = await serverDb.collection('users').doc(uid).get();
+        const batch = serverDb.batch();
+        for (const memberId of newlyAdded) {
+          const notificationRef = serverDb.collection('users').doc(memberId).collection('notifications').doc('group_' + chatId);
+          batch.set(notificationRef, {
+            id: notificationRef.id, userId: uid, type: 'message', category: 'messages', targetId: chatId,
+            content: 'added you to ' + String(chatSnap.get('groupName') || chatSnap.get('partnerName') || 'a group').slice(0, 80),
+            actorName: String(ownerProfile.get('name') || 'A NEXORA member').slice(0, 100),
+            username: String(ownerProfile.get('username') || '').slice(0, 40),
+            avatar: typeof ownerProfile.get('avatar') === 'string' ? String(ownerProfile.get('avatar')).slice(0, 1000) : '',
+            timestamp: new Date().toISOString(), isRead: false, priority: 3,
+          }, { merge: true });
+        }
+        await batch.commit();
       }
-      await batch.commit();
       return res.status(200).json({ membersCount: nextParticipants.length });
     }
 
@@ -979,10 +993,24 @@ app.post('/api/chat/group-action', async (req, res) => {
       if (action === 'remove-member' && (!isAdmin || (adminIds.includes(targetId) && ownerId !== uid))) {
         return res.status(403).json({ code: 'group_admin_required', error: 'Only the group owner can remove another administrator.' });
       }
-      const next = participants.filter(id => id !== targetId);
-      const nextAdmins = adminIds.filter(id => id !== targetId);
-      await chatRef.update({ participants: next, membersCount: next.length, admins: nextAdmins, adminsCount: nextAdmins.length, updatedAt: FieldValue.serverTimestamp() });
-      return res.status(200).json({ membersCount: next.length, left: action === 'leave' });
+      const outcome = await serverDb.runTransaction(async transaction => {
+        const latest = await transaction.get(chatRef);
+        const current = latest.get('participants');
+        const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
+        const latestAdminsRaw = latest.get('admins');
+        const latestAdmins = Array.isArray(latestAdminsRaw) ? latestAdminsRaw.filter((id): id is string => typeof id === 'string') : [latestOwner];
+        if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
+        if (action === 'leave' && targetId !== uid) throw new Error('invalid_group_member');
+        if (targetId === latestOwner || !current.includes(targetId)) throw new Error('invalid_group_member');
+        if (action === 'remove-member' && (!(latestOwner === uid || latestAdmins.includes(uid)) || (latestAdmins.includes(targetId) && latestOwner !== uid))) {
+          throw new Error('group_admin_required');
+        }
+        const next = current.filter(id => id !== targetId);
+        const nextAdmins = latestAdmins.filter(id => id !== targetId);
+        transaction.update(chatRef, { participants: next, membersCount: next.length, admins: nextAdmins, adminsCount: nextAdmins.length, updatedAt: FieldValue.serverTimestamp() });
+        return next.length;
+      });
+      return res.status(200).json({ membersCount: outcome, left: action === 'leave' });
     }
 
     if (action === 'set-admin') {
@@ -992,8 +1020,21 @@ app.post('/api/chat/group-action', async (req, res) => {
       if (!validId(memberId) || memberId === ownerId || !participants.includes(memberId) || typeof isNextAdmin !== 'boolean') {
         return res.status(400).json({ code: 'invalid_admin_change', error: 'Choose a valid group member and role.' });
       }
-      const nextAdmins = isNextAdmin ? [...new Set([...adminIds, memberId])] : adminIds.filter(id => id !== memberId);
-      await chatRef.update({ admins: nextAdmins, adminsCount: nextAdmins.length, updatedAt: FieldValue.serverTimestamp() });
+      const nextAdmins = await serverDb.runTransaction(async transaction => {
+        const latest = await transaction.get(chatRef);
+        const current = latest.get('participants');
+        const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
+        const currentAdmins = latest.get('admins');
+        if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
+        if (latestOwner !== uid) throw new Error('group_owner_required');
+        if (!current.includes(memberId)) throw new Error('invalid_group_member');
+        const next = isNextAdmin
+          ? [...new Set([...(Array.isArray(currentAdmins) ? currentAdmins.filter((id): id is string => typeof id === 'string') : [latestOwner]), memberId])]
+          : (Array.isArray(currentAdmins) ? currentAdmins.filter((id): id is string => typeof id === 'string' && id !== memberId) : [latestOwner]);
+        if (!next.includes(latestOwner)) next.unshift(latestOwner);
+        transaction.update(chatRef, { admins: next, adminsCount: next.length, updatedAt: FieldValue.serverTimestamp() });
+        return next;
+      });
       return res.status(200).json({ adminIds: nextAdmins });
     }
     return res.status(400).json({ code: 'invalid_group_action', error: 'Choose a valid group action.' });
@@ -1001,6 +1042,8 @@ app.post('/api/chat/group-action', async (req, res) => {
     const code = error instanceof Error ? error.message : '';
     if (code === 'group_unavailable') return res.status(404).json({ code, error: 'This group is no longer available.' });
     if (code === 'group_full') return res.status(409).json({ code, error: 'This group has reached its 50-member limit.' });
+    if (code === 'group_admin_required' || code === 'group_owner_required') return res.status(403).json({ code, error: 'You do not have permission to make that group change.' });
+    if (code === 'invalid_group_member') return res.status(400).json({ code, error: 'That member cannot be removed from this group.' });
     if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Group changes are temporarily busy. Please retry.' });
     console.error('[GroupChat] Group action failed.', { uid, chatId, action, code: (error as { code?: string } | null)?.code || code || 'unknown' });
     return res.status(503).json({ code: 'group_action_unavailable', error: 'NEXORA could not complete this group action. Please retry.' });
