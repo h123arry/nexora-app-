@@ -17,6 +17,7 @@ import { setPublicPostCommentReplyLike } from './server/postCommentReactions';
 import { setCreatorFollowStateForUser, SocialFollowError } from './server/socialFollow';
 import { evaluateProfileIdentityCooldown } from './server/profileIdentityPolicy';
 import { createPublicProfileProjection } from './src/services/firebase/publicProfileProjection';
+import { updateBlockedUserLists } from './src/services/firebase/blockListPolicy';
 import { buildPostSharePreviewHtml } from './server/sharePreview';
 import { resolveServerFirebaseConfig } from './server/runtimeConfig';
 import { isAllowedApiOrigin, parseAllowedApiOrigins } from './server/corsPolicy';
@@ -693,9 +694,19 @@ app.post('/api/chat/request-action', async (req, res) => {
       const settingsRef = serverDb.collection('users').doc(uid).collection('settings').doc('preferences');
       const settings = await settingsRef.get();
       const messaging = (settings.get('messaging') || {}) as Record<string, unknown>;
-      const blocked = Array.isArray(messaging.blockedUserIds) ? messaging.blockedUserIds.filter((id): id is string => typeof id === 'string') : [];
-      if (!blocked.includes(requesterId)) blocked.push(requesterId);
-      await settingsRef.set({ messaging: { ...messaging, blockedUserIds: blocked.slice(-500) }, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      const feed = (settings.get('feed') || {}) as Record<string, unknown>;
+      const blockedLists = updateBlockedUserLists({
+        ownerId: uid,
+        targetId: requesterId,
+        blockedUserIds: messaging.blockedUserIds,
+        blockedCreatorIds: feed.blockedCreatorIds,
+        blocked: true,
+      });
+      await settingsRef.set({
+        messaging: { ...messaging, blockedUserIds: blockedLists.blockedUserIds },
+        feed: { ...feed, blockedCreatorIds: blockedLists.blockedCreatorIds },
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
       await chatRef.update({ requestStatus: 'blocked', requestResolvedAt: FieldValue.serverTimestamp() });
       return res.status(200).json({ status: 'blocked' });
     }
