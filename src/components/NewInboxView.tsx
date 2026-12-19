@@ -503,7 +503,10 @@ export default function NewInboxView({
       customMediaData: mediaData?.type === 'sticker' ? { emoji: mediaData.url, label: mediaData.name || 'NEXORA sticker' } : undefined,
       mediaContentType: mediaData?.contentType,
       fileSize: typeof mediaData?.size === 'number' ? String(mediaData.size) : undefined,
-      voiceAudioUrl: mediaData?.type === 'voice' ? mediaData.url : undefined,
+      // New voice recordings use the private R2 /media/ path. Keep the legacy
+      // voiceAudioUrl field unset because Firestore reserves it for /audio/ paths.
+      // MessageBubble resolves the same private asset through mediaStoragePath.
+      voiceAudioUrl: undefined,
       voiceDuration: mediaData?.type === 'voice' && typeof mediaData.duration === 'number' ? `${mediaData.duration}s` : undefined,
       fileName: mediaData?.name
     };
