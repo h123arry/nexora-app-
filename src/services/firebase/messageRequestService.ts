@@ -5,6 +5,7 @@ export interface MessageRequestResult {
   chatId: string;
   status: 'pending' | 'accepted';
   created: boolean;
+  requestMessageId?: string;
 }
 
 async function requestJson<T>(path: string, body: Record<string, unknown>): Promise<T> {
@@ -24,7 +25,8 @@ async function requestJson<T>(path: string, body: Record<string, unknown>): Prom
 export async function createMessageRequest(recipientId: string): Promise<MessageRequestResult> {
   if (!recipientId || recipientId.length > 128) throw new Error('Choose a valid NEXORA member.');
   const result = await requestJson<MessageRequestResult>('api/chat/request', { recipientId });
-  if (!result.chatId || !['pending', 'accepted'].includes(result.status)) {
+  if (!result.chatId || !['pending', 'accepted'].includes(result.status)
+    || (result.status === 'pending' && !result.requestMessageId)) {
     throw new Error('NEXORA returned an incomplete message request.');
   }
   return result;
