@@ -32,6 +32,7 @@ test('chat image and video uploads appear inline with progress and a cancel acti
   assert.match(bubble, /uploadProgress/);
   assert.match(bubble, /Cancel upload/);
   assert.match(bubble, /onRetry\?\.\(message\)/);
+  assert.match(bubble, /Retry sending this attachment/);
 });
 
 test('voice notes use inline transfer progress and a waveform playback experience', async () => {
@@ -39,6 +40,7 @@ test('voice notes use inline transfer progress and a waveform playback experienc
   const bubble = await read('src/components/MessageBubble.tsx');
   const recorder = await read('src/components/VoiceRecorder.tsx');
   assert.match(inbox, /type: 'voice', url: uploaded\.storagePath/);
+  assert.match(inbox, /The voice note uploaded, but its message could not be saved/);
   assert.match(inbox, /uploadType: 'audio'/);
   assert.match(recorder, /Hold to record voice note/);
   assert.match(bubble, /Voice note waveform/);
