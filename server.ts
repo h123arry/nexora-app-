@@ -7,7 +7,7 @@ import { replaceTerminology } from './src/data/copyDictionary';
 import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { parseFirebaseServiceAccountJson } from './server/firebaseAdminCredentials';
 import { getAuth } from 'firebase-admin/auth';
-import { DocumentSnapshot, FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type DocumentSnapshot } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
