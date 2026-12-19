@@ -4,7 +4,7 @@ import QuickActionsSheet from './QuickActionsSheet';
 import ShareSheet from './ShareSheet';
 import { recordRecommendationEvent } from '../utils/recommendations';
 import { useResolvedUrl } from '../utils/indexedDbStorage';
-import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
+import { apiRequestUrl, normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import PurpleVerifiedBadge from './VohVerifiedBadge';
 import { globalVideoPlaybackManager } from '../utils/VideoPlaybackManager';
 import VideoBottomSheet from './VideoBottomSheet';
@@ -685,28 +685,35 @@ export default function NexoraVideoPlayer({
       // The server stores only a per-viewer/post/day marker and aggregate count.
       // Use Firebase's authenticated identity for the server callable. The
       // local profile cache can briefly be stale during auth restoration.
-      const authenticatedUid = auth.currentUser?.uid;
-      if (authenticatedUid) {
+      const authenticatedUser = auth.currentUser;
+      if (authenticatedUser) {
         publicViewRequestInFlightRef.current = true;
         lastPublicViewAttemptAtRef.current = Date.now();
-        const recordPublicView = httpsCallable(getFunctions(app), 'recordPublicVideoView');
-        void recordPublicView({ postId: post.id }).then(result => {
-          const payload = result.data as { counted?: boolean; views?: number };
-          viewLoggedRef.current = true;
-          if (Number.isSafeInteger(payload?.views) && (payload.views as number) >= 0) {
-            setDisplayedViews(payload.views as number);
-            window.dispatchEvent(new CustomEvent('nexora-post-views-updated', {
-              detail: { postId: post.id, views: payload.views },
-            }));
-          }
-        }).catch(() => {
-          // Use bounded exponential backoff so offline playback or a missing callable
-          // cannot turn every playback tick into another failed request.
-          publicViewRetryAttemptRef.current = Math.min(6, publicViewRetryAttemptRef.current + 1);
-          publicViewRetryAfterRef.current = Date.now() + getPublicVideoViewRetryDelayMs(publicViewRetryAttemptRef.current);
-        }).finally(() => {
-          publicViewRequestInFlightRef.current = false;
-        });
+        void authenticatedUser.getIdToken()
+          .then(token => fetch(apiRequestUrl('api/social/post-view'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ postId: post.id, kind: 'video' }),
+          }))
+          .then(async response => {
+            if (!response.ok) throw new Error(`Post view request failed (${response.status}).`);
+            return await response.json() as { counted?: boolean; views?: number };
+          })
+          .then(payload => {
+            viewLoggedRef.current = true;
+            if (Number.isSafeInteger(payload?.views) && (payload.views as number) >= 0) {
+              setDisplayedViews(payload.views as number);
+              window.dispatchEvent(new CustomEvent('nexora-post-views-updated', {
+                detail: { postId: post.id, views: payload.views },
+              }));
+            }
+          }).catch(() => {
+            // Use bounded exponential backoff for temporary network/API failures.
+            publicViewRetryAttemptRef.current = Math.min(6, publicViewRetryAttemptRef.current + 1);
+            publicViewRetryAfterRef.current = Date.now() + getPublicVideoViewRetryDelayMs(publicViewRetryAttemptRef.current);
+          }).finally(() => {
+            publicViewRequestInFlightRef.current = false;
+          });
       } else {
         viewLoggedRef.current = true;
       }
