@@ -833,7 +833,15 @@ app.post('/api/chat/create-group', async (req, res) => {
       lastMessage: 'Group created', lastTimestamp: timestamp, createdAt: now,
     };
     const batch = serverDb.batch();
-    batch.create(serverDb.collection('chats').doc(chatId), chat);
+    const chatRef = serverDb.collection('chats').doc(chatId);
+    batch.create(chatRef, chat);
+    for (let index = 0; index < participants.length; index += 1) {
+      const memberId = participants[index];
+      batch.create(chatRef.collection('members').doc(memberId), {
+        userId: memberId, role: memberId === ownerUid ? 'owner' : 'member',
+        joinedAt: now, sortKey: now.getTime() + index,
+      });
+    }
     for (const memberId of participantIds) {
       const notificationRef = serverDb.collection('users').doc(memberId).collection('notifications').doc('group_' + chatId);
       batch.create(notificationRef, {
@@ -869,7 +877,7 @@ app.post('/api/chat/group-action', async (req, res) => {
   const action = req.body?.action;
   const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
   if (!validId(uid) || !validId(chatId)) return res.status(400).json({ code: 'invalid_group', error: 'A valid group is required.' });
-  if (!['details', 'update', 'add-members', 'remove-member', 'set-admin', 'leave'].includes(action)) {
+  if (!['details', 'members-page', 'update', 'add-members', 'remove-member', 'set-admin', 'leave'].includes(action)) {
     return res.status(400).json({ code: 'invalid_group_action', error: 'Choose a valid group action.' });
   }
   try {
@@ -884,25 +892,53 @@ app.post('/api/chat/group-action', async (req, res) => {
     if (ownerId && !adminIds.includes(ownerId)) adminIds.unshift(ownerId);
     const isAdmin = adminIds.includes(uid) || ownerId === uid;
 
-    if (action === 'details') {
-      const memberProfiles = await Promise.all(participants.map(async memberId => {
-        const profile = await serverDb.collection('users').doc(memberId).get();
+    if (action === 'details' || action === 'members-page') {
+      const rawCursor = req.body?.cursor;
+      const cursor = typeof rawCursor === 'number' && Number.isFinite(rawCursor) ? rawCursor : 0;
+      const pageSize = 50;
+      const memberDirectory = chatRef.collection('members');
+      let memberDocs = await memberDirectory.orderBy('sortKey').startAfter(cursor).limit(pageSize + 1).get();
+      let memberRows = memberDocs.docs;
+      if (memberRows.length === 0 && cursor === 0) {
+        const legacyIds = Array.isArray(participants) ? participants : [];
+        const legacyRows = await Promise.all(legacyIds.slice(0, pageSize + 1).map(async (memberId, index) => {
+          const profile = await serverDb.collection('users').doc(memberId).get();
+          return { id: memberId, sortKey: index + 1, profile: profile.data() || {} };
+        }));
+        const hasMore = legacyRows.length > pageSize;
+        const pageRows = legacyRows.slice(0, pageSize);
+        const members = pageRows.map(row => ({
+          id: row.id, name: String(row.profile.name || 'NEXORA member').slice(0, 100),
+          username: String(row.profile.username || '').replace(/^@+/, '').slice(0, 40),
+          avatar: typeof row.profile.avatar === 'string' ? row.profile.avatar.slice(0, 2000) : '',
+          isAdmin: adminIds.includes(row.id) || row.id === ownerId, isOwner: row.id === ownerId,
+        }));
+        return res.status(200).json(action === 'details' ? {
+          id: chatId, name: String(chatSnap.get('groupName') || chatSnap.get('name') || chatSnap.get('partnerName') || 'Group').slice(0, 80),
+          description: String(chatSnap.get('groupDescription') || chatSnap.get('partnerBio') || '').slice(0, 500),
+          groupPhotoUrl: typeof chatSnap.get('groupPhotoUrl') === 'string' ? String(chatSnap.get('groupPhotoUrl')).slice(0, 2000) : '',
+          ownerId, adminIds, members, nextCursor: hasMore ? pageRows[pageRows.length - 1]?.sortKey : null,
+        } : { members, nextCursor: hasMore ? pageRows[pageRows.length - 1]?.sortKey : null });
+      }
+      const hasMore = memberRows.length > pageSize;
+      if (hasMore) memberRows = memberRows.slice(0, pageSize);
+      const members = await Promise.all(memberRows.map(async row => {
+        const profile = await serverDb.collection('users').doc(row.id).get();
         const data = profile.data() || {};
         return {
-          id: memberId,
-          name: String(data.name || 'NEXORA member').slice(0, 100),
-          username: String(data.username || '').replace(/^@+/, '').slice(0, 40),
+          id: row.id, name: String(data.name || row.get('name') || 'NEXORA member').slice(0, 100),
+          username: String(data.username || row.get('username') || '').replace(/^@+/, '').slice(0, 40),
           avatar: typeof data.avatar === 'string' ? data.avatar.slice(0, 2000) : '',
-          isAdmin: adminIds.includes(memberId) || memberId === ownerId,
-          isOwner: memberId === ownerId,
+          isAdmin: adminIds.includes(row.id) || row.id === ownerId, isOwner: row.id === ownerId,
         };
       }));
+      const nextCursor = hasMore ? memberRows[memberRows.length - 1].get('sortKey') : null;
+      if (action === 'members-page') return res.status(200).json({ members, nextCursor });
       return res.status(200).json({
-        id: chatId,
-        name: String(chatSnap.get('groupName') || chatSnap.get('name') || chatSnap.get('partnerName') || 'Group').slice(0, 80),
+        id: chatId, name: String(chatSnap.get('groupName') || chatSnap.get('name') || chatSnap.get('partnerName') || 'Group').slice(0, 80),
         description: String(chatSnap.get('groupDescription') || chatSnap.get('partnerBio') || '').slice(0, 500),
         groupPhotoUrl: typeof chatSnap.get('groupPhotoUrl') === 'string' ? String(chatSnap.get('groupPhotoUrl')).slice(0, 2000) : '',
-        ownerId, adminIds, members: memberProfiles,
+        ownerId, adminIds, members, nextCursor,
       });
     }
 
@@ -974,7 +1010,12 @@ app.post('/api/chat/group-action', async (req, res) => {
       if (newlyAdded.length) {
         const ownerProfile = await serverDb.collection('users').doc(uid).get();
         const batch = serverDb.batch();
-        for (const memberId of newlyAdded) {
+        for (let index = 0; index < newlyAdded.length; index += 1) {
+          const memberId = newlyAdded[index];
+          batch.set(chatRef.collection('members').doc(memberId), {
+            userId: memberId, role: 'member', joinedAt: new Date(),
+            sortKey: Date.now() + index,
+          }, { merge: true });
           const notificationRef = serverDb.collection('users').doc(memberId).collection('notifications').doc('group_' + chatId);
           batch.set(notificationRef, {
             id: notificationRef.id, userId: uid, type: 'message', category: 'messages', targetId: chatId,
@@ -1013,6 +1054,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         const next = current.filter(id => id !== targetId);
         const nextAdmins = latestAdmins.filter(id => id !== targetId);
         transaction.update(chatRef, { participants: next, membersCount: next.length, admins: nextAdmins, adminsCount: nextAdmins.length, updatedAt: FieldValue.serverTimestamp() });
+        transaction.delete(chatRef.collection('members').doc(targetId));
         return next.length;
       });
       return res.status(200).json({ membersCount: outcome, left: action === 'leave' });
