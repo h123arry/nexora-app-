@@ -700,11 +700,12 @@ app.post('/api/social/post-comment', async (req, res) => {
         content, timestamp, likes: 0, replies: [],
       };
       const authorId = String(postSnap.get('userId') || postSnap.get('authorId') || '');
+      const authorProfile = authorId && authorId !== uid
+        ? await tx.get(serverDb.collection('publicProfiles').doc(authorId))
+        : null;
       const nextCount = count + 1;
       tx.update(postRef, { comments: [...comments, comment], commentsCount: nextCount });
-      if (authorId && authorId !== uid) {
-        const authorProfile = await tx.get(serverDb.collection('publicProfiles').doc(authorId));
-        if (authorProfile.exists) {
+      if (authorProfile?.exists) {
           const digest = createHash('sha256').update(`${postId}:${commentId}`).digest('hex').slice(0, 40);
           const notificationRef = serverDb.collection('users').doc(authorId).collection('notifications').doc(`comment_${digest}`);
           tx.set(notificationRef, {
