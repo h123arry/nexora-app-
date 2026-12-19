@@ -512,6 +512,8 @@ export default function MediaCreationEngine({
     setCaption(nextAutosave?.caption || '');
     setTopics(nextAutosave?.topics || '');
     setAudience('public');
+    setIsScheduled(false);
+    setScheduledDateTime('');
     setActiveMode(nextAutosave?.activeMode || null);
     setCurrentStep(nextAutosave?.currentStep || 1);
     setLocation(nextAutosave?.location || '');
