@@ -39,6 +39,7 @@ interface MessageBubbleProps {
   onShowReactionDetails?: (msgId: string) => void;
   isPinned: boolean;
   groupReadCount?: number;
+  groupDeliveredCount?: number;
   groupRecipientCount?: number;
   onStar?: (msg: ExtendedMessage) => void;
   onSelectMessage?: (msg: ExtendedMessage) => void;
@@ -75,6 +76,7 @@ export default function MessageBubble({
   onShowReactionDetails,
   isPinned,
   groupReadCount = 0,
+  groupDeliveredCount = 0,
   groupRecipientCount = 0,
   onStar,
   onSelectMessage,
@@ -590,7 +592,7 @@ export default function MessageBubble({
               )}
               {isMe && groupRecipientCount > 0 && message.status !== 'failed' && (
                 <span className="ml-1 text-[8px] text-white/45" title="Group members who have read this message">
-                  {groupReadCount}/{groupRecipientCount} read
+                  {groupReadCount}/{groupRecipientCount} read{groupDeliveredCount > groupReadCount ? ` · ${groupDeliveredCount - groupReadCount} delivered` : ''}
                 </span>
               )}
             </div>
@@ -630,7 +632,7 @@ export default function MessageBubble({
           {showMessageInfo && (
             <div className="mt-2 rounded-xl border border-white/10 bg-black/25 p-3 text-[11px] text-zinc-300">
               <div className="flex items-center justify-between"><span>Delivery status</span><strong className="capitalize text-violet-200">{message.status}</strong></div>
-              {isMe && <div className="mt-1 flex items-center justify-between"><span>Read receipts</span><strong className="text-violet-200">{groupReadCount > 0 ? `${groupReadCount}/${groupRecipientCount} read` : message.status === 'read' ? 'Read' : 'Not read yet'}</strong></div>}
+              {isMe && <div className="mt-1 flex items-center justify-between"><span>Read receipts</span><strong className="text-violet-200">{groupRecipientCount > 0 ? `${groupReadCount}/${groupRecipientCount} read · ${groupDeliveredCount}/${groupRecipientCount} delivered` : message.status === 'read' ? 'Read' : message.status === 'delivered' ? 'Delivered' : 'Not read yet'}</strong></div>}
               <div className="mt-1 text-zinc-500">Sent {new Date(message.timestamp).toLocaleString()}</div>
             </div>
           )}
