@@ -682,7 +682,7 @@ export default function CommunitiesHubView({
     try {
       // Use the same authenticated, durable moderation queue as reports from the
       // main feed. A local Circle state update is not a moderation submission.
-      await reportContent(reporterId, 'post', postId, `other: Community ${circleId} report. ${explanation}`);
+      await reportContent(reporterId, 'post', postId, `other: Community ${circleId} report. ${explanation}. Reported content: ${postContent.slice(0, 300)}`);
       setReportedPostId(null);
       setReportReasonInput('');
       window.dispatchEvent(new CustomEvent('toast', { detail: 'Content was submitted to NEXORA moderation for review.' }));
