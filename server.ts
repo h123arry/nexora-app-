@@ -930,7 +930,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         const members = pageRows.map(row => ({
           id: row.id, name: String(row.profile.name || 'NEXORA member').slice(0, 100),
           username: String(row.profile.username || '').replace(/^@+/, '').slice(0, 40),
-          avatar: typeof row.profile.avatar === 'string' ? row.profile.avatar.slice(0, 2000) : '',
+          avatar: typeof (row.profile.avatar || row.profile.avatarUrl || row.profile.photoURL || row.profile.photoUrl || row.profile.profilePicture || row.profile.profileImage || row.profile.profilePhoto || row.profile.picture || row.profile.image) === 'string' ? String(row.profile.avatar || row.profile.avatarUrl || row.profile.photoURL || row.profile.photoUrl || row.profile.profilePicture || row.profile.profileImage || row.profile.profilePhoto || row.profile.picture || row.profile.image).slice(0, 2000) : '',
           isAdmin: adminIds.includes(row.id) || row.id === ownerId, isOwner: row.id === ownerId,
         }));
         return res.status(200).json(action === 'details' ? {
@@ -948,7 +948,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         return {
           id: row.id, name: String(data.name || row.get('name') || 'NEXORA member').slice(0, 100),
           username: String(data.username || row.get('username') || '').replace(/^@+/, '').slice(0, 40),
-          avatar: typeof data.avatar === 'string' ? data.avatar.slice(0, 2000) : '',
+          avatar: typeof (data.avatar || data.avatarUrl || data.photoURL || data.photoUrl || data.profilePicture || data.profileImage || data.profilePhoto || data.picture || data.image) === 'string' ? String(data.avatar || data.avatarUrl || data.photoURL || data.photoUrl || data.profilePicture || data.profileImage || data.profilePhoto || data.picture || data.image).slice(0, 2000) : '',
           isAdmin: adminIds.includes(row.id) || row.id === ownerId, isOwner: row.id === ownerId,
         };
       }));
