@@ -152,6 +152,33 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     }
   };
 
+  const openNotification = (notification: Notification) => {
+    if (!notification.isRead) void markAsRead(notification.id);
+    const type = String(notification.type || '').toLowerCase();
+    const targetId = String((notification as any).targetId || '');
+    if (['message', 'chat', 'new_message', 'message_request'].includes(type) && targetId) {
+      window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'inbox' } }));
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: targetId } })), 500);
+      return;
+    }
+    if (['comment', 'comment_reply', 'reply', 'comment_like', 'mention', 'spark', 'spark_received', 'like', 'post_spark', 'repost'].includes(type) && targetId) {
+      window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'feed' } }));
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', {
+        detail: { postId: targetId, focusComment: ['comment', 'comment_reply', 'reply', 'comment_like', 'mention'].includes(type) },
+      })), 650);
+      return;
+    }
+    if (['follow', 'new_follower', 'profile_view'].includes(type) && notification.userId) {
+      window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userId: notification.userId } }));
+      return;
+    }
+    if (['circle_join', 'community_join', 'circle_invite', 'community_invite'].includes(type)) {
+      window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'communities' } }));
+      return;
+    }
+    setExpandedNotificationId(current => current === notification.id ? null : notification.id);
+  };
+
   return (
     <div className="flex flex-col h-full bg-[#0A0A0A] text-white">
       <OriginAttributionInbox />
@@ -210,18 +237,14 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                 <motion.div 
                   key={notif.id} 
                   className={`p-4 mb-2 nx-surface border border-white/5 flex gap-4 items-start hover:border-white/10 rounded-2xl transition-colors group ${!notif.isRead ? 'ring-1 ring-violet-500/20' : ''}`} 
-                  onClick={() => {
-                    setExpandedNotificationId(current => current === notif.id ? null : notif.id);
-                    if (!notif.isRead) void markAsRead(notif.id);
-                  }}
+                  onClick={() => openNotification(notif)}
                   role="group"
                   tabIndex={0}
                   aria-expanded={expandedNotificationId === notif.id}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
-                      setExpandedNotificationId(current => current === notif.id ? null : notif.id);
-                      if (!notif.isRead) void markAsRead(notif.id);
+                      openNotification(notif);
                     }
                   }}
                   layout
@@ -239,7 +262,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                     </p>
                     <p className="text-xs text-zinc-500 mt-1">
                       {new Date(notif.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                      <span className="ml-2 text-violet-300">{expandedNotificationId === notif.id ? 'Close details' : 'Open details'}</span>
+                      <span className="ml-2 text-violet-300">{(notif as any).targetId ? 'Open' : expandedNotificationId === notif.id ? 'Close details' : 'Open details'}</span>
                     </p>
                   </div>
                   <button onClick={(e) => { e.stopPropagation(); deleteNotification(notif.id); }} aria-label="Delete notification" className="p-2 text-zinc-500 hover:text-red-400 focus:text-red-400 transition-colors">
