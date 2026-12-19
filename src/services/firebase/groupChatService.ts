@@ -18,6 +18,7 @@ export interface GroupChatDetails {
   adminIds: string[];
   members: GroupChatMember[];
   nextCursor?: number | null;
+  membersCount?: number;
 }
 export interface GroupChatMembersPage {
   members: GroupChatMember[];
