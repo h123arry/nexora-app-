@@ -7,7 +7,7 @@ import { replaceTerminology } from './src/data/copyDictionary';
 import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { parseFirebaseServiceAccountJson } from './server/firebaseAdminCredentials';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { DocumentSnapshot, FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
@@ -595,7 +595,7 @@ app.post('/api/chat/request', async (req, res) => {
       serverDb.collection('accountStatus').doc(senderId).get(),
       serverDb.collection('accountStatus').doc(recipientId).get(),
     ]);
-    const restrictionActive = (snapshot: FirebaseFirestore.DocumentSnapshot, field: string) => {
+    const restrictionActive = (snapshot: DocumentSnapshot, field: string) => {
       if (!snapshot.exists || snapshot.get(field) !== true) return false;
       const expiry = snapshot.get('expiresAt');
       return !(expiry && typeof expiry.toDate === 'function' && expiry.toDate().getTime() < Date.now());
