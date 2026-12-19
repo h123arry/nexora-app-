@@ -14,7 +14,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loadError, setLoadError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'All' | 'Social' | 'Tasks' | 'Rewards' | 'Updates'>('All');
+  const [activeTab, setActiveTab] = useState<'All' | 'Account' | 'Messages' | 'Comments' | 'Sparks' | 'Followers' | 'Circles'>('All');
   const [expandedNotificationId, setExpandedNotificationId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,22 +54,19 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
   }, [currentUser.id]);
 
   const filteredNotifications = useMemo(() => {
-    let filtered = notifications;
-    switch (activeTab) {
-      case 'Social':
-        filtered = notifications.filter(n => ['like', 'comment', 'follow', 'mention', 'share'].includes(n.type));
-        break;
-      case 'Tasks':
-        filtered = notifications.filter(n => ['mission_milestone'].includes(n.type));
-        break;
-      case 'Rewards':
-        filtered = notifications.filter(n => ['reputation_milestone'].includes(n.type));
-        break;
-      case 'Updates':
-        filtered = notifications.filter(n => ['system', 'pulse_alert'].includes(n.type));
-        break;
-    }
-    return filtered;
+    const types: Record<typeof activeTab, string[]> = {
+      All: [],
+      Account: ['system', 'security', 'verification', 'account', 'password_reset', 'email_verification'],
+      Messages: ['message', 'new_message', 'message_request'],
+      Comments: ['comment', 'comment_like', 'reply', 'mention'],
+      Sparks: ['like', 'spark', 'post_spark', 'spark_received'],
+      Followers: ['follow', 'new_follower'],
+      Circles: ['circle_join', 'community_join', 'circle_invite', 'community_invite'],
+    };
+    return activeTab === 'All' ? notifications : notifications.filter(notification =>
+      types[activeTab].includes(String(notification.type || '').toLowerCase())
+      || String((notification as any).category || '').toLowerCase() === activeTab.toLowerCase()
+    );
   }, [notifications, activeTab]);
 
   // A device push can deep-link directly to the saved inbox item.
@@ -160,17 +157,30 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       <OriginAttributionInbox />
       {/* Tabs */}
       <div className="flex items-center border-b border-zinc-800 sticky top-0 bg-[#0A0A0A]/80 backdrop-blur-md z-10">
-        {(['All', 'Social', 'Tasks', 'Rewards', 'Updates'] as const).map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`flex-1 py-4 text-sm font-semibold transition-colors relative ${activeTab === tab ? 'text-violet-400' : 'text-zinc-500'}`}
-          >
-            {tab} <span className="ml-1 text-[10px] opacity-70">{tab === 'All' ? notifications.filter(n => !n.isRead).length : notifications.filter(n => !n.isRead && (tab === 'Social' ? ['like', 'comment', 'follow', 'mention', 'share'].includes(n.type) : tab === 'Tasks' ? n.type === 'mission_milestone' : tab === 'Rewards' ? n.type === 'reputation_milestone' : ['system', 'pulse_alert'].includes(n.type))).length}</span>
-            {activeTab === tab && <motion.div className="absolute bottom-0 left-4 right-4 h-0.5 bg-violet-400 rounded-t-full" layoutId="activeTab" />}
-          </button>
-        ))}
-        <button type="button" onClick={() => void markAllAsRead()} disabled={unreadCount === 0} className="px-3 py-2 text-xs font-semibold text-violet-300 hover:text-white disabled:text-zinc-600 disabled:cursor-not-allowed whitespace-nowrap">Mark all read{unreadCount > 0 ? ` (${unreadCount})` : ''}</button>
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar">
+        {(['All', 'Account', 'Messages', 'Comments', 'Sparks', 'Followers', 'Circles'] as const).map(tab => {
+          const types: Record<typeof tab, string[]> = {
+            All: [],
+            Account: ['system', 'security', 'verification', 'account', 'password_reset', 'email_verification'],
+            Messages: ['message', 'new_message', 'message_request'],
+            Comments: ['comment', 'comment_like', 'reply', 'mention'],
+            Sparks: ['like', 'spark', 'post_spark', 'spark_received'],
+            Followers: ['follow', 'new_follower'],
+            Circles: ['circle_join', 'community_join', 'circle_invite', 'community_invite'],
+          };
+          const unread = notifications.filter(n => !n.isRead && (tab === 'All'
+            || types[tab].includes(String(n.type || '').toLowerCase())
+            || String((n as any).category || '').toLowerCase() === tab.toLowerCase())).length;
+          return (
+            <button key={tab} onClick={() => setActiveTab(tab)}
+              className={`relative shrink-0 px-3 py-4 text-xs font-semibold transition-colors ${activeTab === tab ? 'text-violet-300' : 'text-zinc-500'}`}>
+              {tab}{unread > 0 && <span className="ml-1 text-[10px] text-violet-300">{unread > 99 ? '99+' : unread}</span>}
+              {activeTab === tab && <motion.div className="absolute bottom-0 left-2 right-2 h-0.5 bg-violet-400 rounded-t-full" layoutId="activeTab" />}
+            </button>
+          );
+        })}
+        </div>
+        <button type="button" onClick={() => void markAllAsRead()} disabled={unreadCount === 0} className="px-2 py-2 text-[10px] font-semibold text-violet-300 hover:text-white disabled:text-zinc-600 disabled:cursor-not-allowed whitespace-nowrap">Mark read</button>
       </div>
 
       {/* List */}
