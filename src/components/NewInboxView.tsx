@@ -225,6 +225,8 @@ export default function NewInboxView({
     });
   }, [currentUser.id, isServerBackedInbox]);
 
+  const activeChat = chats.find(chat => chat.id === activeChatId);
+
   // Firestore real-time listener
   useEffect(() => {
     if (!activeChatId || !db) return;
@@ -276,7 +278,7 @@ export default function NewInboxView({
     });
 
     return () => unsubscribe();
-  }, [activeChatId, currentUser.id]);
+  }, [activeChatId, currentUser.id, activeChat?.isGroup]);
 
   // Subscribe to the active partner's ephemeral typing state.
   useEffect(() => {
@@ -296,7 +298,6 @@ export default function NewInboxView({
     };
   }, [activeChatId, currentUser.id]);
 
-  const activeChat = chats.find(c => c.id === activeChatId);
   const placeDirectCall = (type: 'voice' | 'video') => {
     if (!activeChat || activeChat.isGroup || !isServerBackedInbox) return;
     window.dispatchEvent(new CustomEvent('NEXORA_START_DIRECT_CALL', {
