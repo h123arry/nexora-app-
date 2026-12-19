@@ -587,7 +587,7 @@ export default function PrivacySettingsModal({
               <div role="note" aria-label="Privacy control availability" className="mb-5 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3 text-left">
                 <p className="text-xs font-semibold text-amber-200">Important: not every control here is an active privacy safeguard.</p>
                 <p className="mt-1 text-[11px] leading-relaxed text-zinc-300">
-                  Profile visibility preferences and your blocked-account list are saved to your NEXORA account, but enforcement still varies by app surface. Presence, message/call/group/broadcast permissions, discoverability, hidden-chat PIN, restrictions, mute/report logs, and sign-in history are device-only previews or are not connected to server enforcement. Do not rely on those controls to hide your account or prevent contact across devices.
+                  Direct-message request permission and blocked accounts are saved to your NEXORA account and enforced by the messaging server. Other presence, read-receipt, call, group, broadcast and discoverability controls in this panel are previews and are not yet enforced across devices.
                 </p>
               </div>
               
