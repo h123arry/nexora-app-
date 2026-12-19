@@ -76,6 +76,11 @@ export function notificationPreferenceKey(type: string): NotificationPreferenceK
   return null;
 }
 
+export function shouldSendChatNotificationPush(chatPreference: unknown): boolean {
+  return !(chatPreference && typeof chatPreference === 'object'
+    && (chatPreference as Record<string, unknown>).muted === true);
+}
+
 export function shouldSendNotificationPush(preferences: unknown, type: string): boolean {
   if (!preferences || typeof preferences !== 'object') return true;
   const settings = preferences as Record<string, unknown>;
@@ -150,7 +155,7 @@ export function createNotificationPushDelivery(db: Firestore, app: App) {
 
       // Per-conversation mute is account-owned and applies across all devices.
       // It suppresses push delivery without deleting the in-app notification.
-      if (chatPreferenceSnapshot?.get('muted') === true) return;
+      if (!shouldSendChatNotificationPush(chatPreferenceSnapshot?.data())) return;
       const preferences = preferencesSnapshot.data()?.notifications;
       const type = typeof notification.type === 'string' ? notification.type : 'system';
       if (!shouldSendNotificationPush(preferences, type)) return;
