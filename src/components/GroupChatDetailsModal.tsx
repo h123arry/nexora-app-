@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, RefreshCw, ChevronLeft } from 'lucide-react';
+import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, RefreshCw, ChevronLeft, Camera } from 'lucide-react';
 import type { Chat, User } from '../types';
 import qrcode from '../vendor/qrcode.js';
 import { uploadMediaFile } from '../services/firebase/storageService';
@@ -39,6 +39,8 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [inviteUrl, setInviteUrl] = useState('');
   const [inviteExpiry, setInviteExpiry] = useState('');
   const [inviteQrDataUrl, setInviteQrDataUrl] = useState('');
+  const [scanBusy, setScanBusy] = useState(false);
+  const scanInputRef = React.useRef<HTMLInputElement | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
 
   const refresh = async () => {
@@ -105,6 +107,36 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [chat.id, memberSearch]);
+
+  const scanInviteQr = async (file?: File) => {
+    if (!file) return;
+    setScanBusy(true);
+    setError('');
+    try {
+      const detectorConstructor = (window as Window & { BarcodeDetector?: new (options: { formats: string[] }) => { detect: (source: ImageBitmap) => Promise<Array<{ rawValue?: string }>> } }).BarcodeDetector;
+      if (!detectorConstructor) throw new Error('QR scanning is not available on this browser. Open the invite link or use a browser with QR scanning support.');
+      const bitmap = await createImageBitmap(file);
+      try {
+        const detector = new detectorConstructor({ formats: ['qr_code'] });
+        const results = await detector.detect(bitmap);
+        const rawValue = results.find(result => typeof result.rawValue === 'string')?.rawValue;
+        if (!rawValue) throw new Error('No QR code was found in that image. Try a clearer photo.');
+        const invite = new URL(rawValue);
+        const allowedHost = invite.hostname === 'nexoraapp.com.ng' || invite.hostname === window.location.hostname;
+        if (!allowedHost || !invite.searchParams.get('joinGroup') || !invite.searchParams.get('invite')) {
+          throw new Error('That QR code is not a valid NEXORA group invitation.');
+        }
+        window.location.assign(invite.toString());
+      } finally {
+        bitmap.close();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The QR code could not be scanned.');
+    } finally {
+      setScanBusy(false);
+      if (scanInputRef.current) scanInputRef.current.value = '';
+    }
+  };
 
   const isAdmin = Boolean(details?.adminIds.includes(currentUserId) || details?.ownerId === currentUserId);
   const isOwner = details?.ownerId === currentUserId;
@@ -185,6 +217,8 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
               {inviteQrDataUrl ? <img src={inviteQrDataUrl} alt="Scan to join this NEXORA group" className="h-44 w-44 max-w-full object-contain" /> : <span className="flex h-44 w-44 items-center justify-center text-xs text-zinc-500">Preparing QR code…</span>}
               <p className="mt-2 text-[11px] text-zinc-600">Scan to open this group invite. The code is generated on your device.</p>
             </div>
+            <input ref={scanInputRef} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Choose a group invitation QR code" onChange={event => void scanInviteQr(event.target.files?.[0])} />
+            <button type="button" disabled={scanBusy} onClick={() => scanInputRef.current?.click()} className="mt-3 inline-flex items-center gap-2 rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-[11px] font-semibold text-violet-100 disabled:opacity-50"><Camera className="h-4 w-4" />{scanBusy ? 'Reading QR code…' : 'Scan a group invite QR'}</button>
             <p className="mt-2 text-[10px] text-zinc-500">This link expires {inviteExpiry ? new Date(inviteExpiry).toLocaleDateString() : 'in 7 days'}.</p>
             {isAdmin && <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { await revokeGroupInviteLinks(chat.id); setInviteUrl(''); setInviteExpiry(''); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not revoke invite link.'); } finally { setInviteBusy(false); } }} className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-300"><RefreshCw className="h-3.5 w-3.5" /> Revoke link</button>}
           </> : isAdmin ? <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { const invite = await createGroupInviteLink(chat.id); setInviteUrl(invite.inviteUrl); setInviteExpiry(invite.expiresAt); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create invite link.'); } finally { setInviteBusy(false); } }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"><QrCode className="h-4 w-4" /> {inviteBusy ? 'Preparing invite…' : 'Create invite link'}</button> : <p className="rounded-xl bg-white/[0.04] px-3 py-2 text-[11px] text-zinc-400">The group owner or an admin has not created an invite link yet.</p>}
