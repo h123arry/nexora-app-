@@ -5,6 +5,7 @@ export interface PostRepostResult {
   reposted: boolean;
   repostPostId: string;
   shares: number;
+  post: Record<string, unknown>;
 }
 
 function validId(value: unknown): value is string {
@@ -46,10 +47,11 @@ export async function createPublicPostRepost(
   const repostRef = db.collection('posts').doc(repostId);
 
   return db.runTransaction(async transaction => {
-    const [source, marker, actor] = await Promise.all([
+    const [source, marker, actor, existingRepost] = await Promise.all([
       transaction.get(sourceRef),
       transaction.get(markerRef),
       transaction.get(actorRef),
+      transaction.get(repostRef),
     ]);
     if (!source.exists || source.get('audience') !== 'public') {
       throw new Error('This public post is unavailable.');
@@ -57,10 +59,12 @@ export async function createPublicPostRepost(
     const sourceData = source.data() || {};
     const currentShares = Number.isSafeInteger(sourceData.shares) && sourceData.shares >= 0 ? sourceData.shares : 0;
     if (marker.exists) {
+      if (!existingRepost.exists) throw new Error('The saved quote could not be loaded. Please refresh and try again.');
       return {
         reposted: true,
         repostPostId: String(marker.get('repostPostId') || repostId),
         shares: currentShares,
+        post: { id: existingRepost.id, ...existingRepost.data() },
       };
     }
     if (!actor.exists) throw new Error('Complete your public profile before reposting.');
@@ -129,6 +133,11 @@ export async function createPublicPostRepost(
         isRead: false,
       });
     }
-    return { reposted: true, repostPostId: repostId, shares: currentShares + 1 };
+    return {
+      reposted: true,
+      repostPostId: repostId,
+      shares: currentShares + 1,
+      post: { ...repost, repostedAt: new Date().toISOString() },
+    };
   });
 }
