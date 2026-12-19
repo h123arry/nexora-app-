@@ -4,7 +4,7 @@ import {
   Search, Plus, Users, Check, CheckCheck, Send, MessageSquare, 
   ArrowLeft, ShieldCheck, User as UserIcon, X, Sparkles,
   Paperclip, Image as ImageIcon, Video, Mic, Smile, MoreVertical,
-  Phone, Archive, Pin, Trash2, Globe, Quote, Eye, EyeOff, Volume2, Pause, Play, Download
+  Phone, Archive, Pin, Trash2, Globe, Quote, Eye, EyeOff, Volume2, Pause, Play, Download, Bell, BellOff
 } from 'lucide-react';
 import { User, Chat, ExtendedMessage } from '../types';
 import { db } from '../lib/firebase';
@@ -164,6 +164,7 @@ export default function NewInboxView({
   // Pinned & Archived & Muted & Requests state
   const [pinnedChats, setPinnedChats] = useState<string[]>(() => readChatIdList(currentUser.id, 'pinned_chats'));
   const [archivedChats, setArchivedChats] = useState<string[]>(() => readChatIdList(currentUser.id, 'archived_chats'));
+  const [mutedChats, setMutedChats] = useState<string[]>([]);
   const [messageRequests, setMessageRequests] = useState<Chat[]>([]);
   const [resolvingRequestId, setResolvingRequestId] = useState<string | null>(null);
   const [partnerTyping, setPartnerTyping] = useState(false);
@@ -211,6 +212,7 @@ export default function NewInboxView({
       }
       setPinnedChats(preferences.filter(item => item.pinned).map(item => item.chatId).slice(0, 500));
       setArchivedChats(preferences.filter(item => item.archived).map(item => item.chatId).slice(0, 500));
+      setMutedChats(preferences.filter(item => item.muted).map(item => item.chatId).slice(0, 500));
     }, error => console.warn('[NEXORA inbox] Chat settings could not be loaded:', error));
   }, [currentUser.id]);
 
@@ -1099,6 +1101,7 @@ export default function NewInboxView({
               {/* Conversation organisation controls; saved per account on this device. */}
               <div className="flex shrink-0 items-center gap-1">
                 <button type="button" aria-pressed={pinnedChats.includes(activeChat.id)} onClick={() => { const pinned = !pinnedChats.includes(activeChat.id); setPinnedChats(previous => pinned ? [activeChat.id, ...previous].slice(0, 500) : previous.filter(id => id !== activeChat.id)); void setInboxChatPreference(currentUser.id, activeChat.id, { pinned }).catch(error => console.warn('[NEXORA inbox] Could not sync pin:', error)); }} className="p-2 rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:text-violet-200" aria-label={pinnedChats.includes(activeChat.id) ? 'Unpin conversation' : 'Pin conversation'} title={pinnedChats.includes(activeChat.id) ? 'Unpin conversation' : 'Pin conversation'}><Pin className="w-4 h-4" /></button>
+                <button type="button" aria-pressed={mutedChats.includes(activeChat.id)} onClick={() => { const muted = !mutedChats.includes(activeChat.id); setMutedChats(previous => muted ? [activeChat.id, ...previous].slice(0, 500) : previous.filter(id => id !== activeChat.id)); void setInboxChatPreference(currentUser.id, activeChat.id, { muted }).catch(error => console.warn('[NEXORA inbox] Could not sync mute:', error)); }} className="p-2 rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:text-violet-200" aria-label={mutedChats.includes(activeChat.id) ? 'Unmute conversation notifications' : 'Mute conversation notifications'} title={mutedChats.includes(activeChat.id) ? 'Unmute notifications' : 'Mute notifications'}>{mutedChats.includes(activeChat.id) ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}</button>
                 <button type="button" aria-pressed={archivedChats.includes(activeChat.id)} onClick={() => { const isArchived = archivedChats.includes(activeChat.id); setArchivedChats(previous => isArchived ? previous.filter(id => id !== activeChat.id) : [...previous, activeChat.id].slice(-500)); void setInboxChatPreference(currentUser.id, activeChat.id, { archived: !isArchived }).catch(error => console.warn('[NEXORA inbox] Could not sync archive:', error)); if (!isArchived) setActiveChatId(null); }} className="p-2 rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:text-violet-200" aria-label={archivedChats.includes(activeChat.id) ? 'Restore conversation' : 'Archive conversation'} title={archivedChats.includes(activeChat.id) ? 'Restore conversation' : 'Archive conversation'}><Archive className="w-4 h-4" /></button>
               </div>
               {/* Call & Media Buttons */}
