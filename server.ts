@@ -890,6 +890,27 @@ app.post('/api/chat/group-action', async (req, res) => {
       if (!/^[A-Za-z0-9_-]{32,100}$/.test(token)) return res.status(400).json({ code: 'invalid_invite', error: 'This invite link is not valid.' });
       const inviteId = createHash('sha256').update(token).digest('hex');
       const inviteRef = serverDb.collection('groupInvites').doc(inviteId);
+      const joiningUserRef = serverDb.collection('users').doc(uid);
+      const joiningPreferencesRef = joiningUserRef.collection('settings').doc('preferences');
+      const inviteOwnerId = String(chatSnap.get('ownerId') || chatSnap.get('creatorId') || '');
+      const [joiningUser, joiningPreferences, ownerPreferences] = await Promise.all([
+        joiningUserRef.get(),
+        joiningPreferencesRef.get(),
+        inviteOwnerId ? serverDb.collection('users').doc(inviteOwnerId).collection('settings').doc('preferences').get() : Promise.resolve(null),
+      ]);
+      if (!joiningUser.exists || joiningUser.get('isBanned') === true || joiningUser.get('isSuspended') === true || joiningUser.get('isSeedProfile') === true) {
+        return res.status(403).json({ code: 'group_member_restricted', error: 'This account cannot join the group.' });
+      }
+      const joiningPrivacy = joiningPreferences.get('privacy');
+      const joiningMessaging = joiningPreferences.get('messaging');
+      const ownerMessaging = ownerPreferences?.get('messaging');
+      const joiningBlocked = joiningMessaging && typeof joiningMessaging === 'object' ? (joiningMessaging as Record<string, unknown>).blockedUserIds : [];
+      const ownerBlocked = ownerMessaging && typeof ownerMessaging === 'object' ? (ownerMessaging as Record<string, unknown>).blockedUserIds : [];
+      if ((Array.isArray(joiningBlocked) && joiningBlocked.includes(inviteOwnerId))
+        || (Array.isArray(ownerBlocked) && ownerBlocked.includes(uid))
+        || (joiningPrivacy && typeof joiningPrivacy === 'object' && (joiningPrivacy as Record<string, unknown>).allowDms === false)) {
+        return res.status(403).json({ code: 'group_member_privacy', error: 'Your privacy settings prevent you from joining this group.' });
+      }
       const joined = await serverDb.runTransaction(async transaction => {
         const [latest, invite] = await Promise.all([transaction.get(chatRef), transaction.get(inviteRef)]);
         const current = latest.get('participants');
