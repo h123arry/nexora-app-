@@ -1559,7 +1559,7 @@ export default function NewInboxView({
                 type: 'voice', url: uploaded.storagePath,
                 name: `Voice Note (${duration}s)`, duration, contentType: uploaded.contentType, size: uploaded.size
               });
-              if (!sent) { setShowVoiceRecorder(false); return; }
+              if (!sent) throw new Error('The voice note uploaded, but its message could not be saved. Please retry.');
               setShowVoiceRecorder(false);
             } catch (error) {
               if (controller.signal.aborted) {
