@@ -897,7 +897,7 @@ app.post('/api/chat/message-notification', async (req, res) => {
       const batch = serverDb.batch();
       batch.set(notificationRef, {
         id: notificationRef.id, type: 'message_request', category: 'messages', userId: uid,
-        username, actorName, avatar, targetId: chatId, content,
+        username, actorName, avatar, targetId: chatId, content: preview,
         timestamp, isRead: false, priority: 4,
         actionText: 'Review request', actionType: 'open_chat',
       }, { merge: true });
