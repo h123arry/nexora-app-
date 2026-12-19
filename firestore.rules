@@ -57,7 +57,6 @@ service cloud.firestore {
       let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
       let status = chat.get('requestStatus', 'accepted');
       return status == 'accepted'
-        || !chat.keys().hasAny(['requestStatus'])
         || (status == 'pending'
           && chat.get('requesterId', '') == request.auth.uid
           && chat.get('requestMessageId', '') == messageId);
