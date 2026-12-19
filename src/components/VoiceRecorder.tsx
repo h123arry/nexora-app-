@@ -154,7 +154,8 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
       recorder.start(250);
       setIsRecording(true);
       setIsPaused(false);
-      setIsLocked(lockAfterStartRef.current);
+      const lockedAfterPermission = lockAfterStartRef.current;
+      setIsLocked(lockedAfterPermission);
       lockAfterStartRef.current = false;
       startTimer();
       if (navigator.vibrate) navigator.vibrate(25);
@@ -163,7 +164,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
       if (cancelAfterStartRef.current) {
         cancelAfterStartRef.current = false;
         window.setTimeout(() => { if (recorder.state !== 'inactive') discardRecording(); }, 100);
-      } else if (stopAfterStartRef.current || !pointerHeldRef.current) {
+      } else if (!lockedAfterPermission && (stopAfterStartRef.current || !pointerHeldRef.current)) {
         stopAfterStartRef.current = false;
         window.setTimeout(() => { if (recorder.state !== 'inactive') stopAndSend(); }, 300);
       }
