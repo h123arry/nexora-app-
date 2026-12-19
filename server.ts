@@ -13,6 +13,7 @@ import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { setPostLike } from './server/postEngagement';
+import { createPublicPostRepost } from './functions/src/postReposts';
 import { setPublicPostCommentReplyLike } from './server/postCommentReactions';
 import { setCreatorFollowStateForUser, SocialFollowError } from './server/socialFollow';
 import { evaluateProfileIdentityCooldown } from './server/profileIdentityPolicy';
@@ -1526,6 +1527,54 @@ async function requireFirebaseUser(req: express.Request, res: express.Response, 
   res.locals.userClaims = decoded;
   return next();
 }
+
+const postRepostHttpLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
+  message: { code: 'post_repost_rate_limited', error: 'You are reposting too quickly. Please wait a moment.' },
+});
+
+app.post('/api/social/post-repost', requireFirebaseUser, postRepostHttpLimiter, async (req, res) => {
+  const uid = res.locals.userId;
+  const postId = typeof req.body?.postId === 'string' ? req.body.postId.trim() : '';
+  const quoteText = typeof req.body?.quoteText === 'string' ? req.body.quoteText : undefined;
+  if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
+    return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to repost.' });
+  }
+  if (!postId || postId.length > 150 || postId.includes('/')) {
+    return res.status(400).json({ code: 'invalid_post_id', error: 'A valid post ID is required.' });
+  }
+  if (quoteText !== undefined && (quoteText.trim().length > 500)) {
+    return res.status(400).json({ code: 'invalid_quote_text', error: 'Quote text cannot exceed 500 characters.' });
+  }
+  try {
+    const result = await createPublicPostRepost(serverDb, uid, postId, quoteText);
+    return res.status(200).json(result);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (isResourceExhaustedError(error)) {
+      return res.status(429).json({ code: 'database_resource_exhausted', error: 'NEXORA is temporarily busy. Please try again shortly.' });
+    }
+    if (message === 'This public post is unavailable.') {
+      return res.status(404).json({ code: 'post_unavailable', error: message });
+    }
+    if (message.includes('Invalid') || message.includes('Quote text')) {
+      return res.status(400).json({ code: 'invalid_repost_request', error: message });
+    }
+    if (message.includes('public profile')) {
+      return res.status(409).json({ code: 'profile_required', error: message });
+    }
+    console.error('[SocialPostRepost] Repost/quote transaction failed.', {
+      uid,
+      postId,
+      code: (error as { code?: string } | null)?.code || 'unknown',
+    });
+    return res.status(503).json({ code: 'post_repost_unavailable', error: 'The post could not be reposted. Please retry.' });
+  }
+});
 
 async function allowFollowMutation(uid: string): Promise<boolean> {
   const windowMs = 60_000;
