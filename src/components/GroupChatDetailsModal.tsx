@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check } from 'lucide-react';
+import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus } from 'lucide-react';
 import type { Chat, User } from '../types';
+import { uploadMediaFile } from '../services/firebase/storageService';
 import {
   addGroupMembers, getGroupChatDetails, leaveGroupChat, removeGroupMember,
   setGroupAdmin, updateGroupChat, type GroupChatDetails,
@@ -26,6 +27,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [showAddMembers, setShowAddMembers] = useState(false);
+  const [groupPhotoFile, setGroupPhotoFile] = useState<File | null>(null);
 
   const refresh = async () => {
     setLoading(true);
@@ -35,7 +37,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
       setDetails(next);
       setName(next.name);
       setDescription(next.description);
-      onUpdated({ partnerName: next.name, partnerBio: next.description, membersCount: next.members.length, adminsCount: next.adminIds.length });
+      onUpdated({ partnerName: next.name, partnerBio: next.description, groupPhotoUrl: next.groupPhotoUrl, partnerAvatar: next.groupPhotoUrl || chat.partnerAvatar, membersCount: next.members.length, adminsCount: next.adminIds.length });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Group details could not be loaded.');
     } finally { setLoading(false); }
@@ -49,7 +51,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const candidates = useMemo(() => creators.filter(user =>
     user.id !== currentUserId && !memberIds.has(user.id)
     && (!search.trim() || user.name.toLowerCase().includes(search.toLowerCase()) || user.username.toLowerCase().includes(search.toLowerCase()))
-  ).slice(0, 40), [creators, currentUserId, memberIds, search]);
+  ), [creators, currentUserId, memberIds, search]);
 
   const run = async (action: () => Promise<unknown>) => {
     if (busy) return;
@@ -60,8 +62,14 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   };
 
   const saveDetails = () => void run(async () => {
-    const next = await updateGroupChat(chat.id, name.trim(), description.trim());
-    onUpdated({ partnerName: next.name, partnerBio: next.description });
+    let groupPhotoUrl = details?.groupPhotoUrl || chat.groupPhotoUrl || '';
+    if (groupPhotoFile) {
+      const uploaded = await uploadMediaFile({ file: groupPhotoFile, userId: currentUserId, fileName: `group-${chat.id}-photo` });
+      groupPhotoUrl = uploaded.downloadUrl;
+    }
+    const next = await updateGroupChat(chat.id, name.trim(), description.trim(), groupPhotoUrl);
+    setGroupPhotoFile(null);
+    onUpdated({ partnerName: next.name, partnerBio: next.description, groupPhotoUrl: next.groupPhotoUrl, partnerAvatar: next.groupPhotoUrl || chat.partnerAvatar });
     setEditing(false);
   });
 
@@ -91,7 +99,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         </div>
         <div className="relative mt-5 flex items-center gap-3">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-violet-200/20 bg-violet-500/15 text-xl font-black text-violet-100">
-            {chat.groupBanner ? <img src={chat.groupBanner} alt="" className="h-full w-full object-cover" /> : (details?.name || chat.partnerName).trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()}
+            {(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar || chat.groupBanner) ? <img src={details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar || chat.groupBanner} alt="Group photo" className="h-full w-full object-cover" /> : (details?.name || chat.partnerName).trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
             <h2 id="group-details-title" className="truncate text-lg font-black text-white">{details?.name || chat.partnerName}</h2>
@@ -102,6 +110,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         {editing && <div className="relative mt-4 space-y-2">
           <input value={name} onChange={event => setName(event.target.value)} maxLength={80} aria-label="Group name" className="nx-field w-full px-3 py-2 text-sm" placeholder="Group name" />
           <textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={500} rows={2} aria-label="Group description" className="nx-field w-full px-3 py-2 text-xs" placeholder="Group description" />
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-zinc-300"><ImagePlus className="h-4 w-4 text-violet-300" />{groupPhotoFile ? groupPhotoFile.name : 'Choose group photo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="sr-only" onChange={event => setGroupPhotoFile(event.target.files?.[0] || null)} /></label>
           <button type="button" disabled={busy || name.trim().length < 2} onClick={saveDetails} className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save changes'}</button>
         </div>}
       </header>
@@ -114,14 +123,14 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         {showAddMembers && isAdmin && <div className="mb-4 rounded-2xl border border-violet-300/15 bg-violet-500/[0.05] p-3">
           <div className="relative mb-2"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" /><input value={search} onChange={event => setSearch(event.target.value)} className="nx-field w-full py-2 pl-9 pr-3 text-xs" placeholder="Find people to add" /></div>
           <div className="max-h-36 space-y-1 overflow-y-auto">
-            {candidates.map(user => <button type="button" key={user.id} onClick={() => setSelected(old => old.includes(user.id) ? old.filter(id => id !== user.id) : old.length < 49 ? [...old, user.id] : old)} className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-white/5">
+            {candidates.map(user => <button type="button" key={user.id} onClick={() => setSelected(old => old.includes(user.id) ? old.filter(id => id !== user.id) : old.length < 100 ? [...old, user.id] : old)} className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-white/5">
               <img src={user.avatar || ''} alt="" className="h-8 w-8 rounded-full bg-white/10 object-cover" />
               <span className="min-w-0 flex-1"><span className="block truncate text-xs text-white">{user.name}</span><span className="block truncate text-[10px] text-zinc-500">@{user.username}</span></span>
               <span className={selected.includes(user.id) ? 'text-violet-300' : 'text-zinc-600'}><Check className="h-4 w-4" /></span>
             </button>)}
             {candidates.length === 0 && <p className="py-3 text-center text-xs text-zinc-500">No other people found.</p>}
           </div>
-          <div className="mt-2 flex items-center justify-between"><span className="text-[10px] text-zinc-400">{selected.length} selected</span><button type="button" disabled={busy || !selected.length} onClick={addSelected} className="rounded-lg bg-violet-600 px-3 py-2 text-[11px] font-bold text-white disabled:opacity-40">Add to group</button></div>
+          <div className="mt-2 flex items-center justify-between"><span className="text-[10px] text-zinc-400">{selected.length}/100 selected</span><button type="button" disabled={busy || !selected.length} onClick={addSelected} className="rounded-lg bg-violet-600 px-3 py-2 text-[11px] font-bold text-white disabled:opacity-40">Add to group</button></div>
         </div>}
         {loading ? <div className="flex items-center justify-center gap-2 py-10 text-xs text-zinc-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading members…</div> : <div className="space-y-1">
           {(details?.members || []).map(member => <div key={member.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.035]">
