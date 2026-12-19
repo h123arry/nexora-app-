@@ -315,6 +315,7 @@ export interface Chat {
   /** Direct-message request lifecycle. Missing status denotes a legacy accepted conversation. */
   requestStatus?: 'pending' | 'accepted' | 'declined' | 'blocked';
   requesterId?: string;
+  requestMessageId?: string;
 }
 
 export interface Notification {
