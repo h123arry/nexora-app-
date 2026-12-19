@@ -30,12 +30,19 @@ test('maps group conversations without exposing a participant as the group title
     isGroup: true,
     name: 'Design Circle',
     groupBanner: 'banner.png',
+    ownerId: 'a',
+    admins: ['a', 'b'],
+    groupDescription: 'A focused design community.',
     lastTimestamp: { toDate: () => new Date('2026-11-04T19:00:00.000Z') },
   }, 'a', [user('b', 'B'), user('c', 'C')]);
   assert.ok(mapped);
   assert.equal(mapped.isGroup, true);
   assert.equal(mapped.partnerName, 'Design Circle');
   assert.equal(mapped.partnerAvatar, 'banner.png');
+  assert.deepEqual(mapped.participants, ['a', 'b', 'c']);
+  assert.deepEqual(mapped.admins, ['a', 'b']);
+  assert.equal(mapped.ownerId, 'a');
+  assert.equal(mapped.groupDescription, 'A focused design community.');
   assert.equal(mapped.lastTimestamp, '2026-11-04T19:00:00.000Z');
 });
 
