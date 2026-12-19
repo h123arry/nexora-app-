@@ -562,6 +562,97 @@ app.post('/api/admin/identity-verification/manual', async (req, res) => {
   }
 });
 
+const postViewHttpLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 180,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
+});
+
+app.use('/api/social/post-view', requireFirebaseUser, postViewHttpLimiter);
+app.post('/api/social/post-view', async (req, res) => {
+  const uid = res.locals.userId;
+  const { postId, kind, visibleSeconds } = req.body || {};
+  if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
+    return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to record a view.' });
+  }
+  if (typeof postId !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(postId)
+    || !['video', 'text'].includes(kind)
+    || (kind === 'text' && (typeof visibleSeconds !== 'number' || !Number.isFinite(visibleSeconds) || visibleSeconds < 0 || visibleSeconds > 60))) {
+    return res.status(400).json({ code: 'invalid_post_view', error: 'A valid post view is required.' });
+  }
+
+  const day = new Date().toISOString().slice(0, 10);
+  const postRef = serverDb.collection('posts').doc(postId);
+  const markerCollection = kind === 'video' ? 'postVideoViewers' : 'postTextViewers';
+  const markerId = createHash('sha256').update(postId + ':' + uid).digest('hex').slice(0, 40);
+  const markerRef = serverDb.collection(markerCollection).doc(markerId);
+  const dailyRef = postRef.collection('viewDaily').doc(day);
+
+  try {
+    const result = await serverDb.runTransaction(async tx => {
+      const [postSnap, markerSnap] = await Promise.all([tx.get(postRef), tx.get(markerRef)]);
+      if (!postSnap.exists) return { unavailable: true as const };
+      const post = postSnap.data() || {};
+      const creatorId = typeof post.userId === 'string' ? post.userId
+        : typeof post.authorId === 'string' ? post.authorId : '';
+      const isVideo = Boolean(post.videoUrl) || post.mediaType === 'video' || post.type === 'video';
+      const eligible = Boolean(creatorId) && post.audience === 'public'
+        && post.isArchived !== true && post.isDraft !== true
+        && (kind === 'video'
+          ? isVideo
+          : !isVideo && post.mediaType !== 'audio' && !post.voiceAudioUrl
+            && post.isVoice !== true && !post.opportunityType && post.isBroadcastPost !== true);
+      if (!eligible) return { unavailable: true as const };
+
+      const [viewerSnap, creatorSnap] = await Promise.all([
+        tx.get(serverDb.collection('users').doc(uid)),
+        tx.get(serverDb.collection('users').doc(creatorId)),
+      ]);
+      const viewerBlocks = viewerSnap.get('messaging')?.blockedUserIds;
+      const creatorBlocks = creatorSnap.get('messaging')?.blockedUserIds;
+      if ((Array.isArray(viewerBlocks) && viewerBlocks.includes(creatorId))
+        || (Array.isArray(creatorBlocks) && creatorBlocks.includes(uid))) {
+        return { unavailable: true as const };
+      }
+
+      const currentViews = Number.isSafeInteger(post.views) && post.views >= 0 ? post.views : 0;
+      if (markerSnap.exists && markerSnap.get('lastCountedDay') === day) {
+        return { counted: false, views: currentViews };
+      }
+      const dailySnap = await tx.get(dailyRef);
+      tx.set(markerRef, {
+        postId, creatorId, viewerHash: createHash('sha256').update(uid).digest('hex').slice(0, 40),
+        lastCountedDay: day, lastCountedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      tx.update(postRef, { views: currentViews + 1, viewsUpdatedAt: FieldValue.serverTimestamp() });
+      if (dailySnap.exists) {
+        tx.update(dailyRef, {
+          views: FieldValue.increment(1), uniqueViewers: FieldValue.increment(1),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      } else {
+        tx.create(dailyRef, {
+          postId, creatorId, day, views: 1, uniqueViewers: 1,
+          createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return { counted: true, views: currentViews + 1, day };
+    });
+    if ('unavailable' in result) return res.status(404).json({ code: 'post_unavailable', error: 'This public post is unavailable.' });
+    return res.status(200).json(result);
+  } catch (error) {
+    if (isResourceExhaustedError(error)) {
+      return res.status(503).json({ code: 'database_rate_limited', error: 'NEXORA view counts are temporarily busy. Please retry.' });
+    }
+    console.error('[PostView] View could not be recorded.', {
+      postId, kind, uid, code: (error as { code?: string } | null)?.code || 'unknown',
+    });
+    return res.status(503).json({ code: 'post_view_unavailable', error: 'NEXORA could not record this view right now.' });
+  }
+});
+
 app.use('/api/social/follow-state', requireFirebaseUser, socialFollowHttpLimiter);
 app.post('/api/social/follow-state', async (req, res) => {
   const uid = res.locals.userId;
