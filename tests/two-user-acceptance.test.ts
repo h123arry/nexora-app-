@@ -25,7 +25,7 @@ const { AuthService } = await import('../src/services/firebase/authService.ts');
 const { serializeOutgoingMessage } = await import('../src/utils/messageSerialization.ts');
 const { initializeTestEnvironment } = await import('@firebase/rules-unit-testing');
 const adminTestEnvironment = await initializeTestEnvironment({
-  projectId: process.env.GCLOUD_PROJECT || 'demo-nexora-auth',
+  projectId: String(auth.app.options.projectId || process.env.GCLOUD_PROJECT || 'demo-nexora-auth'),
 });
 
 const testPassword = 'Nexora-Two-User-Test-42!';
