@@ -298,6 +298,11 @@ export interface Chat {
   unreadCount: number;
   // Upgraded Groups System properties
   isGroup?: boolean;
+  /** Participant and administrator IDs are supplied by the trusted group directory. */
+  participants?: string[];
+  admins?: string[];
+  ownerId?: string;
+  groupDescription?: string;
   groupBanner?: string;
   groupCategory?: string;
   groupPrivacy?: 'public' | 'private' | 'invite';
