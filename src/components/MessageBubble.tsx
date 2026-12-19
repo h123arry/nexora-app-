@@ -17,6 +17,7 @@ interface MessageBubbleProps {
   onViewProfile?: () => void;
   onReply: (msg: ExtendedMessage) => void;
   onRetry?: (msg: ExtendedMessage) => void;
+  onCancelUpload?: (msg: ExtendedMessage) => void;
   onReact: (msgId: string, emoji: string) => void;
   onDelete: (msgId: string, forEveryone: boolean) => void;
   onEdit: (msg: ExtendedMessage) => void;
@@ -56,6 +57,7 @@ export default function MessageBubble({
   onViewProfile,
   onReply,
   onRetry,
+  onCancelUpload,
   onReact,
   onDelete,
   onEdit,
@@ -197,7 +199,8 @@ export default function MessageBubble({
   };
 
   const isVoice = message.customMediaType === 'voice' || !!message.voiceDuration;
-  const isFullBleedMedia = Boolean(message.mediaStoragePath && (message.mediaType === 'image' || message.mediaType === 'video'));
+  const isUploadingAttachment = message.customMediaType === 'uploading_attachment';
+  const isFullBleedMedia = Boolean(isUploadingAttachment || (message.mediaStoragePath && (message.mediaType === 'image' || message.mediaType === 'video')));
   const voiceStoragePath = message.voiceAudioUrl || message.videoUrl || message.mediaStoragePath || '';
 
   return (
@@ -366,8 +369,34 @@ export default function MessageBubble({
               </div>
             )}
 
-            {/* Content - Handle Voice */}
-            {isVoice ? (
+            {/* Media is placed in the message stream immediately. Upload controls stay on the media itself. */}
+            {isUploadingAttachment ? (
+              <div className="relative mb-1 w-full min-w-[220px] max-w-[min(72vw,420px)] overflow-hidden bg-transparent">
+                {message.customMediaData?.uploadPreviewUrl && message.customMediaData?.uploadType === 'image' ? (
+                  <img src={message.customMediaData.uploadPreviewUrl} alt={message.fileName || 'Photo being sent'} className="block max-h-[520px] w-full object-contain opacity-90" />
+                ) : message.customMediaData?.uploadPreviewUrl && message.customMediaData?.uploadType === 'video' ? (
+                  <video src={message.customMediaData.uploadPreviewUrl} muted playsInline preload="metadata" className="block max-h-[520px] w-full object-contain opacity-90" />
+                ) : (
+                  <div className="flex min-h-24 items-center gap-3 px-3 py-3 text-xs text-white/80">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10">{message.customMediaData?.uploadType === 'audio' ? '♫' : '↗'}</span>
+                    <span className="min-w-0 flex-1 truncate">{message.fileName || 'Attachment'}</span>
+                  </div>
+                )}
+                <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                  <div className="relative flex h-[76px] w-[76px] items-center justify-center rounded-full bg-black/65 shadow-xl backdrop-blur-sm">
+                    <svg viewBox="0 0 76 76" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+                      <circle cx="38" cy="38" r="33" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="3" />
+                      <circle cx="38" cy="38" r="33" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeDasharray={207.35} strokeDashoffset={207.35 * (1 - Math.max(0, Math.min(100, Number(message.customMediaData?.uploadProgress) || 0)) / 100)} />
+                    </svg>
+                    <button type="button" onClick={() => onCancelUpload?.(message)} aria-label="Cancel upload" className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15">
+                      <X className="h-5 w-5" />
+                    </button>
+                    <span className="absolute -bottom-6 whitespace-nowrap text-[10px] font-semibold tabular-nums text-white">{Math.max(0, Math.min(100, Number(message.customMediaData?.uploadProgress) || 0))}%</span>
+                  </div>
+                </div>
+                {message.customMediaData?.uploadError && <p role="status" className="px-1 pt-2 text-[10px] text-rose-300">{message.customMediaData.uploadError}</p>}
+              </div>
+            ) : isVoice ? (
               voiceStoragePath ? (
                 <div className="min-w-[240px] max-w-[320px] rounded-xl border border-white/10 bg-black/25 p-2">
                   <p className="mb-1 text-[10px] font-medium text-[var(--nx-muted)]">Voice message{message.voiceDuration ? ` · ${message.voiceDuration}` : ''}</p>
