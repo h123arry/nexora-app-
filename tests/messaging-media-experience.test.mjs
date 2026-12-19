@@ -12,6 +12,7 @@ test('mobile voice recording uses hold, slide-to-cancel, slide-to-lock and relea
   assert.match(source, /dx < -78/);
   assert.match(source, /dy < -78/);
   assert.match(source, /cancelAfterStartRef/);
+  assert.match(source, /startingRef/);
   assert.match(source, /lockAfterStartRef/);
   assert.match(source, /recorder\.start\(250\)/);
   assert.match(source, /recordedBlob/);
