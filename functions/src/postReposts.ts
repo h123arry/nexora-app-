@@ -65,6 +65,7 @@ export async function createPublicPostRepost(
     }
     const sourceData = source.data() || {};
     const currentShares = Number.isSafeInteger(sourceData.shares) && sourceData.shares >= 0 ? sourceData.shares : 0;
+    const currentQuoteCount = Number.isSafeInteger(sourceData.quoteCount) && sourceData.quoteCount >= 0 ? sourceData.quoteCount : 0;
     const legacyQuoteId = quoteText && legacyQuoteMarker?.exists ? String(legacyQuoteMarker.get('repostPostId') || '') : '';
     const legacyQuotePost = legacyQuoteId ? await transaction.get(db.collection('posts').doc(legacyQuoteId)) : null;
     if (legacyQuotePost?.exists && legacyQuotePost.get('isQuoteRepost') === true) {
