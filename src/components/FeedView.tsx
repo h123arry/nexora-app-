@@ -468,6 +468,13 @@ export default function FeedView({
   const [replyErrors, setReplyErrors] = useState<Record<string, string>>({});
   const [submittingReplies, setSubmittingReplies] = useState<Record<string, boolean>>({});
   const [activeReplyFieldId, setActiveReplyFieldId] = useState<string | null>(null);
+  const [commentActionTargetId, setCommentActionTargetId] = useState<string | null>(null);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editCommentDraft, setEditCommentDraft] = useState('');
+  const [savingCommentEdit, setSavingCommentEdit] = useState(false);
+  const commentLongPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const commentLongPressTriggeredRef = useRef(false);
+
   const [expandedCommentReplyIds, setExpandedCommentReplyIds] = useState<Record<string, boolean>>({});
   const [replySparkStates, setReplySparkStates] = useState<Record<string, { liked: boolean; likes: number; pending: boolean }>>({});
   const [replySparkLoadingPostId, setReplySparkLoadingPostId] = useState<string | null>(null);
@@ -2697,7 +2704,7 @@ export default function FeedView({
                       {/* Header of Comments drawer */}
                       <div className="flex items-center justify-between pb-3 border-b border-white/5 mb-3 shrink-0">
                         <span className="text-[10px] font-mono tracking-widest text-violet-400 font-extrabold uppercase flex items-center gap-1.5">
-                          💬 Comments ({post.comments.length})
+                          💬 Comments ({post.comments.reduce((total, item) => total + 1 + (item.replies?.length || 0), 0)})
                         </span>
                         <button
                           onClick={() => setActiveCommentsPostId(null)}
@@ -2715,7 +2722,36 @@ export default function FeedView({
                           </p>
                         )}
                         {post.comments.map((c, commentIndex) => (
-                          <div key={c.id} className="py-3 border-b border-white/8 space-y-2.5">
+                          <div
+                            key={c.id}
+                            className="relative py-3 border-b border-white/8 space-y-2.5 select-text"
+                            onContextMenu={event => {
+                              if (c.userId !== currentUser.id && post.userId !== currentUser.id) return;
+                              event.preventDefault();
+                              setCommentActionTargetId(c.id);
+                            }}
+                            onPointerDown={() => {
+                              if (c.userId !== currentUser.id && post.userId !== currentUser.id) return;
+                              commentLongPressTriggeredRef.current = false;
+                              if (commentLongPressTimerRef.current) clearTimeout(commentLongPressTimerRef.current);
+                              commentLongPressTimerRef.current = setTimeout(() => {
+                                commentLongPressTriggeredRef.current = true;
+                                setCommentActionTargetId(c.id);
+                              }, 550);
+                            }}
+                            onPointerUp={() => {
+                              if (commentLongPressTimerRef.current) clearTimeout(commentLongPressTimerRef.current);
+                              commentLongPressTimerRef.current = null;
+                            }}
+                            onPointerLeave={() => {
+                              if (commentLongPressTimerRef.current) clearTimeout(commentLongPressTimerRef.current);
+                              commentLongPressTimerRef.current = null;
+                            }}
+                            onPointerCancel={() => {
+                              if (commentLongPressTimerRef.current) clearTimeout(commentLongPressTimerRef.current);
+                              commentLongPressTimerRef.current = null;
+                            }}
+                          >
                             <div className="flex items-start justify-between gap-2 text-xs">
                               <button type="button" onClick={() => onViewProfile?.(c.userId || c.username)} aria-label={`View @${c.username}'s profile`} className="flex min-h-11 items-center gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-2">
                                 <img src={normalizeMediaDeliveryUrl(c.avatar)} alt="" className="w-7 h-7 rounded-lg object-cover" />
@@ -2733,23 +2769,59 @@ export default function FeedView({
                                   <Zap className="w-3 h-3 fill-current" />
                                   <span>{c.likes}</span>
                                 </button>
-                                {(c.username === currentUser.username || post.userId === currentUser.id) && (
-                                  <button
-                                    onClick={() => {
-                                      if (confirm('Delete this comment?')) {
-                                        window.dispatchEvent(new CustomEvent('nexora-delete-comment', { detail: { postId: post.id, commentId: c.id } }));
-                                      }
-                                    }}
-                                    className="p-1 text-red-400 hover:text-red-300 transition-colors rounded-md hover:bg-white/5 cursor-pointer animate-fade-in"
-                                    title="Delete comment"
-                                  >
-                                    <Trash className="w-3 h-3" />
-                                  </button>
-                                )}
+
                               </div>
                             </div>
                             
-                            <p className="text-xs text-slate-200 pl-9 font-sans">{c.content}</p>
+                            {editingCommentId === c.id ? (
+                              <div className="pl-9 flex flex-col gap-2">
+                                <textarea
+                                  aria-label="Edit comment"
+                                  value={editCommentDraft}
+                                  maxLength={500}
+                                  rows={2}
+                                  onChange={event => setEditCommentDraft(event.target.value)}
+                                  className="w-full resize-y rounded-xl border border-violet-400/30 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-violet-300"
+                                />
+                                <div className="flex items-center justify-end gap-2">
+                                  <button type="button" onClick={() => { setEditingCommentId(null); setEditCommentDraft(''); }} className="rounded-lg px-3 py-1.5 text-[11px] text-slate-400">Cancel</button>
+                                  <button
+                                    type="button"
+                                    disabled={savingCommentEdit || !editCommentDraft.trim() || editCommentDraft.trim() === c.content}
+                                    onClick={() => {
+                                      const nextContent = editCommentDraft.trim();
+                                      if (!nextContent) return;
+                                      setSavingCommentEdit(true);
+                                      window.dispatchEvent(new CustomEvent('nexora-edit-comment', { detail: { postId: post.id, commentId: c.id, content: nextContent } }));
+                                      setEditingCommentId(null);
+                                      setEditCommentDraft('');
+                                      setSavingCommentEdit(false);
+                                    }}
+                                    className="rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+                                  >Save edit</button>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-xs text-slate-200 pl-9 font-sans">{c.content}</p>
+                            )}
+                            {commentActionTargetId === c.id && (c.userId === currentUser.id || post.userId === currentUser.id) && (
+                              <div className="ml-9 mt-1 flex w-fit items-center gap-1 rounded-xl border border-white/10 bg-[#171326] p-1 shadow-xl" role="menu" aria-label="Comment actions">
+                                {c.userId === currentUser.id && (
+                                  <button type="button" role="menuitem" onClick={() => { setEditingCommentId(c.id); setEditCommentDraft(c.content); setCommentActionTargetId(null); }} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] text-violet-200 hover:bg-white/10">
+                                    <Edit2 className="h-3.5 w-3.5" /> Edit
+                                  </button>
+                                )}
+                                <button type="button" role="menuitem" onClick={() => {
+                                  setCommentActionTargetId(null);
+                                  if (confirm('Delete this comment and its replies?')) {
+                                    window.dispatchEvent(new CustomEvent('nexora-delete-comment', { detail: { postId: post.id, commentId: c.id } }));
+                                  }
+                                }} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] text-red-300 hover:bg-red-500/10">
+                                  <Trash className="h-3.5 w-3.5" /> Delete
+                                </button>
+                                <button type="button" aria-label="Close comment actions" onClick={() => setCommentActionTargetId(null)} className="rounded-lg px-2 py-2 text-[11px] text-slate-500 hover:bg-white/10">×</button>
+                              </div>
+                            )}
 
                             {/* Standard Threaded/Nested Replies */}
                             {c.replies && c.replies.length > 0 && (
