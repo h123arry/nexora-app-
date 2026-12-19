@@ -1551,7 +1551,8 @@ service cloud.firestore {
             get(/databases/$(database)/documents/chats/$(chatId)).data.get('requestStatus', 'accepted') == 'accepted'
             || !get(/databases/$(database)/documents/chats/$(chatId)).data.keys().hasAny(['requestStatus'])
             || (get(/databases/$(database)/documents/chats/$(chatId)).data.get('requestStatus', '') == 'pending'
-              && get(/databases/$(database)/documents/chats/$(chatId)).data.get('requesterId', '') == request.auth.uid)
+              && get(/databases/$(database)/documents/chats/$(chatId)).data.get('requesterId', '') == request.auth.uid
+              && get(/databases/$(database)/documents/chats/$(chatId)).data.get('requestMessageId', '') == messageId)
           )
           && validMessageCreate(chatId, messageId);
         function validGroupReceiptUpdate() {
