@@ -28,6 +28,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [name, setName] = useState(chat.partnerName);
   const [description, setDescription] = useState(chat.partnerBio || '');
   const [search, setSearch] = useState('');
+  const [memberSearch, setMemberSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [showAddMembers, setShowAddMembers] = useState(false);
   const [groupPhotoFile, setGroupPhotoFile] = useState<File | null>(null);
@@ -70,6 +71,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const isAdmin = Boolean(details?.adminIds.includes(currentUserId) || details?.ownerId === currentUserId);
   const isOwner = details?.ownerId === currentUserId;
   const memberIds = useMemo(() => new Set(details?.members.map(member => member.id) || []), [details]);
+  const visibleMembers = useMemo(() => (details?.members || []).filter(member => !memberSearch.trim() || member.name.toLowerCase().includes(memberSearch.toLowerCase()) || member.username.toLowerCase().includes(memberSearch.toLowerCase())), [details?.members, memberSearch]);
   const candidates = useMemo(() => creators.filter(user =>
     user.id !== currentUserId && !memberIds.has(user.id)
     && (!search.trim() || user.name.toLowerCase().includes(search.toLowerCase()) || user.username.toLowerCase().includes(search.toLowerCase()))
@@ -148,7 +150,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         </section>
         {details?.description && !editing && <p className="mb-4 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5 text-xs leading-relaxed text-zinc-300">{details.description}</p>}
         <div className="mb-3 flex items-center justify-between gap-3">
-          <div><h3 className="text-sm font-bold text-white">Members</h3><p className="text-[10px] text-zinc-500">People in this conversation</p></div>
+          <div><h3 className="text-sm font-bold text-white">Members</h3><p className="text-[10px] text-zinc-500">Showing {details?.members.length || 0} of {details?.membersCount ?? details?.members.length ?? 0} members</p></div>
           {isAdmin && <button type="button" onClick={() => setShowAddMembers(value => !value)} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-[11px] font-semibold text-violet-200"><UserPlus className="h-3.5 w-3.5" /> Add people</button>}
         </div>
         {showAddMembers && isAdmin && <div className="mb-4 rounded-2xl border border-violet-300/15 bg-violet-500/[0.05] p-3">
@@ -163,8 +165,9 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           </div>
           <div className="mt-2 flex items-center justify-between"><span className="text-[10px] text-zinc-400">{selected.length}/100 selected</span><button type="button" disabled={busy || !selected.length} onClick={addSelected} className="rounded-lg bg-violet-600 px-3 py-2 text-[11px] font-bold text-white disabled:opacity-40">Add to group</button></div>
         </div>}
+        {!loading && (details?.members.length || 0) > 0 && <div className="relative mb-2"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" /><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} className="nx-field w-full py-2 pl-9 pr-3 text-xs" placeholder="Search loaded members" aria-label="Search loaded group members" /></div>}
         {loading ? <div className="flex items-center justify-center gap-2 py-10 text-xs text-zinc-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading members…</div> : <div className="space-y-1">
-          {(details?.members || []).map(member => <div key={member.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.035]">
+          {visibleMembers.map(member => <div key={member.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.035]">
             <img src={member.avatar || ''} alt="" className="h-10 w-10 rounded-full border border-white/10 bg-white/5 object-cover" />
             <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><button type="button" onClick={() => { onClose(); onViewProfile?.(member.id); }} className="truncate text-left text-xs font-semibold text-white hover:text-violet-200 focus-visible:outline-none focus-visible:underline">{member.name}</button>{member.isOwner && <Crown className="h-3 w-3 text-amber-300" />}{member.isAdmin && !member.isOwner && <ShieldCheck className="h-3 w-3 text-violet-300" />}{member.id === currentUserId && <span className="text-[9px] text-zinc-500">(you)</span>}</div><span className="text-[10px] text-zinc-500">@{member.username}</span></div>
             {isAdmin && member.id !== currentUserId && !member.isOwner && <div className="flex items-center gap-1">
@@ -173,7 +176,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
             </div>}
           </div>)}
         </div>}
-        {nextMemberCursor !== null && !loading && <button type="button" onClick={loadMoreMembers} disabled={loadingMoreMembers} className="mt-3 w-full rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2.5 text-xs font-semibold text-zinc-300 hover:bg-white/[0.07] disabled:opacity-50">{loadingMoreMembers ? 'Loading members…' : 'Load more members'}</button>}
+        {nextMemberCursor !== null && !loading && <button type="button" onClick={loadMoreMembers} disabled={loadingMoreMembers} className="mt-3 w-full rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2.5 text-xs font-semibold text-zinc-300 hover:bg-white/[0.07] disabled:opacity-50">{loadingMoreMembers ? 'Loading members…' : `Show more members · ${Math.max(0, (details?.membersCount || 0) - (details?.members.length || 0))} remaining`}</button>}
         {error && <p role="alert" className="mt-3 rounded-xl border border-rose-400/15 bg-rose-500/[0.06] p-3 text-xs text-rose-200">{error}</p>}
       </div>
       <footer className="flex items-center justify-between border-t border-white/10 bg-black/20 px-4 py-3">
