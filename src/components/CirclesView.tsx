@@ -27,10 +27,12 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
   const [circles, setCircles] = useState<Circle[]>([]);
   const [isLoadingCircles, setIsLoadingCircles] = useState(true);
   const [circlesError, setCirclesError] = useState<string | null>(null);
+  const [circlesReloadKey, setCirclesReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setIsLoadingCircles(true);
+    setCirclesError(null);
     CommunityService.listPublicCommunities(currentUser.id)
       .then(items => {
         if (!cancelled) {
@@ -46,7 +48,7 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
         if (!cancelled) setIsLoadingCircles(false);
       });
     return () => { cancelled = true; };
-  }, [currentUser.id]);
+  }, [currentUser.id, circlesReloadKey]);
   
   // Circle Builder States
   const [promptInput, setPromptInput] = useState('');
@@ -295,7 +297,7 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
             onClick={() => setActiveFilter('all')}
             className={`px-4 py-2 text-xs font-mono font-bold border-b-2 transition-all cursor-pointer ${
               activeFilter === 'all' 
-                ? 'border-pink-500 text-pink-400' 
+                ? 'border-violet-400 text-white' 
                 : 'border-transparent text-violet-300/60 hover:text-white'
             }`}
           >
@@ -305,7 +307,7 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
             onClick={() => setActiveFilter('joined')}
             className={`px-4 py-2 text-xs font-mono font-bold border-b-2 transition-all cursor-pointer ${
               activeFilter === 'joined' 
-                ? 'border-pink-500 text-pink-400' 
+                ? 'border-violet-400 text-white' 
                 : 'border-transparent text-violet-300/60 hover:text-white'
             }`}
           >
@@ -315,7 +317,7 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
             onClick={() => setActiveFilter('explore')}
             className={`px-4 py-2 text-xs font-mono font-bold border-b-2 transition-all cursor-pointer ${
               activeFilter === 'explore' 
-                ? 'border-pink-500 text-pink-400' 
+                ? 'border-violet-400 text-white' 
                 : 'border-transparent text-violet-300/60 hover:text-white'
             }`}
           >
@@ -329,7 +331,28 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
       </div>
 
       {/* Circles/Communities Grid */}
-      {filteredCircles.length === 0 ? (
+      {circlesError ? (
+        <div role="alert" className="rounded-2xl border border-rose-400/15 bg-rose-400/[0.035] px-5 py-8 text-center">
+          <p className="text-sm font-semibold text-white">Circles couldn't load</p>
+          <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-white/55">{circlesError}</p>
+          <button type="button" onClick={() => setCirclesReloadKey(value => value + 1)} disabled={isLoadingCircles} className="mt-4 rounded-full border border-white/10 px-4 py-2 text-xs font-semibold text-violet-200 transition-colors hover:bg-white/[0.04] disabled:opacity-50">
+            {isLoadingCircles ? 'Trying again…' : 'Try again'}
+          </button>
+        </div>
+      ) : isLoadingCircles ? (
+        <div role="status" aria-label="Loading Circles" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {[0, 1, 2, 3].map(item => (
+            <div key={item} className="overflow-hidden rounded-2xl border border-white/[0.06]">
+              <div className="h-28 animate-pulse bg-white/[0.045]" />
+              <div className="space-y-3 p-4">
+                <div className="h-3 w-2/5 animate-pulse rounded bg-white/[0.06]" />
+                <div className="h-4 w-3/4 animate-pulse rounded bg-white/[0.06]" />
+                <div className="h-3 w-full animate-pulse rounded bg-white/[0.04]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filteredCircles.length === 0 ? (
         <div className="p-8 rounded-3xl bg-[#0b0918] border border-white/10 text-center py-12 space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-violet-600/20 border border-white/10 flex items-center justify-center mx-auto text-violet-400">
             <Users className="w-6 h-6" />
