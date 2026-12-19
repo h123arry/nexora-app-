@@ -1412,7 +1412,7 @@ export default function NewInboxView({
           creators={creators}
           onClose={() => setShowGroupDetails(false)}
           onUpdated={patch => {
-            setChats(previous => previous.map(item => item.id === activeChat.id ? { ...item, ...patch } : item));
+            setChats(previous => previous.map(item => item.id === activeChatId ? { ...item, ...patch } : item));
             setMessageRequests(previous => previous.map(item => item.id === activeChat.id ? { ...item, ...patch } : item));
           }}
         />
