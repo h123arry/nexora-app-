@@ -1480,6 +1480,8 @@ export default function MediaCreationEngine({
     setSaturation(100);
     setBlur(0);
     setCommentsAllowed(true);
+    setIsScheduled(false);
+    setScheduledDateTime('');
     setOriginRemixPolicyState('closed');
     publishAttemptIdRef.current = null;
     setActiveMode(null);
@@ -1500,6 +1502,14 @@ export default function MediaCreationEngine({
       setErrorMessage('Add a caption, media file, voice memo, or poll question before publishing.');
       setPostingStatus('failed');
       return;
+    }
+    if (activeTab !== 'story' && isScheduled) {
+      const scheduledAt = new Date(scheduledDateTime).getTime();
+      if (!scheduledDateTime || !Number.isFinite(scheduledAt) || scheduledAt <= Date.now()) {
+        setErrorMessage('Choose a valid future date and time, or turn scheduling off.');
+        setPostingStatus('failed');
+        return;
+      }
     }
     if (activeTab !== 'story' && !publishAttemptIdRef.current) {
       publishAttemptIdRef.current = crypto.randomUUID();
@@ -1733,7 +1743,7 @@ export default function MediaCreationEngine({
         activeMode === 'pulse' ? (location || 'Nigeria') : undefined,
         'none',
         undefined,
-        undefined,
+        isScheduled && scheduledDateTime ? new Date(scheduledDateTime).toISOString() : undefined,
         targetBroadcastChannel,
         undefined,
         {
@@ -3095,6 +3105,22 @@ export default function MediaCreationEngine({
                             <p className="mt-2 text-[10px] leading-relaxed text-[#A39BBF]">{originRemixPolicy==='closed'?'Remixing is off by default.':'Attribution will be recorded for supported NEXORA Origin remixes of the newly uploaded source media.'}</p>
                           </div>
                         </div>
+                      )}
+
+                      {activeTab !== 'story' && (
+                        <section className="space-y-3 rounded-2xl border border-[#34265E] bg-[#0B0918] p-3.5" aria-label="Publishing schedule">
+                          <label className="flex min-h-11 items-center justify-between gap-3 text-xs text-[#EEEAF8]">
+                            <span><span className="block font-semibold">Schedule this post</span><span className="mt-0.5 block text-[10px] text-[#8E88A7]">Publish automatically at a future date and time.</span></span>
+                            <input type="checkbox" checked={isScheduled} onChange={event => setIsScheduled(event.target.checked)} className="h-4 w-4 accent-violet-500" />
+                          </label>
+                          {isScheduled && (
+                            <label className="block space-y-1.5 text-[10px] font-semibold text-[#CFC7E1]">
+                              <span>Publish date and time</span>
+                              <input type="datetime-local" value={scheduledDateTime} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={event => setScheduledDateTime(event.target.value)} required className="min-h-11 w-full rounded-xl border border-[#34265E] bg-[#120E2B] px-3 py-2.5 text-xs text-white outline-none focus:border-violet-400" />
+                              <span className="block font-normal text-[#8E88A7]">Your post stays in your scheduled queue until its publish time.</span>
+                            </label>
+                          )}
+                        </section>
                       )}
 
                       <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3 text-[10px] leading-relaxed text-[#A39BBF]">
