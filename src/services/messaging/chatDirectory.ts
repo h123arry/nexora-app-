@@ -63,6 +63,7 @@ export function mapInboxChatRecord(id: string, raw: Record<string, unknown>, uid
     ...(raw.requestStatus === 'pending' || raw.requestStatus === 'accepted' || raw.requestStatus === 'declined' || raw.requestStatus === 'blocked'
       ? { requestStatus: raw.requestStatus } : {}),
     ...(typeof raw.requesterId === 'string' ? { requesterId: raw.requesterId } : {}),
+    ...(typeof raw.requestMessageId === 'string' ? { requestMessageId: raw.requestMessageId } : {}),
   };
 }
 
