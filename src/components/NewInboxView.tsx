@@ -635,8 +635,8 @@ export default function NewInboxView({
             type: detectedType, url: uploaded.storagePath, name: file.name,
             contentType: uploaded.contentType, size: uploaded.size,
           });
-          nextFileIndex = index + 1;
           if (!sent) throw new Error('The attachment uploaded, but its message could not be saved. Use Retry on that message.');
+          nextFileIndex = index + 1;
         } catch (error) {
           uploadControllersRef.current.delete(uploadId);
           const message = error instanceof Error ? error.message : 'Attachment could not be sent. Please retry.';
