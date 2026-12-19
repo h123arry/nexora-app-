@@ -635,9 +635,14 @@ app.post('/api/chat/request', async (req, res) => {
       }
       const status = existing.get('requestStatus');
       if (status === 'pending' || status === 'accepted' || !status) {
+        let requestMessageId = String(existing.get('requestMessageId') || '');
+        if (status === 'pending' && !requestMessageId) {
+          requestMessageId = 'request-' + randomUUID();
+          await chatRef.update({ requestMessageId });
+        }
         return res.status(200).json({
           chatId, status: status || 'accepted', created: false,
-          ...(status === 'pending' ? { requestMessageId: String(existing.get('requestMessageId') || 'request-intro') } : {}),
+          ...(status === 'pending' ? { requestMessageId } : {}),
         });
       }
     }
