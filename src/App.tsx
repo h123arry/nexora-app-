@@ -2154,7 +2154,9 @@ export default function App() {
       const result = await createPostRepost(postId, quoteText);
       setPosts(previous => {
         const withoutDuplicate = previous.filter(post => post.id !== result.post.id);
-        const updated = withoutDuplicate.map(post => post.id === postId ? { ...post, shares: result.shares } : post);
+        const updated = withoutDuplicate.map(post => post.id === postId ? (quoteText
+          ? { ...post, quoteCount: result.quoteCount }
+          : { ...post, shares: result.shares }) : post);
         return [result.post, ...updated];
       });
       window.dispatchEvent(new CustomEvent('toast', { detail: quoteText ? 'Quote posted to your profile and the NEXORA feed.' : 'Reposted to your profile and the NEXORA feed.' }));

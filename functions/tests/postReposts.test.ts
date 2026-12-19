@@ -40,7 +40,7 @@ after(async () => {
     db.doc(`posts/${richTextSourcePostId}`).delete(),
     db.doc(`posts/${videoSourcePostId}`).delete(),
     db.doc(`users/${actorId}/postReposts/${videoSourcePostId}`).delete(),
-    db.doc(`users/${actorId}/postReposts/${quoteSourcePostId}`).delete(),
+    db.doc(`users/${actorId}/postQuotes/${quoteSourcePostId}`).delete(),
     db.doc(`publicProfiles/${actorId}`).delete(),
     db.doc(`publicProfiles/${authorId}`).delete(),
     db.doc(`users/${actorId}/postReposts/${sourcePostId}`).delete(),
@@ -69,6 +69,18 @@ test('creates an attributed public repost and increments the source share count 
   assert.equal(notifications.docs[0].get('actorName'), 'Repost Actor');
 });
 
+test('a user can independently repost and quote the same original publication', async () => {
+  const repost = await createPublicPostRepost(db, actorId, sourcePostId);
+  const quote = await createPublicPostRepost(db, actorId, sourcePostId, 'A separate thought.');
+  createdRepostIds.add(repost.repostPostId);
+  createdRepostIds.add(quote.repostPostId);
+  assert.notEqual(repost.repostPostId, quote.repostPostId);
+  assert.equal(repost.post.isRepost, true);
+  assert.equal(quote.post.isQuoteRepost, true);
+  assert.equal((await db.doc(`posts/${sourcePostId}`).get()).get('shares'), 1);
+  assert.equal((await db.doc(`posts/${sourcePostId}`).get()).get('quoteCount'), 1);
+});
+
 test('retries are idempotent and do not create duplicate reposts or inflate counters', async () => {
   const first = await createPublicPostRepost(db, actorId, sourcePostId);
   const second = await createPublicPostRepost(db, actorId, sourcePostId);
@@ -76,7 +88,9 @@ test('retries are idempotent and do not create duplicate reposts or inflate coun
   assert.equal(second.shares, first.shares);
   assert.equal(second.post.id, first.post.id);
   assert.equal(second.post.content, first.post.content);
-  assert.equal((await db.collection('posts').where('sourcePostId', '==', sourcePostId).get()).size, 1);
+  const sourceActions = await db.collection('posts').where('sourcePostId', '==', sourcePostId).get();
+  assert.equal(sourceActions.docs.filter(doc => doc.get('isRepost') === true).length, 1);
+  assert.equal(sourceActions.docs.filter(doc => doc.get('isQuoteRepost') === true).length, 1);
 });
 
 
@@ -85,12 +99,16 @@ test('creates a quote repost while preserving the original creator and source te
   createdRepostIds.add(result.repostPostId);
   const repost = await db.doc(`posts/${result.repostPostId}`).get();
   assert.equal(repost.get('isQuoteRepost'), true);
+  assert.equal(repost.get('isRepost'), false);
+  assert.equal((await db.doc(`posts/${quoteSourcePostId}`).get()).get('quoteCount'), 1);
   assert.equal(repost.get('quoteText'), 'My perspective on this.');
   assert.equal(repost.get('content'), 'My perspective on this.');
   assert.equal(repost.get('sourcePostContent'), 'Original quote source');
   assert.equal(repost.get('sourceAuthorUsername'), authorId);
   assert.equal(result.post.id, result.repostPostId);
   assert.equal(result.post.isQuoteRepost, true);
+  assert.equal(result.post.isRepost, false);
+  assert.equal(result.shares, 0);
   assert.equal(result.post.quoteText, 'My perspective on this.');
 });
 

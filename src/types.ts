@@ -190,6 +190,7 @@ export interface Post {
   likes: number;
   commentsCount: number;
   shares: number;
+  quoteCount?: number;
   views?: number;
   saves?: number;
   bookmarksCount?: number;
@@ -325,7 +326,7 @@ export interface Chat {
 
 export interface Notification {
   id: string;
-  type: 'like' | 'spark' | 'comment' | 'comment_reply' | 'follow' | 'repost' | 'gift' | 'mention' | 'system' | 'security' | 'mission_milestone' | 'pulse_alert' | 'message' | 'community' | 'ai_recommendation' | 'reputation_milestone' | 'profile_view' | 'origin_attribution' | 'message_request';
+  type: 'like' | 'spark' | 'comment' | 'comment_reply' | 'follow' | 'repost' | 'quote' | 'gift' | 'mention' | 'system' | 'security' | 'mission_milestone' | 'pulse_alert' | 'message' | 'community' | 'ai_recommendation' | 'reputation_milestone' | 'profile_view' | 'origin_attribution' | 'message_request';
   userId: string;
   username: string;
   avatar: string;
