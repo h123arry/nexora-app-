@@ -1294,21 +1294,35 @@ app.post('/api/chat/message-notification', async (req, res) => {
       : mediaType === 'document' ? 'Sent you a document' : 'Sent you a message');
     const timestamp = typeof message.timestamp === 'string' && Number.isFinite(Date.parse(message.timestamp))
       ? new Date(message.timestamp).toISOString() : new Date().toISOString();
-    const batch = serverDb.batch();
-    for (const recipientId of unreadRecipients) {
-      const ref = serverDb.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`);
-      batch.set(ref, {
-        id: ref.id, type: 'message', category: 'messages', userId: uid,
-        username, actorName, avatar, targetId: chatId, content: preview,
-        timestamp, isRead: false, priority: 3,
-        actionText: 'Open conversation', actionType: 'open_chat',
-      }, { merge: true });
+    let delivered = 0;
+    // Idempotent recipient chunks: concurrent Cloud Function delivery and
+    // client retries can race, but only the transaction that creates a
+    // notification increments that recipient's unread count.
+    for (let offset = 0; offset < unreadRecipients.length; offset += 400) {
+      const recipientChunk = unreadRecipients.slice(offset, offset + 400);
+      const notificationRefs = recipientChunk.map(recipientId =>
+        serverDb.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`));
+      delivered += await serverDb.runTransaction(async transaction => {
+        const existing = await Promise.all(notificationRefs.map(ref => transaction.get(ref)));
+        const unreadUpdates: Record<string, unknown> = {};
+        let created = 0;
+        existing.forEach((snapshot, index) => {
+          if (snapshot.exists) return;
+          const notificationRef = notificationRefs[index];
+          transaction.create(notificationRef, {
+            id: notificationRef.id, type: 'message', category: 'messages', userId: uid,
+            username, actorName, avatar, targetId: chatId, content: preview,
+            timestamp, isRead: false, priority: 3,
+            actionText: 'Open conversation', actionType: 'open_chat',
+          });
+          unreadUpdates[`unreadCounts.${recipientChunk[index]}`] = FieldValue.increment(1);
+          created += 1;
+        });
+        if (created) transaction.update(chatRef, unreadUpdates);
+        return created;
+      });
     }
-    const unreadUpdates: Record<string, unknown> = {};
-    unreadRecipients.forEach(recipientId => { unreadUpdates[`unreadCounts.${recipientId}`] = FieldValue.increment(1); });
-    batch.update(chatRef, unreadUpdates);
-    await batch.commit();
-    return res.status(200).json({ delivered: unreadRecipients.length });
+    return res.status(200).json({ delivered });
   } catch (error) {
     if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Message activity is temporarily busy.' });
     console.error('[ChatNotification] Message activity delivery failed.', { uid, chatId, code: (error as { code?: string } | null)?.code || 'unknown' });
