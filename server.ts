@@ -1078,11 +1078,29 @@ app.post('/api/social/comment-spark-state', async (req, res) => {
       const comment = comments[index] as Record<string, any>;
       const currentLikes = Number.isSafeInteger(comment.likes) && comment.likes >= 0 ? comment.likes : 0;
       if (markerSnap.exists === liked) return { liked, likes: currentLikes, changed: false };
+      const commentOwnerId = String(comment.userId || '');
+      const actorProfile = liked && commentOwnerId && commentOwnerId !== uid
+        ? await tx.get(serverDb.collection('publicProfiles').doc(uid))
+        : null;
       const nextLikes = Math.max(0, currentLikes + (liked ? 1 : -1));
       comments[index] = { ...comment, likes: nextLikes };
       if (liked) tx.create(markerRef, { postId, commentId, createdAt: FieldValue.serverTimestamp() });
       else tx.delete(markerRef);
       tx.update(postRef, { comments, commentReactionsUpdatedAt: FieldValue.serverTimestamp() });
+      if (actorProfile?.exists) {
+        const actor = actorProfile.data() || {};
+        const digest = createHash('sha256').update(`${postId}:${commentId}:${uid}`).digest('hex').slice(0, 40);
+        const notificationRef = serverDb.collection('users').doc(commentOwnerId).collection('notifications').doc(`comment_like_${digest}`);
+        tx.set(notificationRef, {
+          id: notificationRef.id, type: 'comment_like', category: 'comments', userId: uid,
+          username: String(actor.username || 'nexora_member').replace(/^@+/, '').slice(0, 40),
+          actorName: String(actor.name || actor.username || 'NEXORA member').slice(0, 100),
+          avatar: typeof actor.avatar === 'string' ? actor.avatar.slice(0, 1000) : '',
+          targetId: postId, commentId, content: 'liked your comment',
+          timestamp: new Date().toISOString(), isRead: false, priority: 1,
+          actionText: 'View Comment', actionType: 'view_post',
+        }, { merge: true });
+      }
       return { liked, likes: nextLikes, changed: true };
     });
     return res.status(200).json(result);
