@@ -88,7 +88,9 @@ test('retries are idempotent and do not create duplicate reposts or inflate coun
   assert.equal(second.shares, first.shares);
   assert.equal(second.post.id, first.post.id);
   assert.equal(second.post.content, first.post.content);
-  assert.equal((await db.collection('posts').where('sourcePostId', '==', sourcePostId).get()).size, 1);
+  const sourceActions = await db.collection('posts').where('sourcePostId', '==', sourcePostId).get();
+  assert.equal(sourceActions.docs.filter(doc => doc.get('isRepost') === true).length, 1);
+  assert.equal(sourceActions.docs.filter(doc => doc.get('isQuoteRepost') === true).length, 1);
 });
 
 
