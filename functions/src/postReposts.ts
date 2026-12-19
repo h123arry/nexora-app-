@@ -46,15 +46,19 @@ export async function createPublicPostRepost(
   const markerCollection = quoteText ? 'postQuotes' : 'postReposts';
   const markerRef = db.collection('users').doc(uid).collection(markerCollection).doc(postId);
   const actorRef = db.collection('publicProfiles').doc(uid);
-  const repostId = `${actionKey}_${createHash('sha256').update(uid + ':' + postId + ':' + actionKey).digest('hex').slice(0, 48)}`;
+  const repostId = quoteText
+    ? `quote_${createHash('sha256').update(uid + ':' + postId + ':quote').digest('hex').slice(0, 48)}`
+    : `repost_${createHash('sha256').update(uid + ':' + postId).digest('hex').slice(0, 48)}`;
   const repostRef = db.collection('posts').doc(repostId);
 
   return db.runTransaction(async transaction => {
-    const [source, marker, actor, existingRepost] = await Promise.all([
+    const legacyQuoteMarkerRef = quoteText ? db.collection('users').doc(uid).collection('postReposts').doc(postId) : null;
+    const [source, marker, actor, existingRepost, legacyQuoteMarker] = await Promise.all([
       transaction.get(sourceRef),
       transaction.get(markerRef),
       transaction.get(actorRef),
       transaction.get(repostRef),
+      legacyQuoteMarkerRef ? transaction.get(legacyQuoteMarkerRef) : Promise.resolve(null),
     ]);
     if (!source.exists || source.get('audience') !== 'public') {
       throw new Error('This public post is unavailable.');
@@ -62,6 +66,17 @@ export async function createPublicPostRepost(
     const sourceData = source.data() || {};
     const currentShares = Number.isSafeInteger(sourceData.shares) && sourceData.shares >= 0 ? sourceData.shares : 0;
     const currentQuoteCount = Number.isSafeInteger(sourceData.quoteCount) && sourceData.quoteCount >= 0 ? sourceData.quoteCount : 0;
+    const legacyQuoteId = quoteText && legacyQuoteMarker?.exists ? String(legacyQuoteMarker.get('repostPostId') || '') : '';
+    const legacyQuotePost = legacyQuoteId ? await transaction.get(db.collection('posts').doc(legacyQuoteId)) : null;
+    if (legacyQuotePost?.exists && legacyQuotePost.get('isQuoteRepost') === true) {
+      return {
+        reposted: true,
+        repostPostId: legacyQuotePost.id,
+        shares: currentShares,
+        quoteCount: currentQuoteCount,
+        post: { id: legacyQuotePost.id, ...legacyQuotePost.data() },
+      };
+    }
     if (marker.exists) {
       if (!existingRepost.exists) throw new Error('The saved quote could not be loaded. Please refresh and try again.');
       return {
