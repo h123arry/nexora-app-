@@ -28,6 +28,8 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
   const pointerHeldRef = useRef(false);
   const pointerStartRef = useRef<Point | null>(null);
   const stopAfterStartRef = useRef(false);
+  const cancelAfterStartRef = useRef(false);
+  const lockAfterStartRef = useRef(false);
   const discardRef = useRef(false);
   const sendingRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
@@ -102,6 +104,8 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
   const startRecording = async () => {
     if (recorderRef.current?.state === 'recording' || sendingRef.current) return;
     stopAfterStartRef.current = false;
+    cancelAfterStartRef.current = false;
+    lockAfterStartRef.current = false;
     discardRef.current = false;
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
@@ -150,16 +154,18 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
       recorder.start(250);
       setIsRecording(true);
       setIsPaused(false);
-      setIsLocked(false);
+      setIsLocked(lockAfterStartRef.current);
+      lockAfterStartRef.current = false;
       startTimer();
       if (navigator.vibrate) navigator.vibrate(25);
       // If the finger was released while Android was still displaying the
       // microphone permission prompt, stop only after the recorder is live.
-      if (stopAfterStartRef.current || !pointerHeldRef.current) {
+      if (cancelAfterStartRef.current) {
+        cancelAfterStartRef.current = false;
+        window.setTimeout(() => { if (recorder.state !== 'inactive') discardRecording(); }, 100);
+      } else if (stopAfterStartRef.current || !pointerHeldRef.current) {
         stopAfterStartRef.current = false;
-        window.setTimeout(() => {
-          if (recorder.state !== 'inactive') stopAndSend();
-        }, 300);
+        window.setTimeout(() => { if (recorder.state !== 'inactive') stopAndSend(); }, 300);
       }
     } catch (error) {
       streamRef.current?.getTracks().forEach(track => track.stop());
@@ -186,15 +192,18 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
     const dy = event.clientY - pointerStartRef.current.y;
     if (dx < -78) {
       setGesture('cancel');
+      pointerHeldRef.current = false;
       if (isRecording) discardRecording();
-      else stopAfterStartRef.current = false;
+      else cancelAfterStartRef.current = true;
     } else if (dy < -78) {
       setGesture('lock');
+      pointerHeldRef.current = false;
       if (isRecording) {
-        pointerHeldRef.current = false;
         setIsLocked(true);
         setGesture('idle');
         if (navigator.vibrate) navigator.vibrate([15, 25, 15]);
+      } else {
+        lockAfterStartRef.current = true;
       }
     } else {
       setGesture('idle');
