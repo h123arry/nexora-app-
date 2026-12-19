@@ -2730,7 +2730,8 @@ export default function FeedView({
                               event.preventDefault();
                               setCommentActionTargetId(c.id);
                             }}
-                            onPointerDown={() => {
+                            onPointerDown={event => {
+                              if ((event.target as HTMLElement).closest('button, input, textarea, a')) return;
                               if (c.userId !== currentUser.id && post.userId !== currentUser.id) return;
                               commentLongPressTriggeredRef.current = false;
                               if (commentLongPressTimerRef.current) clearTimeout(commentLongPressTimerRef.current);
