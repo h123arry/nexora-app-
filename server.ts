@@ -1198,6 +1198,42 @@ app.post('/api/social/post-spark-state', async (req, res) => {
   }
 });
 
+app.use('/api/social/post-comment-edit', requireFirebaseUser, postCommentHttpLimiter);
+app.post('/api/social/post-comment-edit', async (req, res) => {
+  const uid = res.locals.userId;
+  const { postId, commentId, content: rawContent } = req.body || {};
+  const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
+  const content = typeof rawContent === 'string' ? rawContent.trim() : '';
+  if (typeof uid !== 'string' || !validId(uid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to edit comments.' });
+  if (!validId(postId) || !validId(commentId) || !content || content.length > 500) {
+    return res.status(400).json({ code: 'invalid_comment_edit', error: 'Write a comment of 1 to 500 characters.' });
+  }
+  try {
+    const postRef = serverDb.collection('posts').doc(postId);
+    const result = await serverDb.runTransaction(async tx => {
+      const post = await tx.get(postRef);
+      if (!post.exists || post.get('audience') !== 'public') throw new Error('post_unavailable');
+      const comments = Array.isArray(post.get('comments')) ? [...post.get('comments')] : [];
+      const index = comments.findIndex((item: any) => item?.id === commentId);
+      if (index < 0) throw new Error('comment_unavailable');
+      const comment = comments[index] as Record<string, any>;
+      if (String(comment.userId || '') !== uid) throw new Error('permission_denied');
+      const updatedAt = new Date().toISOString();
+      comments[index] = { ...comment, content, editedAt: updatedAt };
+      tx.update(postRef, { comments, commentsUpdatedAt: FieldValue.serverTimestamp() });
+      return { updated: true as const, content, updatedAt };
+    });
+    return res.status(200).json(result);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'post_unavailable' || code === 'comment_unavailable') return res.status(404).json({ code, error: 'This comment is no longer available.' });
+    if (code === 'permission_denied') return res.status(403).json({ code, error: 'You can only edit your own comments.' });
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Comment editing is temporarily busy. Please retry.' });
+    console.error('[PostCommentEdit] Comment edit failed.', { uid, postId, code: (error as { code?: string } | null)?.code || code || 'unknown' });
+    return res.status(503).json({ code: 'comment_edit_unavailable', error: 'NEXORA could not edit this comment right now.' });
+  }
+});
+
 app.use('/api/social/post-comment-delete', requireFirebaseUser, postCommentHttpLimiter);
 app.post('/api/social/post-comment-delete', async (req, res) => {
   const uid = res.locals.userId;
@@ -1217,10 +1253,12 @@ app.post('/api/social/post-comment-delete', async (req, res) => {
       const postOwnerId = String(post.get('userId') || post.get('authorId') || '');
       const commentOwnerId = String(comment.userId || '');
       if (uid !== postOwnerId && uid !== commentOwnerId) throw new Error('permission_denied');
-      comments.splice(index, 1);
+      const totalBefore = comments.reduce((total: number, item: any) => total + 1 + (Array.isArray(item?.replies) ? item.replies.length : 0), 0);
       const storedCount = post.get('commentsCount');
-      const currentCount = Number.isSafeInteger(storedCount) && storedCount >= 0 ? storedCount : comments.length + 1;
-      const commentsCount = Math.max(0, currentCount - 1);
+      const currentCount = Number.isSafeInteger(storedCount) && storedCount >= 0 ? Math.max(storedCount, totalBefore) : totalBefore;
+      const removedCount = 1 + (Array.isArray(comment.replies) ? comment.replies.length : 0);
+      comments.splice(index, 1);
+      const commentsCount = Math.max(0, currentCount - removedCount);
       tx.update(postRef, { comments, commentsCount, commentsUpdatedAt: FieldValue.serverTimestamp() });
       return { deleted: true as const, commentsCount };
     });
@@ -1280,7 +1318,10 @@ app.post('/api/social/post-comment-reply', async (req, res) => {
       const recipientProfile = commentAuthorId && commentAuthorId !== uid
         ? await tx.get(serverDb.collection('publicProfiles').doc(commentAuthorId))
         : null;
-      tx.update(postRef, { comments: nextComments, commentsUpdatedAt: FieldValue.serverTimestamp() });
+      const embeddedCount = comments.reduce((total: number, item: any) => total + 1 + (Array.isArray(item?.replies) ? item.replies.length : 0), 0);
+      const storedCount = postSnap.get('commentsCount');
+      const commentsCount = (Number.isSafeInteger(storedCount) && storedCount >= 0 ? Math.max(storedCount, embeddedCount) : embeddedCount) + 1;
+      tx.update(postRef, { comments: nextComments, commentsCount, commentsUpdatedAt: FieldValue.serverTimestamp() });
       if (recipientProfile?.exists) {
         const digest = createHash('sha256').update(`${postId}:${commentId}:${replyId}`).digest('hex').slice(0, 40);
         const notificationRef = serverDb.collection('users').doc(commentAuthorId).collection('notifications').doc(`reply_${digest}`);
