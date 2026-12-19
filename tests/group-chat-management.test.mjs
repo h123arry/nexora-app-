@@ -24,6 +24,7 @@ test('group administration protects ownership and validates member invitations',
   assert.match(route, /merged\.length > 1024/);
   assert.match(route, /targetId === ownerId/);
   assert.match(route, /if \(ownerId !== uid\).*group_owner_required/s);
+  assert.match(route, /rawIds.length > 100/);
   assert.match(server, /ownerId: ownerUid, creatorId: ownerUid, admins: \[ownerUid\]/);
 });
 
