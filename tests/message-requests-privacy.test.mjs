@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 test('message requests are created only after server-side account, block and privacy checks', async () => {
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   const route = server.slice(server.indexOf("app.post('/api/chat/request'"), server.indexOf("app.use('/api/chat/request-action'"));
-  assert.match(route, /requireFirebaseUser/);
+  assert.match(server, /app\.use\('\/api\/chat\/request', requireFirebaseUser, messageRequestHttpLimiter\)/);
   assert.match(route, /senderBlocked\.includes\(recipientId\) \|\| recipientBlocked\.includes\(senderId\)/);
   assert.match(route, /recipientPrivacy as Record<string, unknown>\)\.allowDms === false/);
   assert.match(route, /runTransaction/);
