@@ -274,6 +274,7 @@ export default function NewInboxView({
           : message.status !== 'read'))
         .map(message => updateMessageReadReceipt(activeChatId, message.id, 'read', Boolean(activeChat?.isGroup))))
         .catch(() => console.warn('[Inbox] Could not update the read status.'));
+      void markChatRead(activeChatId);
     }, () => {
       console.warn('[Inbox] Could not load this message.');
     });
@@ -414,6 +415,21 @@ export default function NewInboxView({
         typingStateRef.current = null;
         void updateTypingState(activeChatId, currentUser.id, null);
       }, 1200);
+    }
+  };
+
+  const markChatRead = async (chatId: string) => {
+    const user = auth.currentUser;
+    if (!user || user.uid !== currentUser.id) return;
+    try {
+      const token = await user.getIdToken();
+      await fetch(apiRequestUrl('api/chat/mark-read'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ chatId }),
+      });
+    } catch {
+      console.warn('[Inbox] Read status will sync when the conversation refreshes.');
     }
   };
 
