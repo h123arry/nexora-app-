@@ -1528,6 +1528,9 @@ service cloud.firestore {
     // Clients cannot enumerate, mutate, or bypass visibility checks on this index.
     match /searchIndex/{searchDocumentId} { allow read, write: if false; }
 
+    // Invite tokens are server-only; members retrieve links through the authenticated API.
+    match /groupInvites/{inviteId} { allow read, write: if false; }
+
     match /chats/{chatId} {
       allow get, list: if signedIn() && request.auth.uid in resource.data.participants;
       // Clients may open direct conversations only. Group membership is created
