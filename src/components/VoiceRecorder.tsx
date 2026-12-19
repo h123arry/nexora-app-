@@ -248,6 +248,13 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
     }
   };
 
+  const handlePointerCancel = () => {
+    pointerHeldRef.current = false;
+    if (isRecording) discardRecording();
+    else cancelAfterStartRef.current = true;
+    pointerStartRef.current = null;
+  };
+
   const handlePointerUp = () => {
     if (!pointerHeldRef.current) return;
     pointerHeldRef.current = false;
@@ -316,7 +323,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
+              onPointerCancel={handlePointerCancel}
               disabled={isSending}
               className={`touch-none rounded-full p-3.5 transition-colors disabled:opacity-50 ${isRecording ? 'bg-rose-500 text-white' : 'bg-white text-[#090b12]'}`}
               aria-label={isRecording ? 'Release to send voice note' : 'Hold to record voice note'}
@@ -326,6 +333,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
           )}
         </>
       )}
+      {sendError && !recordedBlob && <p role="status" className="absolute -top-7 left-1 right-1 truncate text-[10px] text-rose-300">{sendError}</p>}
     </div>
   );
 }
