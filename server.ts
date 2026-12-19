@@ -635,7 +635,10 @@ app.post('/api/chat/request', async (req, res) => {
       }
       const status = existing.get('requestStatus');
       if (status === 'pending' || status === 'accepted' || !status) {
-        return res.status(200).json({ chatId, status: status || 'accepted', created: false });
+        return res.status(200).json({
+          chatId, status: status || 'accepted', created: false,
+          ...(status === 'pending' ? { requestMessageId: String(existing.get('requestMessageId') || 'request-intro') } : {}),
+        });
       }
     }
 
@@ -644,6 +647,7 @@ app.post('/api/chat/request', async (req, res) => {
     const senderName = String(sender.get('name') || sender.get('username') || 'NEXORA member').slice(0, 100);
     const senderUsername = String(sender.get('username') || '').replace(/^@+/, '').slice(0, 40);
     const senderAvatar = typeof sender.get('avatar') === 'string' ? String(sender.get('avatar')).slice(0, 1000) : '';
+    const requestMessageId = 'request-' + randomUUID();
     const chat = {
       id: chatId, participants, partnerId: recipientId,
       partnerName: String(recipient.get('name') || recipient.get('username') || 'NEXORA member').slice(0, 100),
@@ -651,7 +655,7 @@ app.post('/api/chat/request', async (req, res) => {
       lastMessage: 'Message request', lastTimestamp: timestamp,
       unreadCount: 0, unreadCounts: { [recipientId]: 1 },
       isGroup: false, isBroadcast: false,
-      requestStatus: 'pending', requesterId: senderId,
+      requestStatus: 'pending', requesterId: senderId, requestMessageId,
       requestCreatedAt: now, requestResolvedAt: FieldValue.delete(), createdAt: now,
     };
     const batch = serverDb.batch();
@@ -665,7 +669,7 @@ app.post('/api/chat/request', async (req, res) => {
       actionText: 'Review request', actionType: 'open_chat',
     }, { merge: true });
     await batch.commit();
-    return res.status(201).json({ chatId, status: 'pending', created: true });
+    return res.status(201).json({ chatId, status: 'pending', requestMessageId, created: true });
   } catch (error) {
     if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Message requests are temporarily busy. Please retry.' });
     console.error('[MessageRequest] Creation failed.', { senderId, recipientId, code: (error as { code?: string } | null)?.code || 'unknown' });
