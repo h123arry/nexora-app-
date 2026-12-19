@@ -11,6 +11,7 @@ import { db } from '../lib/firebase';
 import { setInboxChatPreference, watchInboxPreferences } from '../services/firebase/inboxPreferencesService';
 import { watchInboxChats } from '../services/firebase/chatDirectoryService';
 import { createGroupChat } from '../services/firebase/groupChatService';
+import { createMessageRequest, resolveMessageRequest } from '../services/firebase/messageRequestService';
 import { auth } from '../services/firebase/config';
 import CreateGroupChatModal from './CreateGroupChatModal';
 import { getTranslations } from '../utils/translations';
@@ -161,6 +162,7 @@ export default function NewInboxView({
   const [pinnedChats, setPinnedChats] = useState<string[]>(() => readChatIdList(currentUser.id, 'pinned_chats'));
   const [archivedChats, setArchivedChats] = useState<string[]>(() => readChatIdList(currentUser.id, 'archived_chats'));
   const [messageRequests, setMessageRequests] = useState<Chat[]>([]);
+  const [resolvingRequestId, setResolvingRequestId] = useState<string | null>(null);
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [isLoadingOlderMessages, setIsLoadingOlderMessages] = useState(false);
   const [hasOlderMessages, setHasOlderMessages] = useState<Record<string, boolean>>({});
@@ -220,13 +222,15 @@ export default function NewInboxView({
   useEffect(() => {
     if (!isServerBackedInbox) return;
     return watchInboxChats(currentUser.id, creatorsRef.current, serverChats => {
-      setChats(serverChats);
+      setMessageRequests(serverChats.filter(chat => chat.requestStatus === 'pending' && chat.requesterId !== currentUser.id));
+      setChats(serverChats.filter(chat => chat.requestStatus !== 'pending' || chat.requesterId === currentUser.id));
     }, error => {
       console.warn('[NEXORA inbox] Your chat list could not be loaded:', error.message);
     });
   }, [currentUser.id, isServerBackedInbox]);
 
-  const activeChat = chats.find(chat => chat.id === activeChatId);
+  const activeChat = chats.find(chat => chat.id === activeChatId) || messageRequests.find(chat => chat.id === activeChatId);
+  const isIncomingMessageRequest = Boolean(activeChat?.requestStatus === 'pending' && activeChat.requesterId !== currentUser.id);
 
   // Firestore real-time listener
   useEffect(() => {
@@ -310,16 +314,16 @@ export default function NewInboxView({
 
   // Filtered chats
   const filteredChats = useMemo(() => {
-    return chats.filter(chat => {
+    const q = searchQuery.toLowerCase();
+    const source = inboxTab === 'requests' ? messageRequests : chats;
+    return source.filter(chat => {
       const isArchived = archivedChats.includes(chat.id);
       if (inboxTab === 'archived' && !isArchived) return false;
       if ((inboxTab === 'chats' || inboxTab === 'groups') && isArchived) return false;
-      if (inboxTab === 'chats' && chat.isGroup) return false;
+      if (inboxTab === 'chats' && (chat.isGroup || chat.requestStatus === 'pending')) return false;
       if (inboxTab === 'groups' && !chat.isGroup) return false;
-      if (inboxTab === 'requests') return messageRequests.some(r => r.id === chat.id);
+      if (inboxTab === 'requests' && chat.requestStatus !== 'pending') return false;
       if (inboxTab === 'circles') return false;
-
-      const q = searchQuery.toLowerCase();
       return (
         chat.partnerName?.toLowerCase().includes(q) ||
         chat.username?.toLowerCase().includes(q) ||
@@ -631,69 +635,68 @@ export default function NewInboxView({
   };
 
   const handleStartChatWithUser = async (user: User) => {
-    const existingChat = chats.find(chat => chat.partnerId === user.id);
+    const existingChat = [...chats, ...messageRequests].find(chat => chat.partnerId === user.id);
     if (existingChat) {
       setActiveChatId(existingChat.id);
       setShowNewMessageModal(false);
       return;
     }
-    if (!db) {
-      window.dispatchEvent(new CustomEvent('toast', { detail: 'Messaging is temporarily unavailable. Please retry.' }));
+    if (!isServerBackedInbox) {
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Sign in to send a message request.' }));
       return;
     }
-
-    // A stable direct-chat ID prevents both participants from creating separate
-    // conversations when they start a chat at nearly the same time.
-    const participants = [currentUser.id, user.id].sort();
-    const newChatId = `dm-${participants.join('-')}`;
-    const nowIso = new Date().toISOString();
-    const chatRef = doc(db, 'chats', newChatId);
     try {
-      await setDoc(chatRef, {
-        id: newChatId,
-        participants,
+      const request = await createMessageRequest(user.id);
+      const newChat: Chat = {
+        id: request.chatId,
         partnerId: user.id,
         partnerName: user.name,
         partnerAvatar: user.avatar,
-        lastMessage: '',
-        lastTimestamp: nowIso,
+        partnerBio: user.bio || '',
+        isPartnerOnline: false,
         unreadCount: 0,
+        lastMessage: request.status === 'pending' ? 'Message request sent' : '',
+        lastTimestamp: new Date().toISOString(),
+        username: user.username,
         isGroup: false,
-      });
-    } catch {
-      // Another participant may have created the deterministic chat first.
-      // Open it only if the server confirms both expected members are present.
-      try {
-        const existing = await getDoc(chatRef);
-        const members = existing.data()?.participants;
-        if (!existing.exists() || !Array.isArray(members)
-          || !members.includes(currentUser.id) || !members.includes(user.id)) {
-          throw new Error('Conversation could not be created.');
-        }
-      } catch {
-        window.dispatchEvent(new CustomEvent('toast', { detail: 'Could not start this conversation. Check your connection or the recipient’s message privacy settings.' }));
-        return;
+        requestStatus: request.status,
+        requesterId: request.status === 'pending' ? currentUser.id : undefined,
+      };
+      if (request.status === 'pending') {
+        setChats(previous => previous.some(chat => chat.id === request.chatId) ? previous : [newChat, ...previous]);
+        window.dispatchEvent(new CustomEvent('toast', { detail: 'Message request sent. You can send your introduction now.' }));
       }
+      setActiveChatId(request.chatId);
+      setShowNewMessageModal(false);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not start this conversation.';
+      window.dispatchEvent(new CustomEvent('toast', { detail: message }));
     }
+  };
 
-    const newChat: Chat = {
-      id: newChatId,
-      partnerId: user.id,
-      partnerName: user.name,
-      partnerAvatar: user.avatar,
-      partnerBio: user.bio || '',
-      isPartnerOnline: false,
-      unreadCount: 0,
-      lastMessage: '',
-      lastTimestamp: nowIso,
-      username: user.username,
-      isGroup: false,
-    };
-    setChats(previous => previous.some(chat => chat.id === newChatId) ? previous : [newChat, ...previous]);
-    // Start the message listener only after the participant-bound chat document
-    // exists; otherwise Firestore can terminate the initial listener with permission denied.
-    setActiveChatId(newChatId);
-    setShowNewMessageModal(false);
+  const handleResolveMessageRequest = async (chat: Chat, action: 'accept' | 'decline' | 'block') => {
+    if (resolvingRequestId) return;
+    setResolvingRequestId(chat.id);
+    try {
+      await resolveMessageRequest(chat.id, action);
+      setMessageRequests(previous => previous.filter(item => item.id !== chat.id));
+      if (action === 'accept') {
+        const accepted = { ...chat, requestStatus: 'accepted' as const };
+        setChats(previous => previous.some(item => item.id === chat.id)
+          ? previous.map(item => item.id === chat.id ? accepted : item)
+          : [accepted, ...previous]);
+        setActiveChatId(chat.id);
+        window.dispatchEvent(new CustomEvent('toast', { detail: 'Message request accepted.' }));
+      } else {
+        setChats(previous => previous.filter(item => item.id !== chat.id));
+        setActiveChatId(previous => previous === chat.id ? null : previous);
+        window.dispatchEvent(new CustomEvent('toast', { detail: action === 'block' ? 'Account blocked. They can no longer message you.' : 'Message request declined.' }));
+      }
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent('toast', { detail: error instanceof Error ? error.message : 'Could not update this message request.' }));
+    } finally {
+      setResolvingRequestId(null);
+    }
   };
 
   const handleReactMessage = async (msgId: string, emoji: string) => {
@@ -1082,6 +1085,18 @@ export default function NewInboxView({
               </div>
             )}
 
+            {isIncomingMessageRequest && activeChat && (
+              <div className="mx-3 mt-3 rounded-2xl border border-violet-400/25 bg-violet-500/[0.07] p-4">
+                <p className="text-sm font-semibold text-white">Message request</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-300">{activeChat.partnerName} wants to start a conversation. Accept to reply, or decline or block this account.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" disabled={resolvingRequestId === activeChat.id} onClick={() => void handleResolveMessageRequest(activeChat, 'accept')} className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Accept</button>
+                  <button type="button" disabled={resolvingRequestId === activeChat.id} onClick={() => void handleResolveMessageRequest(activeChat, 'decline')} className="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-zinc-200 disabled:opacity-50">Decline</button>
+                  <button type="button" disabled={resolvingRequestId === activeChat.id} onClick={() => void handleResolveMessageRequest(activeChat, 'block')} className="rounded-xl border border-rose-400/20 px-4 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">Block</button>
+                </div>
+              </div>
+            )}
+
             {/* Messages Body */}
             <div
               ref={messagesScrollRef}
@@ -1213,6 +1228,9 @@ export default function NewInboxView({
             )}
 
             {/* Chat Input Footer */}
+            {isIncomingMessageRequest ? (
+              <div className="border-t border-white/10 bg-black/70 px-4 py-4 text-center text-xs text-zinc-400">Accept this request to reply and share media.</div>
+            ) : (
             <div className="p-3 border-t border-white/10 bg-black/80 backdrop-blur-md relative">
               <div className="flex items-center gap-2">
                 {isUploadingAttachment && <span role="status" className="max-w-16 text-[9px] text-violet-200">{attachmentProgress}%</span>}
@@ -1273,6 +1291,7 @@ export default function NewInboxView({
                 </button>
               </div>
             </div>
+            )}
           </>
         ) : (
           <div className="flex flex-col items-center justify-center h-full text-center p-8">
