@@ -636,9 +636,14 @@ export default function FeedView({
       // or temporarily represent a different profile while the signed-in viewer
       // remains valid; do not drop a legitimate view on that client-side mismatch.
       if (!user) return false;
-      const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
-      const response = await callable(isVideo ? { postId } : { postId, visibleSeconds });
-      const result = response.data as { counted?: boolean; views?: number };
+      const token = await user.getIdToken();
+      const response = await fetch(apiRequestUrl('api/social/post-view'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ postId, kind: isVideo ? 'video' : 'text', visibleSeconds }),
+      });
+      if (!response.ok) throw new Error(`Post view request failed (${response.status}).`);
+      const result = await response.json() as { counted?: boolean; views?: number };
       if (typeof result.views === 'number') {
         setLocalPosts(previous => previous.map(post => post.id === postId ? { ...post, views: result.views! } : post));
         setAnalyticsPost(previous => previous?.id === postId ? { ...previous, views: result.views! } : previous);
