@@ -24,7 +24,7 @@ test('group administration protects ownership and validates member invitations',
   assert.match(route, /merged\.length > 50/);
   assert.match(route, /targetId === ownerId/);
   assert.match(route, /if \(ownerId !== uid\).*group_owner_required/s);
-  assert.match(route, /admins: \[ownerUid\]/);
+  assert.match(server, /ownerId: ownerUid, creatorId: ownerUid, admins: \[ownerUid\]/);
 });
 
 test('group details modal exposes member, role, group information and leave controls', async () => {
