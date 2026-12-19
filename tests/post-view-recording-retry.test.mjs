@@ -34,8 +34,11 @@ test('video views count once per qualified viewing session and allow a later re-
 
 test('profile-grid video previews use the same qualified video player view counter', async () => {
   const profile = await readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8');
-  assert.match(profile, /<NexoraVideoPlayer/);
+  assert.match(profile, /<ImmersiveVideoViewer/);
   assert.match(profile, /selectedGridPost/);
+  const viewer = await readFile(new URL('../src/components/ImmersiveVideoViewer.tsx', import.meta.url), 'utf8');
+  assert.match(viewer, /<NexoraVideoPlayer/);
+  assert.match(viewer, /isActive=\{isCurrent\}/);
   const player = await readFile(new URL('../src/components/NexoraVideoPlayer.tsx', import.meta.url), 'utf8');
   assert.match(player, /apiRequestUrl\('api\/social\/post-view'\)/);
 });
