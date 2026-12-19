@@ -115,6 +115,15 @@ test('group member search is authenticated and searches the complete server-side
   assert.match(modal, /Search all group members/);
 });
 
+test('group message notification fan-out is retryable, idempotent and stays below Firestore batch limits', async () => {
+  const delivery = await readFile(new URL('../functions/src/messageNotificationDelivery.ts', import.meta.url), 'utf8');
+  assert.match(delivery, /retry: true/);
+  assert.match(delivery, /offset \+= 400/);
+  assert.match(delivery, /db\.getAll\(\.\.\.refs\)/);
+  assert.match(delivery, /batch\.create\(snapshot\.ref/);
+  assert.match(delivery, /message_\$\{messageId\}/);
+});
+
 test('group invite links are hashed, expire, can be revoked, and accept members', async () => {
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(server, /action === 'create-invite'/);
