@@ -66,3 +66,16 @@ test('voice note uploads report progress and keep retryable recorded audio', asy
   assert.match(recorder, /recordedBlob/);
   assert.match(recorder, /sendError \? 'Retry' : 'Send'/);
 });
+
+test('group membership directory supports bounded cursor pages', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /chatRef\.collection\('members'\)/);
+  assert.match(server, /action === 'details' \|\| action === 'members-page'/);
+  assert.match(server, /\.limit\(pageSize \+ 1\)/);
+  assert.match(server, /nextCursor/);
+  const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
+  assert.match(service, /getGroupChatMembersPage/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /Load more members/);
+  assert.match(modal, /loadingMoreMembers/);
+});
