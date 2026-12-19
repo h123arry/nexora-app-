@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildNotificationPushData, chunkPushTokens, notificationPreferenceKey, shouldSendNotificationPush } from '../functions/src/pushDelivery';
+import { buildNotificationPushData, chunkPushTokens, notificationPreferenceKey, shouldSendNotificationPush, shouldSendChatNotificationPush } from '../functions/src/pushDelivery';
 
 describe('trusted notification push delivery policy', () => {
   it('creates bounded, string-only deep-link payload data', () => {
@@ -71,6 +71,13 @@ describe('trusted notification push delivery policy', () => {
     assert.equal(shouldSendNotificationPush({ securityAlerts: false }, 'security_alert'), false);
     assert.equal(shouldSendNotificationPush({ push: true }, 'unknown_future_type'), true);
     assert.equal(shouldSendNotificationPush(undefined, 'follow'), true);
+  });
+
+  it('suppresses push delivery only for conversations explicitly muted by the recipient', () => {
+    assert.equal(shouldSendChatNotificationPush({ muted: true }), false);
+    assert.equal(shouldSendChatNotificationPush({ muted: false }), true);
+    assert.equal(shouldSendChatNotificationPush(undefined), true);
+    assert.equal(shouldSendChatNotificationPush({ archived: true }), true);
   });
 
   it('chunks device tokens into provider-safe batches', () => {
