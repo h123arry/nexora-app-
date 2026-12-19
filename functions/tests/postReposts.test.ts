@@ -74,6 +74,8 @@ test('retries are idempotent and do not create duplicate reposts or inflate coun
   const second = await createPublicPostRepost(db, actorId, sourcePostId);
   assert.equal(second.repostPostId, first.repostPostId);
   assert.equal(second.shares, first.shares);
+  assert.equal(second.post.id, first.post.id);
+  assert.equal(second.post.content, first.post.content);
   assert.equal((await db.collection('posts').where('sourcePostId', '==', sourcePostId).get()).size, 1);
 });
 
@@ -87,6 +89,9 @@ test('creates a quote repost while preserving the original creator and source te
   assert.equal(repost.get('content'), 'My perspective on this.');
   assert.equal(repost.get('sourcePostContent'), 'Original quote source');
   assert.equal(repost.get('sourceAuthorUsername'), authorId);
+  assert.equal(result.post.id, result.repostPostId);
+  assert.equal(result.post.isQuoteRepost, true);
+  assert.equal(result.post.quoteText, 'My perspective on this.');
 });
 
 test('quote reposts normalize legacy rich-text arrays into readable text', async () => {
