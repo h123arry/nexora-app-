@@ -4,7 +4,7 @@ import type { Chat, User } from '../types';
 import { uploadMediaFile } from '../services/firebase/storageService';
 import {
   addGroupMembers, getGroupChatDetails, leaveGroupChat, removeGroupMember,
-  setGroupAdmin, updateGroupChat, type GroupChatDetails,
+  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, type GroupChatDetails,
 } from '../services/firebase/groupChatService';
 
 interface Props {
@@ -18,6 +18,8 @@ interface Props {
 
 export default function GroupChatDetailsModal({ chat, currentUserId, creators, onClose, onLeft, onUpdated }: Props) {
   const [details, setDetails] = useState<GroupChatDetails | null>(null);
+  const [nextMemberCursor, setNextMemberCursor] = useState<number | null>(null);
+  const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -35,15 +37,30 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     try {
       const next = await getGroupChatDetails(chat.id);
       setDetails(next);
+      setNextMemberCursor(next.nextCursor ?? null);
       setName(next.name);
       setDescription(next.description);
-      onUpdated({ partnerName: next.name, partnerBio: next.description, groupPhotoUrl: next.groupPhotoUrl, partnerAvatar: next.groupPhotoUrl || chat.partnerAvatar, membersCount: next.members.length, adminsCount: next.adminIds.length });
+      onUpdated({ partnerName: next.name, partnerBio: next.description, groupPhotoUrl: next.groupPhotoUrl, partnerAvatar: next.groupPhotoUrl || chat.partnerAvatar, membersCount: next.membersCount ?? next.members.length, adminsCount: next.adminIds.length });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Group details could not be loaded.');
     } finally { setLoading(false); }
   };
 
   useEffect(() => { void refresh(); }, [chat.id]);
+
+  const loadMoreMembers = async () => {
+    if (nextMemberCursor === null || loadingMoreMembers) return;
+    setLoadingMoreMembers(true);
+    try {
+      const page = await getGroupChatMembersPage(chat.id, nextMemberCursor);
+      setDetails(current => current ? { ...current, members: [...current.members, ...page.members] } : current);
+      setNextMemberCursor(page.nextCursor);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'More members could not be loaded.');
+    } finally {
+      setLoadingMoreMembers(false);
+    }
+  };
 
   const isAdmin = Boolean(details?.adminIds.includes(currentUserId) || details?.ownerId === currentUserId);
   const isOwner = details?.ownerId === currentUserId;
@@ -103,7 +120,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           </div>
           <div className="min-w-0 flex-1">
             <h2 id="group-details-title" className="truncate text-lg font-black text-white">{details?.name || chat.partnerName}</h2>
-            <p className="mt-1 text-xs text-zinc-400">{details?.members.length ?? chat.membersCount ?? 0} members · {details?.adminIds.length ?? chat.adminsCount ?? 1} admins</p>
+            <p className="mt-1 text-xs text-zinc-400">{details?.membersCount ?? chat.membersCount ?? details?.members.length ?? 0} members · {details?.adminIds.length ?? chat.adminsCount ?? 1} admins</p>
           </div>
           {isAdmin && <button type="button" onClick={() => setEditing(value => !value)} className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-zinc-200 hover:border-violet-300/30" aria-label="Edit group information"><Pencil className="h-4 w-4" /></button>}
         </div>
@@ -142,6 +159,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
             </div>}
           </div>)}
         </div>}
+        {nextMemberCursor !== null && !loading && <button type="button" onClick={loadMoreMembers} disabled={loadingMoreMembers} className="mt-3 w-full rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2.5 text-xs font-semibold text-zinc-300 hover:bg-white/[0.07] disabled:opacity-50">{loadingMoreMembers ? 'Loading members…' : 'Load more members'}</button>}
         {error && <p role="alert" className="mt-3 rounded-xl border border-rose-400/15 bg-rose-500/[0.06] p-3 text-xs text-rose-200">{error}</p>}
       </div>
       <footer className="flex items-center justify-between border-t border-white/10 bg-black/20 px-4 py-3">
