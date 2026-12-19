@@ -1191,10 +1191,10 @@ export default function App() {
         if (data.targetId) window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: data.targetId } })), 500);
         return;
       }
-      if (['comment', 'comment_reply', 'mention', 'spark', 'like', 'repost'].includes(data.type) && data.targetId) {
+      if (['comment', 'comment_reply', 'reply', 'comment_like', 'mention', 'spark', 'spark_received', 'like', 'post_spark', 'repost'].includes(data.type) && data.targetId) {
         navigateTo('feed', null);
         window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', {
-          detail: { postId: data.targetId, focusComment: data.type === 'comment' || data.type === 'comment_reply' || data.type === 'mention' },
+          detail: { postId: data.targetId, focusComment: ['comment', 'comment_reply', 'reply', 'comment_like', 'mention'].includes(data.type) },
         })), 650);
         return;
       }
@@ -1285,10 +1285,10 @@ export default function App() {
     } else if (pushType === 'message' || pushType === 'chat') {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'inbox' } }));
       if (targetId) window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: targetId } })), 500);
-    } else if (['comment', 'comment_reply', 'mention', 'spark', 'like', 'repost'].includes(pushType) && targetId) {
+    } else if (['comment', 'comment_reply', 'reply', 'comment_like', 'mention', 'spark', 'spark_received', 'like', 'post_spark', 'repost'].includes(pushType) && targetId) {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'feed' } }));
       window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', {
-        detail: { postId: targetId, focusComment: pushType === 'comment' || pushType === 'comment_reply' || pushType === 'mention' },
+        detail: { postId: targetId, focusComment: ['comment', 'comment_reply', 'reply', 'comment_like', 'mention'].includes(pushType) },
       })), 650);
     } else {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'activity' } }));
