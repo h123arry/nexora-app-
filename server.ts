@@ -643,7 +643,7 @@ app.post('/api/chat/request', async (req, res) => {
       unreadCount: 0, unreadCounts: { [recipientId]: 1 },
       isGroup: false, isBroadcast: false,
       requestStatus: 'pending', requesterId: senderId,
-      requestCreatedAt: now, createdAt: now,
+      requestCreatedAt: now, requestResolvedAt: FieldValue.delete(), createdAt: now,
     };
     const batch = serverDb.batch();
     batch.set(chatRef, chat, { merge: true });
