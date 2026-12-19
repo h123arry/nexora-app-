@@ -96,3 +96,18 @@ test('group invite links are hashed, expire, can be revoked, and accept members'
   assert.match(modal, /Invite link/);
   assert.match(modal, /revokeGroupInviteLinks/);
 });
+
+test('ordinary group members can retrieve the active invite link while only admins create or revoke it', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const getInvite = server.indexOf("if (action === 'get-invite')");
+  const createInvite = server.indexOf("if (action === 'create-invite')");
+  const adminGate = server.indexOf("if (!isAdmin && action !== 'leave')");
+  assert.ok(getInvite >= 0 && createInvite > getInvite && adminGate > createInvite);
+  assert.match(server, /action === 'get-invite'[\s\S]*?activeInvite\.get\('token'\)/);
+  assert.match(server, /if \(!isAdmin\) return res\.status\(403\)[\s\S]*?Only group admins can create invite links/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /getGroupInviteLink\(chat\.id\)/);
+  assert.match(modal, /isAdmin \? <button/);
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /match \/groupInvites\/{inviteId}/);
+});
