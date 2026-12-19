@@ -877,7 +877,7 @@ app.post('/api/chat/group-action', async (req, res) => {
   const action = req.body?.action;
   const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
   if (!validId(uid) || !validId(chatId)) return res.status(400).json({ code: 'invalid_group', error: 'A valid group is required.' });
-  if (!['details', 'members-page', 'update', 'add-members', 'remove-member', 'set-admin', 'leave'].includes(action)) {
+  if (!['details', 'members-page', 'update', 'add-members', 'remove-member', 'set-admin', 'leave', 'create-invite', 'revoke-invite', 'join-by-invite'].includes(action)) {
     return res.status(400).json({ code: 'invalid_group_action', error: 'Choose a valid group action.' });
   }
   try {
@@ -885,6 +885,26 @@ app.post('/api/chat/group-action', async (req, res) => {
     const chatSnap = await chatRef.get();
     if (!chatSnap.exists || chatSnap.get('isGroup') !== true) return res.status(404).json({ code: 'group_unavailable', error: 'This group is no longer available.' });
     const participants = chatSnap.get('participants');
+    if (action === 'join-by-invite') {
+      const token = typeof req.body?.token === 'string' ? req.body.token : '';
+      if (!/^[A-Za-z0-9_-]{32,100}$/.test(token)) return res.status(400).json({ code: 'invalid_invite', error: 'This invite link is not valid.' });
+      const inviteId = createHash('sha256').update(token).digest('hex');
+      const inviteRef = serverDb.collection('groupInvites').doc(inviteId);
+      const joined = await serverDb.runTransaction(async transaction => {
+        const [latest, invite] = await Promise.all([transaction.get(chatRef), transaction.get(inviteRef)]);
+        const current = latest.get('participants');
+        const expiresAt = invite.get('expiresAt');
+        if (!latest.exists || latest.get('isGroup') !== true || !invite.exists || invite.get('chatId') !== chatId || invite.get('revoked') === true || !expiresAt || typeof expiresAt.toDate !== 'function' || expiresAt.toDate().getTime() <= Date.now()) throw new Error('invite_unavailable');
+        if (!Array.isArray(current)) throw new Error('invite_unavailable');
+        if (current.includes(uid)) return { alreadyMember: true, membersCount: current.length };
+        if (current.length >= 1024) throw new Error('group_full');
+        const next = [...current, uid];
+        transaction.update(chatRef, { participants: next, membersCount: next.length, updatedAt: FieldValue.serverTimestamp() });
+        transaction.set(chatRef.collection('members').doc(uid), { userId: uid, role: 'member', joinedAt: new Date(), sortKey: Date.now() });
+        return { alreadyMember: false, membersCount: next.length };
+      });
+      return res.status(200).json({ chatId, ...joined });
+    }
     if (!Array.isArray(participants) || !participants.includes(uid)) return res.status(403).json({ code: 'not_group_member', error: 'Only group members can view or manage this conversation.' });
     const ownerId = String(chatSnap.get('ownerId') || chatSnap.get('creatorId') || '');
     const storedAdmins = chatSnap.get('admins');
@@ -942,6 +962,23 @@ app.post('/api/chat/group-action', async (req, res) => {
       });
     }
 
+    if (action === 'create-invite') {
+      if (!isAdmin) return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can create invite links.' });
+      const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
+      const inviteId = createHash('sha256').update(token).digest('hex');
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60_000);
+      await serverDb.collection('groupInvites').doc(inviteId).set({ chatId, createdBy: uid, createdAt: new Date(), expiresAt, revoked: false });
+      const baseUrl = (process.env.APP_BASE_URL || 'https://nexoraapp.com.ng').replace(/\/$/, '');
+      return res.status(200).json({ inviteUrl: baseUrl + '/?joinGroup=' + encodeURIComponent(chatId) + '&invite=' + token, expiresAt: expiresAt.toISOString() });
+    }
+    if (action === 'revoke-invite') {
+      if (!isAdmin) return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can revoke invite links.' });
+      const invites = await serverDb.collection('groupInvites').where('chatId', '==', chatId).where('revoked', '==', false).get();
+      const batch = serverDb.batch();
+      invites.docs.forEach(doc => batch.update(doc.ref, { revoked: true, revokedAt: new Date() }));
+      await batch.commit();
+      return res.status(200).json({ revoked: true });
+    }
     if (!isAdmin && action !== 'leave') return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can make this change.' });
 
     if (action === 'update') {
@@ -1088,6 +1125,7 @@ app.post('/api/chat/group-action', async (req, res) => {
   } catch (error) {
     const code = error instanceof Error ? error.message : '';
     if (code === 'group_unavailable') return res.status(404).json({ code, error: 'This group is no longer available.' });
+    if (code === 'invite_unavailable') return res.status(410).json({ code, error: 'This invite link has expired or been revoked.' });
     if (code === 'group_full') return res.status(409).json({ code, error: 'This group has reached its 1,024-member limit.' });
     if (code === 'group_admin_required' || code === 'group_owner_required') return res.status(403).json({ code, error: 'You do not have permission to make that group change.' });
     if (code === 'invalid_group_member') return res.status(400).json({ code, error: 'That member cannot be removed from this group.' });
