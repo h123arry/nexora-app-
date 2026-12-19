@@ -195,7 +195,7 @@ function createRemoteVideoPoster(videoUrl: string, preferredTimeSeconds?: number
         return;
       }
       try {
-        const fallbackTime = Math.min(video.duration * 0.35, Math.max(0.08, video.duration * 0.08));
+        const fallbackTime = Math.min(video.duration * 0.35, Math.max(0.08, video.duration * 0.35));
         const requestedTime = Number.isFinite(preferredTimeSeconds) ? Number(preferredTimeSeconds) : fallbackTime;
         video.currentTime = Math.min(Math.max(0.08, video.duration - 0.12), Math.max(0.08, requestedTime));
       } catch {
@@ -249,7 +249,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
         const videoSource = post.videoUrl || (typeof post.media === 'string' && (mediaType === 'video' || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(post.media)) ? post.media : '');
         const savedPoster = (post as any).videoThumbnailUrl || (post as any).posterUrl || (isUsablePosterReference(post.image) ? post.image : '') || post.images?.find(isUsablePosterReference);
         const repairKey = `${post.id}:${videoSource}`;
-        if (!videoSource || savedPoster || attemptedPosterRepairs.current.has(repairKey)) continue;
+        if (!videoSource || (savedPoster && (post as any).videoThumbnailSource !== 'auto') || attemptedPosterRepairs.current.has(repairKey)) continue;
         attemptedPosterRepairs.current.add(repairKey);
         try {
           const posterBlob = await createRemoteVideoPoster(normalizeMediaDeliveryUrl(videoSource));
@@ -347,11 +347,11 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
         // those values to <img> produces the broken-file badge seen in profile tiles.
         const thumbnail = isVideo
           ? [
+              repairedPosters[post.id],
               (post as any).videoThumbnailUrl,
               (post as any).posterUrl,
               post.image,
               ...(post.images || []),
-              repairedPosters[post.id],
             ].find(isUsablePosterReference) || ''
           : [
               post.image,
@@ -2153,7 +2153,7 @@ export default function ProfileView({
                   gridPosts={orderedGridPosts} 
                   pinnedPostIds={pinnedPostIdsList} 
                   onSelectPost={(post) => setSelectedGridPost(post)}
-                  repairVideoPosters={isOwnProfile}
+                  repairVideoPosters={true}
                   ownerId={currentUser.id}
                 />
               </div>
