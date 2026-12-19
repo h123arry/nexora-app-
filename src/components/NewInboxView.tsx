@@ -14,6 +14,7 @@ import { createGroupChat } from '../services/firebase/groupChatService';
 import { createMessageRequest, resolveMessageRequest } from '../services/firebase/messageRequestService';
 import { auth } from '../services/firebase/config';
 import CreateGroupChatModal from './CreateGroupChatModal';
+import GroupChatDetailsModal from './GroupChatDetailsModal';
 import { getTranslations } from '../utils/translations';
 import { uploadPrivateChatMediaFile, resolvePrivateChatMedia } from '../services/firebase/storageService';
 import { aggregateMessageReactions, isSupportedOutgoingMediaType, serializeOutgoingMessage, toggleMessageReaction } from '../utils/messageSerialization';
@@ -113,6 +114,7 @@ export default function NewInboxView({
   const [newMessageText, setNewMessageText] = useState('');
   const [showNewMessageModal, setShowNewMessageModal] = useState(false);
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
+  const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const creatorsRef = useRef(creators);
   useEffect(() => { creatorsRef.current = creators; }, [creators]);
@@ -336,6 +338,9 @@ export default function NewInboxView({
       const bPinned = pinnedChats.includes(b.id) ? 1 : 0;
       if (aPinned !== bPinned) return bPinned - aPinned;
 
+      const aUnread = a.unreadCount > 0 ? 1 : 0;
+      const bUnread = b.unreadCount > 0 ? 1 : 0;
+      if (aUnread !== bUnread) return bUnread - aUnread;
       const aTime = a.lastTimestamp ? new Date(a.lastTimestamp).getTime() : 0;
       const bTime = b.lastTimestamp ? new Date(b.lastTimestamp).getTime() : 0;
       return bTime - aTime;
@@ -1002,7 +1007,7 @@ export default function NewInboxView({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     {activeChat.isGroup || !activeChat.partnerId ? (
-                      <h2 className="text-xs font-bold text-white font-sans">{activeChat.partnerName}</h2>
+                      <button type="button" onClick={() => setShowGroupDetails(true)} className="text-left text-xs font-bold text-white hover:text-violet-200 focus-visible:outline-2 focus-visible:outline-violet-300" aria-label="Open group details">{activeChat.partnerName}</button>
                     ) : (
                       <button type="button" onClick={() => onViewProfile?.(activeChat.partnerId)} aria-label={`View ${activeChat.partnerName}'s profile`} className="text-xs font-bold text-white font-sans text-left hover:text-violet-300 focus-visible:outline-2 focus-visible:outline-violet-300">
                         {activeChat.partnerName}
@@ -1385,6 +1390,19 @@ export default function NewInboxView({
           </div>
         )}
       </AnimatePresence>
+
+      {showGroupDetails && activeChat?.isGroup && isServerBackedInbox && (
+        <GroupChatDetailsModal
+          chat={activeChat}
+          currentUserId={currentUser.id}
+          creators={creators}
+          onClose={() => setShowGroupDetails(false)}
+          onUpdated={patch => {
+            setChats(previous => previous.map(item => item.id === activeChat.id ? { ...item, ...patch } : item));
+            setMessageRequests(previous => previous.map(item => item.id === activeChat.id ? { ...item, ...patch } : item));
+          }}
+        />
+      )}
 
       <CreateGroupChatModal
         isOpen={showCreateGroupModal && isServerBackedInbox}
