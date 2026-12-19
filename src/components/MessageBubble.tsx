@@ -382,24 +382,26 @@ export default function MessageBubble({
                     <span className="min-w-0 flex-1 truncate">{message.fileName || 'Attachment'}</span>
                   </div>
                 )}
-                <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                  <div className="relative flex h-[76px] w-[76px] items-center justify-center rounded-full bg-black/65 shadow-xl backdrop-blur-sm">
-                    <svg viewBox="0 0 76 76" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
-                      <circle cx="38" cy="38" r="33" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="3" />
-                      <circle cx="38" cy="38" r="33" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeDasharray={207.35} strokeDashoffset={207.35 * (1 - Math.max(0, Math.min(100, Number(message.customMediaData?.uploadProgress) || 0)) / 100)} />
-                    </svg>
-                    <button type="button" onClick={() => onCancelUpload?.(message)} aria-label="Cancel upload" className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15">
-                      <X className="h-5 w-5" />
-                    </button>
-                    <span className="absolute -bottom-6 whitespace-nowrap text-[10px] font-semibold tabular-nums text-white">{Math.max(0, Math.min(100, Number(message.customMediaData?.uploadProgress) || 0))}%</span>
+                {message.status === 'sending' && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                    <div className="relative flex h-[76px] w-[76px] items-center justify-center rounded-full bg-black/65 shadow-xl backdrop-blur-sm">
+                      <svg viewBox="0 0 76 76" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+                        <circle cx="38" cy="38" r="33" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="3" />
+                        <circle cx="38" cy="38" r="33" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeDasharray={207.35} strokeDashoffset={207.35 * (1 - Math.max(0, Math.min(100, Number(message.customMediaData?.uploadProgress) || 0)) / 100)} />
+                      </svg>
+                      <button type="button" onClick={() => onCancelUpload?.(message)} aria-label="Cancel upload" className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15">
+                        <X className="h-5 w-5" />
+                      </button>
+                      <span className="absolute -bottom-6 whitespace-nowrap text-[10px] font-semibold tabular-nums text-white">{Math.max(0, Math.min(100, Number(message.customMediaData?.uploadProgress) || 0))}%</span>
+                    </div>
                   </div>
-                </div>
+                )}
                 {message.customMediaData?.uploadError && <p role="status" className="px-1 pt-2 text-[10px] text-rose-300">{message.customMediaData.uploadError}</p>}
               </div>
             ) : isVoice ? (
               voiceStoragePath ? (
-                <div className="min-w-[240px] max-w-[320px] rounded-xl border border-white/10 bg-black/25 p-2">
-                  <p className="mb-1 text-[10px] font-medium text-[var(--nx-muted)]">Voice message{message.voiceDuration ? ` · ${message.voiceDuration}` : ''}</p>
+                <div className="min-w-[240px] max-w-[320px] bg-transparent py-1">
+                  <p className="mb-2 text-[10px] font-medium text-white/55">Voice note{message.voiceDuration ? ` · ${message.voiceDuration}` : ''}</p>
                   {voiceStoragePath.startsWith('chats/') && !privateVoiceUrl ? (
                     <button type="button" disabled={loadingPrivateVoice} onClick={async () => {
                       setLoadingPrivateVoice(true);
