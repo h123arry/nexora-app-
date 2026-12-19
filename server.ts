@@ -917,7 +917,7 @@ app.post('/api/chat/group-action', async (req, res) => {
           id: chatId, name: String(chatSnap.get('groupName') || chatSnap.get('name') || chatSnap.get('partnerName') || 'Group').slice(0, 80),
           description: String(chatSnap.get('groupDescription') || chatSnap.get('partnerBio') || '').slice(0, 500),
           groupPhotoUrl: typeof chatSnap.get('groupPhotoUrl') === 'string' ? String(chatSnap.get('groupPhotoUrl')).slice(0, 2000) : '',
-          ownerId, adminIds, members, nextCursor: hasMore ? cursor + pageRows.length : null,
+          ownerId, adminIds, members, membersCount: Number(chatSnap.get('membersCount') || legacyIds.length), nextCursor: hasMore ? cursor + pageRows.length : null,
         } : { members, nextCursor: hasMore ? pageRows[pageRows.length - 1]?.sortKey : null });
       }
       const hasMore = memberRows.length > pageSize;
@@ -938,7 +938,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         id: chatId, name: String(chatSnap.get('groupName') || chatSnap.get('name') || chatSnap.get('partnerName') || 'Group').slice(0, 80),
         description: String(chatSnap.get('groupDescription') || chatSnap.get('partnerBio') || '').slice(0, 500),
         groupPhotoUrl: typeof chatSnap.get('groupPhotoUrl') === 'string' ? String(chatSnap.get('groupPhotoUrl')).slice(0, 2000) : '',
-        ownerId, adminIds, members, nextCursor,
+        ownerId, adminIds, members, membersCount: Number(chatSnap.get('membersCount') || participants.length), nextCursor,
       });
     }
 
