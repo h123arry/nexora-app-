@@ -45,6 +45,10 @@ const isResourceExhaustedError = (error: unknown): boolean => {
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+// Render terminates the public connection at one trusted reverse-proxy hop.
+// Trusting that hop restores the real client IP for express-rate-limit and
+// prevents ERR_ERL_UNEXPECTED_X_FORWARDED_FOR on authenticated social actions.
+app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
 // Global HTTP backstop; sensitive social mutations also have stricter per-user
@@ -1256,7 +1260,7 @@ app.post('/api/social/post-comment-reply', async (req, res) => {
         if (existing.userId !== uid) throw new Error('reply_id_conflict');
         return existing;
       }
-      if (replies.length >= 500) throw new Error('reply_limit');
+      if (replies.length >= 200) throw new Error('reply_limit');
       const actorSnap = await tx.get(serverDb.collection('publicProfiles').doc(uid));
       const userSnap = actorSnap.exists ? null : await tx.get(serverDb.collection('users').doc(uid));
       if (!actorSnap.exists && !userSnap?.exists) throw new Error('profile_required');
