@@ -3008,3 +3008,42 @@ body {
   outline: 0 !important;
   border-radius: 0 !important;
 }
+
+
+/* Production mobile guardrails: preserve edge-to-edge media while preventing
+   accidental horizontal page scroll and keeping the feed clear of the device dock. */
+.nx-feed-stage {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.nx-feed-stage > * {
+  min-width: 0;
+}
+.nx-feed-stage .nx-feed-list {
+  min-width: 0;
+  padding-bottom: max(7rem, calc(5.5rem + env(safe-area-inset-bottom, 0px)));
+}
+.nx-feed-stage img,
+.nx-feed-stage video {
+  max-width: 100%;
+}
+@media (max-width: 767px) {
+  .nx-feed-stage .nx-feed-post:not(.nx-feed-post-video) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .nx-feed-stage .nx-feed-post:not(.nx-feed-post-video) .nx-feed-media {
+    max-width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-feed-stage *,
+  .nx-feed-stage *::before,
+  .nx-feed-stage *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
