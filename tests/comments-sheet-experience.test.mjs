@@ -216,6 +216,8 @@ test('reply Spark state is restored from authenticated server markers before tog
   assert.match(stateRoute, /likedCommentIds/);
   assert.match(feed, /setReplySparkLoadingPostId\(postId\)/);
   assert.match(feed, /result\.likedReplyKeys/);
+  assert.match(feed, /const replyLikeCounts = new Map<string, number>\(\)/);
+  assert.match(feed, /replyLikeCounts\.get\(key\) \?\? 0/);
   assert.match(feed, /result\.likedCommentIds/);
   assert.match(feed, /setLocalPosts\(previous => previous\.map/);
   assert.match(feed, /replySparkLoadFailedPostId === post\.id/);
