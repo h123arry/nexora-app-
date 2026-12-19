@@ -4,7 +4,7 @@ import { collection, query, onSnapshot, orderBy, limit, doc, deleteDoc, updateDo
 import { auth, db } from '../lib/firebase';
 import { User, Notification } from '../types';
 import OriginAttributionInbox from './OriginAttributionInbox';
-import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, MoreVertical, Trash2 } from 'lucide-react';
+import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, MoreVertical, Trash2 } from 'lucide-react';
 
 interface ActivityViewProps {
   currentUser: User;
@@ -124,12 +124,25 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
 
   const getIcon = (type: string) => {
     switch (type) {
-      case 'like': return <Heart className="w-5 h-5 text-pink-500 fill-pink-500/20" />;
-      case 'comment': return <MessageSquare className="w-5 h-5 text-violet-400" />;
-      case 'follow': return <UserCheck className="w-5 h-5 text-emerald-400" />;
+      case 'like':
+      case 'spark':
+      case 'spark_received':
+      case 'post_spark': return <Zap className="w-5 h-5 text-violet-300 fill-violet-300/15" />;
+      case 'comment':
+      case 'reply':
+      case 'comment_reply':
+      case 'mention': return <MessageSquare className="w-5 h-5 text-violet-400" />;
+      case 'comment_like': return <Heart className="w-5 h-5 text-pink-400 fill-pink-400/15" />;
+      case 'follow':
+      case 'new_follower': return <UserCheck className="w-5 h-5 text-emerald-400" />;
+      case 'message':
+      case 'new_message': return <MessageSquare className="w-5 h-5 text-sky-300" />;
+      case 'circle_join':
+      case 'community_join': return <Users className="w-5 h-5 text-violet-300" />;
       case 'mission_milestone': return <Award className="w-5 h-5 text-amber-500" />;
       case 'reputation_milestone': return <Star className="w-5 h-5 text-yellow-400" />;
-      case 'system': return <Shield className="w-5 h-5 text-cyan-400" />;
+      case 'system':
+      case 'security': return <Shield className="w-5 h-5 text-cyan-400" />;
       default: return <Bell className="w-5 h-5 text-zinc-400" />;
     }
   };
