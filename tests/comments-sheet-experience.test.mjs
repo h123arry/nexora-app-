@@ -50,7 +50,6 @@ test('comments sheet is portaled above animated feed cards and keeps its compose
   assert.match(server, /You can only edit your own comments\./);
   assert.match(server, /const removedCount = 1 \+ \(Array\.isArray\(comment\.replies\) \? comment\.replies\.length : 0\)/);
   assert.match(server, /commentsCount, commentsUpdatedAt: FieldValue\.serverTimestamp\(\)/);
-  const replyRoute = server.slice(server.indexOf("app.post('/api/social/post-comment-reply'"), server.indexOf("app.use('/api/social/comment-spark-state'"));
   assert.match(replyRoute, /const embeddedCount = comments\.reduce/);
   assert.match(replyRoute, /commentsCount, commentsUpdatedAt/);
   const editService = await readFile(new URL('../src/services/firebase/postCommentDeletionService.ts', import.meta.url), 'utf8');
