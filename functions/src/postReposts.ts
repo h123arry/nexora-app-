@@ -5,6 +5,7 @@ export interface PostRepostResult {
   reposted: boolean;
   repostPostId: string;
   shares: number;
+  quoteCount: number;
   post: Record<string, unknown>;
 }
 
@@ -41,9 +42,11 @@ export async function createPublicPostRepost(
   if (quoteText.length > 500) throw new Error('Quote text cannot exceed 500 characters.');
 
   const sourceRef = db.collection('posts').doc(postId);
-  const markerRef = db.collection('users').doc(uid).collection('postReposts').doc(postId);
+  const actionKey = quoteText ? 'quote' : 'repost';
+  const markerCollection = quoteText ? 'postQuotes' : 'postReposts';
+  const markerRef = db.collection('users').doc(uid).collection(markerCollection).doc(postId);
   const actorRef = db.collection('publicProfiles').doc(uid);
-  const repostId = `repost_${createHash('sha256').update(uid + ':' + postId).digest('hex').slice(0, 48)}`;
+  const repostId = `${actionKey}_${createHash('sha256').update(uid + ':' + postId + ':' + actionKey).digest('hex').slice(0, 48)}`;
   const repostRef = db.collection('posts').doc(repostId);
 
   return db.runTransaction(async transaction => {
@@ -58,12 +61,14 @@ export async function createPublicPostRepost(
     }
     const sourceData = source.data() || {};
     const currentShares = Number.isSafeInteger(sourceData.shares) && sourceData.shares >= 0 ? sourceData.shares : 0;
+    const currentQuoteCount = Number.isSafeInteger(sourceData.quoteCount) && sourceData.quoteCount >= 0 ? sourceData.quoteCount : 0;
     if (marker.exists) {
       if (!existingRepost.exists) throw new Error('The saved quote could not be loaded. Please refresh and try again.');
       return {
         reposted: true,
         repostPostId: String(marker.get('repostPostId') || repostId),
         shares: currentShares,
+        quoteCount: currentQuoteCount,
         post: { id: existingRepost.id, ...existingRepost.data() },
       };
     }
@@ -95,7 +100,9 @@ export async function createPublicPostRepost(
       saves: 0,
       comments: [],
       timestamp: new Date().toISOString(),
-      isRepost: true,
+      isRepost: !quoteText,
+      isQuoteRepost: Boolean(quoteText),
+      quoteCount: 0,
       sourcePostId: originalPostId,
       repostedBy: uid,
       repostedAt: FieldValue.serverTimestamp(),
@@ -103,7 +110,6 @@ export async function createPublicPostRepost(
 
     if (quoteText) {
       repost.quoteText = quoteText;
-      repost.isQuoteRepost = true;
     }
 
     for (const key of ['image', 'images', 'videoUrl', 'voiceAudioUrl', 'voiceTranscript', 'isVoice', 'voiceDuration', 'videoDuration', 'media', 'location']) {
@@ -115,20 +121,21 @@ export async function createPublicPostRepost(
       repostPostId: repostId,
       createdAt: FieldValue.serverTimestamp(),
     });
-    transaction.update(sourceRef, { shares: currentShares + 1 });
+    if (quoteText) transaction.update(sourceRef, { quoteCount: currentQuoteCount + 1 });
+    else transaction.update(sourceRef, { shares: currentShares + 1 });
 
     const authorId = String(sourceData.userId || sourceData.authorId || '');
     if (authorId && authorId !== uid) {
-      const notificationRef = db.collection('users').doc(authorId).collection('notifications').doc(`repost_${randomUUID()}`);
+      const notificationRef = db.collection('users').doc(authorId).collection('notifications').doc(`${actionKey}_${randomUUID()}`);
       transaction.create(notificationRef, {
         id: notificationRef.id,
-        type: 'repost',
+        type: quoteText ? 'quote' : 'repost',
         userId: uid,
         username: String(profile.username || 'A Nexora member').slice(0, 80),
         actorName: String(profile.name || profile.username || 'NEXORA member').slice(0, 100),
         avatar: typeof profile.avatar === 'string' ? profile.avatar.slice(0, 1000) : '',
         targetId: postId,
-        content: 'reposted your public post',
+        content: quoteText ? 'quoted your public post' : 'reposted your public post',
         timestamp: new Date().toISOString(),
         isRead: false,
       });
@@ -136,7 +143,8 @@ export async function createPublicPostRepost(
     return {
       reposted: true,
       repostPostId: repostId,
-      shares: currentShares + 1,
+      shares: quoteText ? currentShares : currentShares + 1,
+      quoteCount: quoteText ? currentQuoteCount + 1 : currentQuoteCount,
       post: { ...repost, repostedAt: new Date().toISOString() },
     };
   });
