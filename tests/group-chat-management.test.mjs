@@ -102,6 +102,17 @@ test('group membership directory supports bounded cursor pages', async () => {
   assert.match(modal, /loadingMoreMembers/);
 });
 
+test('group invitations generate QR codes locally and validate scanned NEXORA invite links', async () => {
+  const qrLibrary = await readFile(new URL('../src/vendor/qrcode.js', import.meta.url), 'utf8');
+  assert.match(qrLibrary, /Licensed under the MIT license/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /qrcode\(0, 'M'\)/);
+  assert.match(modal, /createDataURL\(5, 2\)/);
+  assert.match(modal, /BarcodeDetector/);
+  assert.match(modal, /joinGroup/);
+  assert.match(modal, /invite\.hostname === 'nexoraapp\.com\.ng'/);
+});
+
 test('group member search is authenticated and searches the complete server-side membership', async () => {
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(server, /'members-search'/);
