@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('Circles separates loading, failed, and empty states', async () => {
+  const source = await readFile(new URL('../src/components/CirclesView.tsx', import.meta.url), 'utf8');
+  assert.match(source, /circlesError \? \(/);
+  assert.match(source, /isLoadingCircles \? \(/);
+  assert.match(source, /No Circles yet/);
+  assert.match(source, /aria-label="Loading Circles"/);
+});
+
+test('Circles discovery exposes a real retry that reloads the public list', async () => {
+  const source = await readFile(new URL('../src/components/CirclesView.tsx', import.meta.url), 'utf8');
+  assert.match(source, /circlesReloadKey/);
+  assert.match(source, /setCirclesReloadKey\(value => value \+ 1\)/);
+  assert.match(source, /CommunityService\.listPublicCommunities\(currentUser\.id\)/);
+  assert.match(source, /setCirclesError\(null\)/);
+});
+
+test('Circle filters use the restrained NEXORA purple active state', async () => {
+  const source = await readFile(new URL('../src/components/CirclesView.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /border-pink-500 text-pink-400/);
+  assert.match(source, /border-violet-400 text-white/);
+});
