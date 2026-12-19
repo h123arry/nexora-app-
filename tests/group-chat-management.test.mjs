@@ -21,7 +21,7 @@ test('group administration protects ownership and validates member invitations',
   assert.match(route, /action === 'add-members'/);
   assert.match(route, /group_member_restricted/);
   assert.match(route, /group_member_privacy/);
-  assert.match(route, /merged\.length > 50/);
+  assert.match(route, /merged\.length > 1024/);
   assert.match(route, /targetId === ownerId/);
   assert.match(route, /if \(ownerId !== uid\).*group_owner_required/s);
   assert.match(server, /ownerId: ownerUid, creatorId: ownerUid, admins: \[ownerUid\]/);
@@ -36,6 +36,9 @@ test('group details modal exposes member, role, group information and leave cont
   assert.match(modal, /updateGroupChat/);
   assert.match(modal, /leaveGroupChat/);
   assert.match(modal, /Group details/);
+  assert.match(modal, /groupPhotoFile/);
+  assert.match(modal, /old.length < 100/);
+  assert.match(server, /rawIds.length > 100/);
 });
 
 test('inbox prioritizes pinned and unread conversations and opens group details', async () => {
