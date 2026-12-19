@@ -429,7 +429,14 @@ export default function MessageBubble({
                     </div>
                   </div>
                 )}
-                {message.customMediaData?.uploadError && <p role="status" className="px-1 pt-2 text-[10px] text-rose-300">{message.customMediaData.uploadError}</p>}
+                {message.customMediaData?.uploadError && (
+                  <div className="flex items-center gap-2 px-1 pt-2 text-[10px] text-white/65">
+                    <span role="status" className="min-w-0 flex-1 truncate">{message.customMediaData.uploadError}</span>
+                    {message.status === 'failed' && (
+                      <button type="button" onClick={() => onRetry?.(message)} className="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold text-white underline decoration-white/35 underline-offset-2" aria-label="Retry sending this attachment">Retry</button>
+                    )}
+                  </div>
+                )}
               </div>
             ) : isVoice ? (
               voiceStoragePath ? (
@@ -683,7 +690,7 @@ export default function MessageBubble({
               <span className="opacity-60"><RelativeTime timestamp={message.timestamp} /></span>
               {isMe && (
                 <div className="flex items-center">
-                  {message.isOfflineUnsent || message.status === 'failed' ? (
+                  {(message.isOfflineUnsent || message.status === 'failed') && !isUploadingAttachment ? (
                     <button type="button" onClick={() => onRetry?.(message)} className="ml-1 rounded-md border border-orange-300/20 bg-orange-400/10 px-1.5 py-0.5 text-[8px] font-bold text-orange-200">Retry</button>
                   ) : message.status === 'sending' ? (
                     <Check className="w-3 h-3 text-white/30 animate-pulse" />
