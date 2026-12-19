@@ -4,7 +4,7 @@ import type { Chat, User } from '../types';
 import { uploadMediaFile } from '../services/firebase/storageService';
 import {
   addGroupMembers, getGroupChatDetails, leaveGroupChat, removeGroupMember,
-  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, createGroupInviteLink, getGroupInviteLink, revokeGroupInviteLinks, type GroupChatDetails,
+  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, searchGroupChatMembers, createGroupInviteLink, getGroupInviteLink, revokeGroupInviteLinks, type GroupChatDetails,
 } from '../services/firebase/groupChatService';
 
 interface Props {
@@ -29,6 +29,8 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [description, setDescription] = useState(chat.partnerBio || '');
   const [search, setSearch] = useState('');
   const [memberSearch, setMemberSearch] = useState('');
+  const [remoteMemberResults, setRemoteMemberResults] = useState<GroupChatDetails['members']>([]);
+  const [searchingMembers, setSearchingMembers] = useState(false);
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [showAddMembers, setShowAddMembers] = useState(false);
@@ -69,10 +71,28 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     }
   };
 
+  useEffect(() => {
+    const term = memberSearch.trim();
+    if (term.length < 2) {
+      setRemoteMemberResults([]);
+      setSearchingMembers(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchingMembers(true);
+    const timer = window.setTimeout(() => {
+      void searchGroupChatMembers(chat.id, term)
+        .then(results => { if (!cancelled) setRemoteMemberResults(results); })
+        .catch(cause => { if (!cancelled) setError(cause instanceof Error ? cause.message : 'Member search could not be completed.'); })
+        .finally(() => { if (!cancelled) setSearchingMembers(false); });
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [chat.id, memberSearch]);
+
   const isAdmin = Boolean(details?.adminIds.includes(currentUserId) || details?.ownerId === currentUserId);
   const isOwner = details?.ownerId === currentUserId;
   const memberIds = useMemo(() => new Set(details?.members.map(member => member.id) || []), [details]);
-  const visibleMembers = useMemo(() => (details?.members || []).filter(member => !memberSearch.trim() || member.name.toLowerCase().includes(memberSearch.toLowerCase()) || member.username.toLowerCase().includes(memberSearch.toLowerCase())), [details?.members, memberSearch]);
+  const visibleMembers = useMemo(() => memberSearch.trim().length >= 2 ? remoteMemberResults : (details?.members || []), [details?.members, memberSearch, remoteMemberResults]);
   const candidates = useMemo(() => creators.filter(user =>
     user.id !== currentUserId && !memberIds.has(user.id)
     && (!search.trim() || user.name.toLowerCase().includes(search.toLowerCase()) || user.username.toLowerCase().includes(search.toLowerCase()))
@@ -166,7 +186,8 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           </div>
           <div className="mt-2 flex items-center justify-between"><span className="text-[10px] text-zinc-400">{selected.length}/100 selected</span><button type="button" disabled={busy || !selected.length} onClick={addSelected} className="rounded-lg bg-violet-600 px-3 py-2 text-[11px] font-bold text-white disabled:opacity-40">Add to group</button></div>
         </div>}
-        {!loading && (details?.members.length || 0) > 0 && <div className="relative mb-2"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" /><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} className="nx-field w-full py-2 pl-9 pr-3 text-xs" placeholder="Search loaded members" aria-label="Search loaded group members" /></div>}
+        {!loading && (details?.members.length || 0) > 0 && <div className="relative mb-2"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" /><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} className="nx-field w-full py-2 pl-9 pr-3 text-xs" placeholder="Search all group members" aria-label="Search all group members" /></div>}
+        {searchingMembers && <p className="py-2 text-center text-[10px] text-violet-200">Searching all members…</p>}
         {loading ? <div className="flex items-center justify-center gap-2 py-10 text-xs text-zinc-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading members…</div> : <div className="space-y-1">
           {visibleMembers.map(member => <div key={member.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.035]">
             <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/10 bg-gradient-to-br from-violet-500/25 to-slate-700/60 text-[11px] font-bold text-white"><span className="flex h-full w-full items-center justify-center">{member.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "N"}</span>{member.avatar && <img src={member.avatar} alt={member.name + " profile picture"} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover" />}</div>
