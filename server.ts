@@ -1250,6 +1250,7 @@ app.post('/api/social/post-comment-reply', async (req, res) => {
     const result = await serverDb.runTransaction(async tx => {
       const postSnap = await tx.get(postRef);
       if (!postSnap.exists || postSnap.get('audience') !== 'public') throw new Error('post_unavailable');
+      if (postSnap.get('commentsDisabled') === true) throw new Error('comments_disabled');
       const comments = Array.isArray(postSnap.get('comments')) ? [...postSnap.get('comments')] : [];
       const index = comments.findIndex((item: any) => item?.id === commentId);
       if (index < 0) throw new Error('comment_unavailable');
@@ -1297,6 +1298,7 @@ app.post('/api/social/post-comment-reply', async (req, res) => {
   } catch (error) {
     const code = error instanceof Error ? error.message : '';
     if (code === 'post_unavailable' || code === 'comment_unavailable') return res.status(404).json({ code, error: 'This comment is no longer available.' });
+    if (code === 'comments_disabled') return res.status(403).json({ code, error: 'Comments are disabled for this post.' });
     if (code === 'profile_required') return res.status(403).json({ code, error: 'Complete your profile before replying.' });
     if (code === 'reply_limit') return res.status(409).json({ code, error: 'This comment has reached its reply limit.' });
     if (code === 'reply_id_conflict') return res.status(409).json({ code, error: 'Please retry sending your reply.' });
