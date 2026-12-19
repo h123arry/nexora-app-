@@ -706,20 +706,21 @@ export default function NexoraVideoPlayer({
       // local profile cache can briefly be stale during auth restoration.
       const authenticatedUser = auth.currentUser;
       if (authenticatedUser) {
+        const requestViewSessionId = viewSessionIdRef.current;
         publicViewRequestInFlightRef.current = true;
         lastPublicViewAttemptAtRef.current = Date.now();
         void authenticatedUser.getIdToken()
           .then(token => fetch(apiRequestUrl('api/social/post-view'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ postId: post.id, kind: 'video', viewSessionId: viewSessionIdRef.current }),
+            body: JSON.stringify({ postId: post.id, kind: 'video', viewSessionId: requestViewSessionId }),
           }))
           .then(async response => {
             if (!response.ok) throw new Error(`Post view request failed (${response.status}).`);
             return await response.json() as { counted?: boolean; views?: number };
           })
           .then(payload => {
-            viewLoggedRef.current = true;
+            if (viewSessionIdRef.current === requestViewSessionId) viewLoggedRef.current = true;
             if (Number.isSafeInteger(payload?.views) && (payload.views as number) >= 0) {
               setDisplayedViews(payload.views as number);
               window.dispatchEvent(new CustomEvent('nexora-post-views-updated', {
@@ -727,7 +728,9 @@ export default function NexoraVideoPlayer({
               }));
             }
           }).catch(() => {
-            // Use bounded exponential backoff for temporary network/API failures.
+            // A failed request from a previous viewing session must not throttle
+            // the next deliberate reopen of this video.
+            if (viewSessionIdRef.current !== requestViewSessionId) return;
             publicViewRetryAttemptRef.current = Math.min(6, publicViewRetryAttemptRef.current + 1);
             publicViewRetryAfterRef.current = Date.now() + getPublicVideoViewRetryDelayMs(publicViewRetryAttemptRef.current);
           }).finally(() => {
