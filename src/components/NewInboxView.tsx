@@ -222,8 +222,8 @@ export default function NewInboxView({
   useEffect(() => {
     if (!isServerBackedInbox) return;
     return watchInboxChats(currentUser.id, creatorsRef.current, serverChats => {
-      setMessageRequests(serverChats.filter(chat => chat.requestStatus === 'pending' && chat.requesterId !== currentUser.id));
-      setChats(serverChats.filter(chat => !chat.requestStatus || chat.requestStatus === 'accepted' || (chat.requestStatus === 'pending' && chat.requesterId === currentUser.id)));
+      setMessageRequests(serverChats.filter(chat => chat.requestStatus === 'pending'));
+      setChats(serverChats.filter(chat => !chat.requestStatus || chat.requestStatus === 'accepted'));
     }, error => {
       console.warn('[NEXORA inbox] Your chat list could not be loaded:', error.message);
     });
@@ -945,7 +945,9 @@ export default function NewInboxView({
 
                     <div className="flex items-center justify-between">
                       <p className="text-xs text-zinc-400 truncate font-sans">
-                        {chat.lastMessage || 'Start a conversation'}
+                        {chat.requestStatus === 'pending'
+                          ? chat.requesterId === currentUser.id ? 'Request sent · waiting for reply' : (chat.lastMessage || 'Wants to message you')
+                          : (chat.lastMessage || 'Start a conversation')}
                       </p>
                       {chat.unreadCount > 0 && (
                         <span className="ml-2 px-1.5 py-0.5 bg-violet-600 text-white text-[10px] font-bold rounded-full min-w-[18px] text-center shadow-md shrink-0">
