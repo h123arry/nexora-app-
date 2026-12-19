@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Zap, MessageSquare, Send, Bookmark, MoreVertical, Edit3, Archive, Trash, UserPlus, EyeOff, Download, ImageOff, Eye } from 'lucide-react';
+import { Zap, MessageSquare, Send, Bookmark, MoreVertical, Edit3, Archive, Trash, UserPlus, EyeOff, Download, ImageOff, Eye, RefreshCw } from 'lucide-react';
 import VideoBottomSheet from './VideoBottomSheet';
 import { resolveMediaUrl } from '../utils/indexedDbStorage';
 import NexoraWatermark from './branding/NexoraWatermark';
@@ -84,6 +84,29 @@ export default function NexoraImagePlayer({
   });
   const touchStartX = useRef<number | null>(null);
   const suppressImageClick = useRef(false);
+
+  const handleRetryImage = async () => {
+    const source = rawImages[currentImageIndex];
+    if (!source) return;
+    setHasImageLoadError(false);
+    setIsImageLoading(true);
+    setIsResolvingMedia(true);
+    try {
+      const resolved = await resolveMediaUrl(source);
+      if (!resolved) throw new Error('Media URL unavailable');
+      setDisplayImages(previous => {
+        const next = [...previous];
+        next[currentImageIndex] = resolved;
+        return next;
+      });
+      setImageRetryAttempt(0);
+      setIsResolvingMedia(false);
+    } catch {
+      setIsResolvingMedia(false);
+      setIsImageLoading(false);
+      setHasImageLoadError(true);
+    }
+  };
 
   const handleDownloadWatermarkedImage = async () => {
     const imgSrc = displayImages[currentImageIndex];
@@ -399,6 +422,9 @@ export default function NexoraImagePlayer({
                 </div>
                 <p className="text-sm font-bold text-white">Media unavailable</p>
                 <p className="text-xs text-zinc-400 max-w-xs">This image could not be loaded. The post caption and actions are still available.</p>
+                <button type="button" onClick={() => { void handleRetryImage(); }} className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-xl border border-violet-300/30 bg-violet-500/15 px-4 py-2 text-xs font-semibold text-violet-100 transition-colors hover:bg-violet-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300">
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry image
+                </button>
               </div>
             )}
           </>
