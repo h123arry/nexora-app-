@@ -29,7 +29,7 @@ export function watchInboxPreferences(
       pinned: item.data().pinned === true,
       archived: item.data().archived === true,
       muted: item.data().muted === true,
-    })).filter(item => item.pinned || item.archived));
+    })).filter(item => item.pinned || item.archived || item.muted));
   }, error => onError?.(error));
 }
 
