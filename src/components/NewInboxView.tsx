@@ -1457,7 +1457,7 @@ export default function NewInboxView({
               : new Blob([audioBlob], { type: contentType });
             setIsUploadingAttachment(true);
             setAttachmentProgress(0);
-            let uploaded;
+            let uploaded: Awaited<ReturnType<typeof uploadPrivateChatMediaFile>>;
             try {
               uploaded = await uploadPrivateChatMediaFile({
                 file: uploadBlob,
