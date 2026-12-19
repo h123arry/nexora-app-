@@ -23,6 +23,8 @@ test('post-view retries stop when the card leaves the visible area or unmounts',
 test('video views count once per qualified viewing session and allow a later re-open', async () => {
   const player = await readFile(new URL('../src/components/NexoraVideoPlayer.tsx', import.meta.url), 'utf8');
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const feed = await readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8');
+  assert.match(feed, /if \(isVideo\) return true/);
   assert.match(player, /viewSessionIdRef/);
   assert.match(player, /viewSessionId: requestViewSessionId/);
   assert.match(player, /if \(!active\)[\s\S]*?viewSessionIdRef\.current = ''/);
