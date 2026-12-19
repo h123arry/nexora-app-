@@ -899,11 +899,11 @@ app.post('/api/chat/group-action', async (req, res) => {
       const memberDirectory = chatRef.collection('members');
       let memberDocs = await memberDirectory.orderBy('sortKey').startAfter(cursor).limit(pageSize + 1).get();
       let memberRows = memberDocs.docs;
-      if (memberRows.length === 0 && cursor === 0) {
-        const legacyIds = Array.isArray(participants) ? participants : [];
-        const legacyRows = await Promise.all(legacyIds.slice(0, pageSize + 1).map(async (memberId, index) => {
+      if (memberRows.length < Math.min(pageSize + 1, Number(chatSnap.get('membersCount') || participants.length || 0)) && Array.isArray(participants)) {
+        const legacyIds = participants;
+        const legacyRows = await Promise.all(legacyIds.slice(cursor, cursor + pageSize + 1).map(async (memberId, index) => {
           const profile = await serverDb.collection('users').doc(memberId).get();
-          return { id: memberId, sortKey: index + 1, profile: profile.data() || {} };
+          return { id: memberId, sortKey: cursor + index + 1, profile: profile.data() || {} };
         }));
         const hasMore = legacyRows.length > pageSize;
         const pageRows = legacyRows.slice(0, pageSize);
@@ -917,7 +917,7 @@ app.post('/api/chat/group-action', async (req, res) => {
           id: chatId, name: String(chatSnap.get('groupName') || chatSnap.get('name') || chatSnap.get('partnerName') || 'Group').slice(0, 80),
           description: String(chatSnap.get('groupDescription') || chatSnap.get('partnerBio') || '').slice(0, 500),
           groupPhotoUrl: typeof chatSnap.get('groupPhotoUrl') === 'string' ? String(chatSnap.get('groupPhotoUrl')).slice(0, 2000) : '',
-          ownerId, adminIds, members, nextCursor: hasMore ? pageRows[pageRows.length - 1]?.sortKey : null,
+          ownerId, adminIds, members, nextCursor: hasMore ? cursor + pageRows.length : null,
         } : { members, nextCursor: hasMore ? pageRows[pageRows.length - 1]?.sortKey : null });
       }
       const hasMore = memberRows.length > pageSize;
