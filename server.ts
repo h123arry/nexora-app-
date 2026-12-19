@@ -1182,12 +1182,13 @@ app.post('/api/chat/message-notification', async (req, res) => {
 app.use('/api/social/post-view', requireFirebaseUser, postViewHttpLimiter);
 app.post('/api/social/post-view', async (req, res) => {
   const uid = res.locals.userId;
-  const { postId, kind, visibleSeconds } = req.body || {};
+  const { postId, kind, visibleSeconds, viewSessionId } = req.body || {};
   if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
     return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to record a view.' });
   }
   if (typeof postId !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(postId)
     || !['video', 'text'].includes(kind)
+    || (kind === 'video' && (typeof viewSessionId !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(viewSessionId)))
     || (kind === 'text' && (typeof visibleSeconds !== 'number' || !Number.isFinite(visibleSeconds) || visibleSeconds < 0 || visibleSeconds > 60))) {
     return res.status(400).json({ code: 'invalid_post_view', error: 'A valid post view is required.' });
   }
@@ -1227,18 +1228,23 @@ app.post('/api/social/post-view', async (req, res) => {
       }
 
       const currentViews = Number.isSafeInteger(post.views) && post.views >= 0 ? post.views : 0;
-      if (markerSnap.exists && markerSnap.get('lastCountedDay') === day) {
+      const alreadyCountedToday = markerSnap.exists && markerSnap.get('lastCountedDay') === day;
+      const sameVideoSession = kind === 'video' && markerSnap.exists
+        && markerSnap.get('lastViewSessionId') === viewSessionId;
+      if (kind === 'text' && alreadyCountedToday || sameVideoSession) {
         return { counted: false, views: currentViews };
       }
       const dailySnap = await tx.get(dailyRef);
       tx.set(markerRef, {
         postId, creatorId, viewerHash: createHash('sha256').update(uid).digest('hex').slice(0, 40),
         lastCountedDay: day, lastCountedAt: FieldValue.serverTimestamp(),
+        ...(kind === 'video' ? { lastViewSessionId: viewSessionId } : {}),
       }, { merge: true });
       tx.update(postRef, { views: currentViews + 1, viewsUpdatedAt: FieldValue.serverTimestamp() });
       if (dailySnap.exists) {
         tx.update(dailyRef, {
-          views: FieldValue.increment(1), uniqueViewers: FieldValue.increment(1),
+          views: FieldValue.increment(1),
+          ...(!alreadyCountedToday ? { uniqueViewers: FieldValue.increment(1) } : {}),
           updatedAt: FieldValue.serverTimestamp(),
         });
       } else {
