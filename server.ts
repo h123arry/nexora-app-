@@ -877,7 +877,7 @@ app.post('/api/chat/group-action', async (req, res) => {
   const action = req.body?.action;
   const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
   if (!validId(uid) || !validId(chatId)) return res.status(400).json({ code: 'invalid_group', error: 'A valid group is required.' });
-  if (!['details', 'members-page', 'update', 'add-members', 'remove-member', 'set-admin', 'leave', 'create-invite', 'revoke-invite', 'join-by-invite'].includes(action)) {
+  if (!['details', 'members-page', 'update', 'add-members', 'remove-member', 'set-admin', 'leave', 'get-invite', 'create-invite', 'revoke-invite', 'join-by-invite'].includes(action)) {
     return res.status(400).json({ code: 'invalid_group_action', error: 'Choose a valid group action.' });
   }
   try {
@@ -962,12 +962,19 @@ app.post('/api/chat/group-action', async (req, res) => {
       });
     }
 
+    if (action === 'get-invite') {
+      const activeInvites = await serverDb.collection('groupInvites').where('chatId', '==', chatId).get();
+      const activeInvite = activeInvites.docs.filter(doc => doc.get('revoked') !== true && doc.get('expiresAt')?.toDate?.()?.getTime() > Date.now() && typeof doc.get('token') === 'string').sort((a, b) => (b.get('createdAt')?.toDate?.()?.getTime() || 0) - (a.get('createdAt')?.toDate?.()?.getTime() || 0))[0];
+      if (!activeInvite) return res.status(404).json({ code: 'invite_not_found', error: 'No active invite link yet.' });
+      const baseUrl = (process.env.APP_BASE_URL || 'https://nexoraapp.com.ng').replace(/\/$/, '');
+      return res.status(200).json({ inviteUrl: baseUrl + '/?joinGroup=' + encodeURIComponent(chatId) + '&invite=' + activeInvite.get('token'), expiresAt: activeInvite.get('expiresAt').toDate().toISOString() });
+    }
     if (action === 'create-invite') {
       if (!isAdmin) return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can create invite links.' });
       const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
       const inviteId = createHash('sha256').update(token).digest('hex');
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60_000);
-      await serverDb.collection('groupInvites').doc(inviteId).set({ chatId, createdBy: uid, createdAt: new Date(), expiresAt, revoked: false });
+      await serverDb.collection('groupInvites').doc(inviteId).set({ chatId, createdBy: uid, createdAt: new Date(), expiresAt, revoked: false, token });
       const baseUrl = (process.env.APP_BASE_URL || 'https://nexoraapp.com.ng').replace(/\/$/, '');
       return res.status(200).json({ inviteUrl: baseUrl + '/?joinGroup=' + encodeURIComponent(chatId) + '&invite=' + token, expiresAt: expiresAt.toISOString() });
     }
