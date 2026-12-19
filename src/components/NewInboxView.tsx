@@ -223,7 +223,7 @@ export default function NewInboxView({
     if (!isServerBackedInbox) return;
     return watchInboxChats(currentUser.id, creatorsRef.current, serverChats => {
       setMessageRequests(serverChats.filter(chat => chat.requestStatus === 'pending' && chat.requesterId !== currentUser.id));
-      setChats(serverChats.filter(chat => chat.requestStatus !== 'pending' || chat.requesterId === currentUser.id));
+      setChats(serverChats.filter(chat => !chat.requestStatus || chat.requestStatus === 'accepted' || (chat.requestStatus === 'pending' && chat.requesterId === currentUser.id)));
     }, error => {
       console.warn('[NEXORA inbox] Your chat list could not be loaded:', error.message);
     });
