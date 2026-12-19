@@ -676,6 +676,27 @@ const chatNotificationHttpLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
 });
+app.use('/api/chat/mark-read', requireFirebaseUser, chatNotificationHttpLimiter);
+app.post('/api/chat/mark-read', async (req, res) => {
+  const uid = res.locals.userId;
+  const { chatId } = req.body || {};
+  if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to update message status.' });
+  if (typeof chatId !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(chatId)) return res.status(400).json({ code: 'invalid_chat', error: 'A valid conversation is required.' });
+  try {
+    const chatRef = serverDb.collection('chats').doc(chatId);
+    const chat = await chatRef.get();
+    const participants = chat.get('participants');
+    if (!chat.exists || !Array.isArray(participants) || !participants.includes(uid)) {
+      return res.status(404).json({ code: 'chat_unavailable', error: 'This conversation is no longer available.' });
+    }
+    await chatRef.update({ [`unreadCounts.${uid}`]: 0 });
+    return res.status(200).json({ read: true });
+  } catch (error) {
+    console.error('[ChatRead] Unread count could not be reset.', { uid, chatId, code: (error as { code?: string } | null)?.code || 'unknown' });
+    return res.status(503).json({ code: 'chat_read_unavailable', error: 'NEXORA could not update this conversation yet.' });
+  }
+});
+
 app.use('/api/chat/message-notification', requireFirebaseUser, chatNotificationHttpLimiter);
 app.post('/api/chat/message-notification', async (req, res) => {
   const uid = res.locals.userId;
@@ -722,6 +743,9 @@ app.post('/api/chat/message-notification', async (req, res) => {
         actionText: 'Open conversation', actionType: 'open_chat',
       }, { merge: true });
     }
+    const unreadUpdates: Record<string, unknown> = {};
+    recipients.forEach(recipientId => { unreadUpdates[`unreadCounts.${recipientId}`] = FieldValue.increment(1); });
+    batch.update(chatRef, unreadUpdates);
     await batch.commit();
     return res.status(200).json({ delivered: recipients.length });
   } catch (error) {
