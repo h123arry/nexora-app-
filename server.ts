@@ -747,7 +747,6 @@ app.post('/api/chat/request-action', async (req, res) => {
     console.error('[MessageRequest] Action failed.', { uid, chatId, action, code: (error as { code?: string } | null)?.code || code || 'unknown' });
     return res.status(503).json({ code: 'message_request_action_unavailable', error: 'NEXORA could not update this request right now.' });
   }
-  }
 });
 
 const groupChatHttpLimiter = rateLimit({
