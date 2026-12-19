@@ -137,7 +137,8 @@ export default function ReportModal({
                       key={reason}
                       type="button"
                       onClick={() => setSelectedReason(reason)}
-                      className={`px-3 py-2 rounded-xl text-left border font-sans font-semibold transition-all cursor-pointer ${selectedReason === reason ? 'bg-red-900/30 text-red-200 border-red-500/40 font-bold shadow-md shadow-red-500/5' : 'bg-black/30 border-white/5 text-zinc-400 hover:text-zinc-200 hover:border-white/10'}`}
+                      aria-pressed={selectedReason === reason}
+                      className={`min-h-10 px-3 py-2 rounded-xl text-left border font-sans font-semibold transition-all cursor-pointer ${selectedReason === reason ? 'bg-red-900/30 text-red-200 border-red-500/40 font-bold shadow-md shadow-red-500/5' : 'bg-black/30 border-white/5 text-zinc-400 hover:text-zinc-200 hover:border-white/10'}`}
                     >
                       {formatReason(reason)}
                     </button>
@@ -146,10 +147,12 @@ export default function ReportModal({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-zinc-300 block font-mono">
+                <label htmlFor="report-context" className="text-xs font-bold text-zinc-300 block font-mono">
                   Add context (Optional):
                 </label>
                 <textarea
+                  id="report-context"
+                  maxLength={800}
                   value={comments}
                   onChange={(e) => setComments(e.target.value)}
                   placeholder="Provide precise context so moderators can act immediately..."
