@@ -1578,6 +1578,7 @@ export default function App() {
         setPosts(previous => {
           const next = previous.map(post => post.id !== postId ? post : ({
             ...post,
+            commentsCount: Math.max(Number(post.commentsCount) || 0, (post.comments || []).reduce((total, item) => total + 1 + (item.replies?.length || 0), 0)) + 1,
             comments: (post.comments || []).map(comment => comment.id !== commentId ? comment : ({
               ...comment,
               replies: [...(comment.replies || []).filter(existing => existing.id !== reply.id), reply],
@@ -2135,6 +2136,7 @@ export default function App() {
     replyRequestIdsRef.current.delete(requestKey);
     setPosts(previous => previous.map(post => post.id !== postId ? post : ({
       ...post,
+      commentsCount: Math.max(Number(post.commentsCount) || 0, (post.comments || []).reduce((total, item) => total + 1 + (item.replies?.length || 0), 0)) + 1,
       comments: (post.comments || []).map(comment => comment.id !== commentId ? comment : ({
         ...comment,
         replies: [...(comment.replies || []).filter(existing => existing.id !== reply.id), reply],
