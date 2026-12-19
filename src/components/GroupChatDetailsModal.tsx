@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus } from 'lucide-react';
+import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, RefreshCw } from 'lucide-react';
 import type { Chat, User } from '../types';
 import { uploadMediaFile } from '../services/firebase/storageService';
 import {
   addGroupMembers, getGroupChatDetails, leaveGroupChat, removeGroupMember,
-  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, type GroupChatDetails,
+  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, createGroupInviteLink, revokeGroupInviteLinks, type GroupChatDetails,
 } from '../services/firebase/groupChatService';
 
 interface Props {
@@ -31,6 +31,9 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [selected, setSelected] = useState<string[]>([]);
   const [showAddMembers, setShowAddMembers] = useState(false);
   const [groupPhotoFile, setGroupPhotoFile] = useState<File | null>(null);
+  const [inviteUrl, setInviteUrl] = useState('');
+  const [inviteExpiry, setInviteExpiry] = useState('');
+  const [inviteBusy, setInviteBusy] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
@@ -132,7 +135,16 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           <button type="button" disabled={busy || name.trim().length < 2} onClick={saveDetails} className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save changes'}</button>
         </div>}
       </header>
+
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <section className="mb-4 rounded-2xl border border-violet-300/15 bg-violet-500/[0.045] p-3">
+          <div className="mb-2 flex items-center gap-2"><Link2 className="h-4 w-4 text-violet-300" /><div className="min-w-0 flex-1"><h3 className="text-sm font-bold text-white">Invite link</h3><p className="text-[10px] text-zinc-500">Share a link or let people scan the code to join.</p></div></div>
+          {inviteUrl ? <><div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-2"><span className="min-w-0 flex-1 truncate text-[11px] text-zinc-300">{inviteUrl}</span><button type="button" onClick={() => void navigator.clipboard.writeText(inviteUrl)} aria-label="Copy invite link" className="rounded-lg p-2 text-violet-200 hover:bg-white/10"><Copy className="h-4 w-4" /></button></div>
+            <div className="mt-3 flex flex-col items-center rounded-xl bg-white p-3"><img src={'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent(inviteUrl)} alt="QR code for this group invite link" className="h-44 w-44" /><span className="mt-1 text-[10px] text-zinc-700">Scan to join {details?.name || chat.partnerName}</span></div>
+            <p className="mt-2 text-[10px] text-zinc-500">This link expires {inviteExpiry ? new Date(inviteExpiry).toLocaleDateString() : 'in 7 days'}.</p>
+            {isAdmin && <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { await revokeGroupInviteLinks(chat.id); setInviteUrl(''); setInviteExpiry(''); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not revoke invite link.'); } finally { setInviteBusy(false); } }} className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-300"><RefreshCw className="h-3.5 w-3.5" /> Revoke link</button>}
+          </> : <button type="button" disabled={!isAdmin || inviteBusy} onClick={async () => { setInviteBusy(true); try { const invite = await createGroupInviteLink(chat.id); setInviteUrl(invite.inviteUrl); setInviteExpiry(invite.expiresAt); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create invite link.'); } finally { setInviteBusy(false); } }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"><QrCode className="h-4 w-4" /> {inviteBusy ? 'Preparing invite…' : 'Create invite link'}</button>}
+        </section>
         {details?.description && !editing && <p className="mb-4 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5 text-xs leading-relaxed text-zinc-300">{details.description}</p>}
         <div className="mb-3 flex items-center justify-between gap-3">
           <div><h3 className="text-sm font-bold text-white">Members</h3><p className="text-[10px] text-zinc-500">People in this conversation</p></div>
