@@ -63,7 +63,7 @@ import { migrateLegacyPostBookmarks, setPostBookmark } from './services/firebase
 import { createPostRepost } from './services/firebase/postRepostService';
 import { addPostCommentReply } from './services/firebase/postReplyService';
 import { setPostCommentLike } from './services/firebase/postCommentReactionService';
-import { deletePostComment } from './services/firebase/postCommentDeletionService';
+import { deletePostComment, updatePostComment } from './services/firebase/postCommentDeletionService';
 import { uploadMediaFile } from './services/firebase/storageService';
 import { createMediaStory, createTextStory } from './services/firebase/storyService';
 import { setOriginRemixPolicy, type OriginRemixPolicy } from './services/originRemixPolicyService';
@@ -1528,6 +1528,27 @@ export default function App() {
       });
     };
 
+    const handleEditComment = (e: Event) => {
+      const { postId, commentId, content } = (e as CustomEvent).detail || {};
+      if (!postId || !commentId || typeof content !== 'string') return;
+      void updatePostComment(postId, commentId, content).then(result => {
+        setPosts(previous => {
+          const next = previous.map(post => post.id !== postId ? post : ({
+            ...post,
+            comments: (post.comments || []).map(comment => comment.id !== commentId ? comment : ({
+              ...comment, content: result.content, timestamp: result.updatedAt,
+            })),
+          }));
+          localStorage.setItem('nexora_posts', JSON.stringify(next));
+          return next;
+        });
+        window.dispatchEvent(new CustomEvent('toast', { detail: 'Comment updated.' }));
+      }).catch(error => {
+        const message = getNexoraActionErrorMessage(error, 'The comment could not be edited. Please retry.');
+        window.dispatchEvent(new CustomEvent('toast', { detail: message }));
+      });
+    };
+
     const handleSparkComment = (e: Event) => {
       const { postId, commentId, desiredLiked } = (e as CustomEvent).detail || {};
       if (!postId || !commentId || typeof desiredLiked !== 'boolean') return;
@@ -1607,6 +1628,7 @@ export default function App() {
     window.addEventListener('nexora-edit-caption', handleEditCaption);
     window.addEventListener('nexora-toggle-comments', handleToggleComments);
     window.addEventListener('nexora-delete-comment', handleDeleteComment);
+    window.addEventListener('nexora-edit-comment', handleEditComment);
     window.addEventListener('nexora-spark-comment', handleSparkComment);
     window.addEventListener('nexora-add-reply', handleAddReply);
     window.addEventListener('nexora-archive-post', handleArchivePost);
@@ -1616,6 +1638,7 @@ export default function App() {
       window.removeEventListener('nexora-edit-caption', handleEditCaption);
       window.removeEventListener('nexora-toggle-comments', handleToggleComments);
       window.removeEventListener('nexora-delete-comment', handleDeleteComment);
+      window.removeEventListener('nexora-edit-comment', handleEditComment);
       window.removeEventListener('nexora-spark-comment', handleSparkComment);
       window.removeEventListener('nexora-add-reply', handleAddReply);
       window.removeEventListener('nexora-archive-post', handleArchivePost);
