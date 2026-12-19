@@ -87,6 +87,10 @@ export default function MessageBubble({
   const [privateVoiceUrl, setPrivateVoiceUrl] = useState('');
   const [loadingPrivateVoice, setLoadingPrivateVoice] = useState(false);
   const [privateVoiceError, setPrivateVoiceError] = useState('');
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [voicePlaying, setVoicePlaying] = useState(false);
+  const [voiceCurrentTime, setVoiceCurrentTime] = useState(0);
+  const [voiceTotalDuration, setVoiceTotalDuration] = useState(0);
   const [privateMediaUrl, setPrivateMediaUrl] = useState('');
   const [loadingPrivateMedia, setLoadingPrivateMedia] = useState(false);
   const [privateMediaError, setPrivateMediaError] = useState('');
@@ -202,6 +206,25 @@ export default function MessageBubble({
   const isUploadingAttachment = message.customMediaType === 'uploading_attachment';
   const isFullBleedMedia = Boolean(isUploadingAttachment || (message.mediaStoragePath && (message.mediaType === 'image' || message.mediaType === 'video')));
   const voiceStoragePath = message.voiceAudioUrl || message.videoUrl || message.mediaStoragePath || '';
+  const voiceSource = privateVoiceUrl || (voiceStoragePath.startsWith('chats/') ? '' : voiceStoragePath);
+  const formatVoiceTime = (seconds: number) => {
+    const safe = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+    return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+  };
+  const toggleVoicePlayback = async () => {
+    const audio = voiceAudioRef.current;
+    if (!audio) return;
+    try {
+      if (audio.paused) { await audio.play(); setVoicePlaying(true); }
+      else { audio.pause(); setVoicePlaying(false); }
+    } catch { setPrivateVoiceError('This voice note could not be played on this device.'); }
+  };
+  const seekVoicePlayback = (value: number) => {
+    const audio = voiceAudioRef.current;
+    if (!audio || !Number.isFinite(audio.duration)) return;
+    audio.currentTime = Math.max(0, Math.min(audio.duration, value));
+    setVoiceCurrentTime(audio.currentTime);
+  };
 
   return (
     <motion.div 
@@ -413,9 +436,46 @@ export default function MessageBubble({
                       {loadingPrivateVoice ? 'Loading securely…' : 'Load private voice note'}
                     </button>
                   ) : (
-                    <audio className="w-full" controls preload="none" src={privateVoiceUrl || (voiceStoragePath.startsWith('chats/') ? '' : voiceStoragePath)} aria-label="Play voice message">
-                      Your browser does not support audio playback.
-                    </audio>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <audio
+                        ref={voiceAudioRef}
+                        src={voiceSource}
+                        preload="metadata"
+                        onLoadedMetadata={event => setVoiceTotalDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+                        onTimeUpdate={event => setVoiceCurrentTime(event.currentTarget.currentTime)}
+                        onPlay={() => setVoicePlaying(true)}
+                        onPause={() => setVoicePlaying(false)}
+                        onEnded={() => { setVoicePlaying(false); setVoiceCurrentTime(0); }}
+                        className="sr-only"
+                        aria-label="Voice note audio"
+                      />
+                      <button type="button" onClick={() => void toggleVoicePlayback()} aria-label={voicePlaying ? 'Pause voice note' : 'Play voice note'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#090b12] transition-transform active:scale-95">
+                        {voicePlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex h-8 items-center gap-[2px]" aria-label="Voice note waveform">
+                          {Array.from({ length: 38 }, (_, index) => {
+                            const level = 5 + ((index * 13 + 7) % 17);
+                            const played = voiceTotalDuration > 0 && index / 38 <= voiceCurrentTime / voiceTotalDuration;
+                            return <span key={index} className={`min-w-[2px] flex-1 rounded-full ${played ? 'bg-white' : 'bg-white/30'}`} style={{ height: `${level}px` }} />;
+                          })}
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-[9px] tabular-nums text-white/50">
+                          <span>{formatVoiceTime(voiceCurrentTime)}</span>
+                          <span>{formatVoiceTime(voiceTotalDuration || Number.parseInt(message.voiceDuration || '0', 10))}</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={Math.max(1, voiceTotalDuration || 1)}
+                          step={0.1}
+                          value={Math.min(voiceCurrentTime, voiceTotalDuration || 0)}
+                          onChange={event => seekVoicePlayback(Number(event.target.value))}
+                          aria-label="Seek voice note"
+                          className="mt-1 h-1 w-full cursor-pointer accent-white"
+                        />
+                      </div>
+                    </div>
                   )}
                   {privateVoiceError && <p role="status" className="mt-1 text-[10px] text-rose-300">{privateVoiceError}</p>}
                 </div>
