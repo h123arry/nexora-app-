@@ -58,7 +58,8 @@ test('incoming messages progress through delivered and read receipts, including 
 test('voice note uploads report progress and keep retryable recorded audio', async () => {
   const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
   const recorder = await readFile(new URL('../src/components/VoiceRecorder.tsx', import.meta.url), 'utf8');
-  assert.match(inbox, /onProgress: progress => setAttachmentProgress\(progress\)/);
+  assert.match(inbox, /onProgress: progress => setLocalMessages/);
+  assert.match(inbox, /uploadProgress: progress/);
   assert.match(recorder, /recordedBlob/);
   assert.match(recorder, /sendError \? 'Retry' : 'Send'/);
 });
