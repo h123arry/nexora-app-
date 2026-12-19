@@ -63,6 +63,13 @@ export async function getGroupChatDetails(chatId: string): Promise<GroupChatDeta
 export async function getGroupChatMembersPage(chatId: string, cursor = 0): Promise<GroupChatMembersPage> {
   return groupRequest<GroupChatMembersPage>({ chatId, action: 'members-page', cursor });
 }
+export async function searchGroupChatMembers(chatId: string, query: string): Promise<GroupChatMember[]> {
+  const term = query.trim();
+  if (term.length < 2) return [];
+  const result = await groupRequest<{ members: GroupChatMember[] }>({ chatId, action: 'members-search', query: term });
+  return Array.isArray(result.members) ? result.members : [];
+}
+
 export async function updateGroupChat(chatId: string, name: string, description: string, groupPhotoUrl = ''): Promise<{ name: string; description: string; groupPhotoUrl: string }> {
   return groupRequest({ chatId, action: 'update', name, description, groupPhotoUrl });
 }
