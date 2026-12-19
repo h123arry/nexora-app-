@@ -125,7 +125,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
   const [isShareSheetOpen, setIsShareSheetOpen] = useState(false);
   const isCommentsOpen = activeCommentsPostId === post.id;
   const isOwnPost = currentUser && (post.userId === currentUser.id || post.username === currentUser.username);
-  const hasMediaCaptionOverlay = Boolean(post.videoUrl);
+  const hasMediaCaptionOverlay = Boolean(post.videoUrl) && !post.isQuoteRepost;
   const cardRef = useRef<HTMLDivElement | null>(null);
   const impressionTimerRef = useRef<number | null>(null);
   const impressionRecordedRef = useRef(false);
@@ -281,7 +281,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
 
       {/* Card Header Row */}
       <div className="nx-feed-post-header px-4 sm:px-6 flex items-start justify-between gap-3 mb-2 pt-1">
-        {!post.videoUrl && (
+        {!post.videoUrl && !post.isQuoteRepost && (
         <div className="flex gap-3">
           <button
             type="button"
@@ -613,16 +613,24 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
 
               return (
                 <>
-                  <p className="text-sm text-slate-100 font-sans leading-relaxed whitespace-pre-wrap select-all">
-                    {displayContent}
-                  </p>
-                  {(post.isQuoteRepost || Boolean(post.sourcePostContent)) && post.sourcePostContent && (
-                    <div className="mt-3 rounded-2xl border border-violet-400/20 bg-[#0d0a20] p-3">
-                      <p className="text-[10px] font-semibold text-violet-200">{post.sourceAuthorName || 'Original creator'} <span className="font-normal text-violet-300/70">@{post.sourceAuthorUsername || 'member'}</span></p>
-                      <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-zinc-300">{post.sourcePostContent}</p>
+                  {post.isQuoteRepost && (
+                    <div className="mx-4 sm:mx-6 mb-3 rounded-2xl border border-violet-400/20 bg-[#0d0a20] p-3.5">
+                      <div className="mb-2 flex items-center gap-2">
+                        <img src={normalizeMediaDeliveryUrl(post.sourceAuthorAvatar || '')} alt="" className="h-8 w-8 rounded-full object-cover ring-1 ring-violet-400/25" />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-white">{post.sourceAuthorName || 'Original creator'}</p>
+                          <p className="truncate text-[10px] text-violet-300/70">@{post.sourceAuthorUsername || 'member'} · Original publication</p>
+                        </div>
+                      </div>
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-200">{post.sourcePostContent || 'Original publication unavailable.'}</p>
                     </div>
                   )}
-                  {shouldTruncate && !isExpanded && (
+                  {!post.isQuoteRepost && (
+                    <p className="text-sm text-slate-100 font-sans leading-relaxed whitespace-pre-wrap select-all">
+                      {displayContent}
+                    </p>
+                  )}
+                  {shouldTruncate && !post.isQuoteRepost && !isExpanded && (
                     <button
                       onClick={() => setExpandedPostIds((prev) => [...prev, post.id])}
                       className="text-violet-400 hover:text-violet-300 font-bold text-xs mt-2 block cursor-pointer transition-all hover:underline"
@@ -647,10 +655,20 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
       )}
 
       {/* Media Players (Photo or Video) */}
-      {post.videoUrl ? (
+      {post.isRepost && !post.isQuoteRepost && post.videoUrl ? (
+        <button type="button" onClick={() => setActiveVideoFullscreen(post)} className="nx-feed-media relative mb-0 block w-full overflow-hidden bg-black text-left" aria-label="Open original reposted video">
+          {(post as any).thumbnailUrl || (post as any).posterUrl ? (
+            <img src={normalizeMediaDeliveryUrl((post as any).thumbnailUrl || (post as any).posterUrl)} alt="" loading="lazy" className="aspect-video w-full object-cover" />
+          ) : (
+            <video src={post.videoUrl} muted playsInline preload="metadata" className="aspect-video w-full object-cover" />
+          )}
+          <span className="absolute inset-0 flex items-center justify-center bg-black/20"><span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/60 bg-black/55 text-white shadow-xl"><Play className="ml-1 h-6 w-6 fill-current" /></span></span>
+          <span className="absolute bottom-3 left-3 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-semibold text-white">Original video · Reposted</span>
+        </button>
+      ) : post.videoUrl ? (
         <div className="nx-feed-media relative mb-0 w-full overflow-hidden bg-black">
           <NexoraVideoPlayer
-            post={post}
+            post={post.isQuoteRepost ? { ...post, content: post.sourcePostContent || '' } : post}
             videoUrl={post.videoUrl}
             onOpenFullscreen={() => setActiveVideoFullscreen(post)}
             onSpark={() => onSpark(post.id)}
@@ -702,6 +720,19 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
           />
         </div>
       ) : null}
+
+      {post.isQuoteRepost && (
+        <div className="mx-4 sm:mx-6 mb-2 rounded-2xl border border-violet-400/15 bg-violet-500/[0.045] p-3.5">
+          <div className="mb-2 flex items-center gap-2">
+            <img src={normalizeMediaDeliveryUrl(post.avatar || '')} alt="" className="h-8 w-8 rounded-full object-cover ring-1 ring-violet-400/25" />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold text-white">{post.name}</p>
+              <p className="truncate text-[10px] text-violet-300/70">@{post.username} · Quote</p>
+            </div>
+          </div>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-100">{post.quoteText || post.content}</p>
+        </div>
+      )}
 
       {/* Voice posts play only the audio asset actually uploaded with the post. */}
       {post.isVoice && (
