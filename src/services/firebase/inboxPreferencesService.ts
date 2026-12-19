@@ -5,6 +5,7 @@ export interface InboxChatPreference {
   chatId: string;
   pinned: boolean;
   archived: boolean;
+  muted: boolean;
 }
 
 function requireOwner(uid: string): void {
@@ -27,6 +28,7 @@ export function watchInboxPreferences(
       chatId: item.id,
       pinned: item.data().pinned === true,
       archived: item.data().archived === true,
+      muted: item.data().muted === true,
     })).filter(item => item.pinned || item.archived));
   }, error => onError?.(error));
 }
@@ -34,11 +36,11 @@ export function watchInboxPreferences(
 export async function setInboxChatPreference(
   uid: string,
   chatId: string,
-  patch: Partial<Pick<InboxChatPreference, 'pinned' | 'archived'>>,
+  patch: Partial<Pick<InboxChatPreference, 'pinned' | 'archived' | 'muted'>>,
 ): Promise<void> {
   requireOwner(uid);
   validChatId(chatId);
-  if (typeof patch.pinned !== 'boolean' && typeof patch.archived !== 'boolean') {
+  if (typeof patch.pinned !== 'boolean' && typeof patch.archived !== 'boolean' && typeof patch.muted !== 'boolean') {
     throw new Error('Choose an inbox preference to update.');
   }
   const ref = doc(db, 'users', uid, 'inboxPreferences', chatId);
@@ -48,6 +50,7 @@ export async function setInboxChatPreference(
       chatId,
       pinned: typeof patch.pinned === 'boolean' ? patch.pinned : current.data()?.pinned === true,
       archived: typeof patch.archived === 'boolean' ? patch.archived : current.data()?.archived === true,
+      muted: typeof patch.muted === 'boolean' ? patch.muted : current.data()?.muted === true,
       updatedAt: serverTimestamp(),
     });
   });
