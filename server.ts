@@ -950,6 +950,43 @@ app.post('/api/social/post-spark-state', async (req, res) => {
   }
 });
 
+app.use('/api/social/post-comment-delete', requireFirebaseUser, postCommentHttpLimiter);
+app.post('/api/social/post-comment-delete', async (req, res) => {
+  const uid = res.locals.userId;
+  const { postId, commentId } = req.body || {};
+  const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
+  if (typeof uid !== 'string' || !validId(uid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to delete comments.' });
+  if (!validId(postId) || !validId(commentId)) return res.status(400).json({ code: 'invalid_comment', error: 'A valid post and comment are required.' });
+  try {
+    const postRef = serverDb.collection('posts').doc(postId);
+    const result = await serverDb.runTransaction(async tx => {
+      const post = await tx.get(postRef);
+      if (!post.exists) throw new Error('post_unavailable');
+      const comments = Array.isArray(post.get('comments')) ? [...post.get('comments')] : [];
+      const index = comments.findIndex((item: any) => item?.id === commentId);
+      if (index < 0) throw new Error('comment_unavailable');
+      const comment = comments[index] as Record<string, any>;
+      const postOwnerId = String(post.get('userId') || post.get('authorId') || '');
+      const commentOwnerId = String(comment.userId || '');
+      if (uid !== postOwnerId && uid !== commentOwnerId) throw new Error('permission_denied');
+      comments.splice(index, 1);
+      const storedCount = post.get('commentsCount');
+      const currentCount = Number.isSafeInteger(storedCount) && storedCount >= 0 ? storedCount : comments.length + 1;
+      const commentsCount = Math.max(0, currentCount - 1);
+      tx.update(postRef, { comments, commentsCount, commentsUpdatedAt: FieldValue.serverTimestamp() });
+      return { deleted: true as const, commentsCount };
+    });
+    return res.status(200).json(result);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'post_unavailable' || code === 'comment_unavailable') return res.status(404).json({ code, error: 'This comment is no longer available.' });
+    if (code === 'permission_denied') return res.status(403).json({ code, error: 'You do not have permission to delete this comment.' });
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Comment deletion is temporarily busy.' });
+    console.error('[PostCommentDelete] Comment deletion failed.', { uid, postId, code: (error as { code?: string } | null)?.code || code || 'unknown' });
+    return res.status(503).json({ code: 'comment_delete_unavailable', error: 'NEXORA could not delete this comment right now.' });
+  }
+});
+
 app.use('/api/social/post-comment-reply', requireFirebaseUser, postCommentHttpLimiter);
 app.post('/api/social/post-comment-reply', async (req, res) => {
   const uid = res.locals.userId;
