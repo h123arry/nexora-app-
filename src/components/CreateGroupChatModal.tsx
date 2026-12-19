@@ -24,7 +24,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
   const candidates = useMemo(() => creators
     .filter(user => user.id !== currentUserId)
     .filter(user => !search.trim() || user.name.toLowerCase().includes(search.toLowerCase()) || user.username.toLowerCase().includes(search.toLowerCase()))
-    ), [creators, currentUserId, search]);
+    , [creators, currentUserId, search]);
 
   if (!isOpen) return null;
 
