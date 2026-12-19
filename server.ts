@@ -570,6 +570,140 @@ const postViewHttpLimiter = rateLimit({
   keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
 });
 
+const messageRequestHttpLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
+});
+
+app.use('/api/chat/request', requireFirebaseUser, messageRequestHttpLimiter);
+app.post('/api/chat/request', async (req, res) => {
+  const senderId = res.locals.userId;
+  const recipientId = typeof req.body?.recipientId === 'string' ? req.body.recipientId.trim() : '';
+  const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+  if (!validId(senderId) || !validId(recipientId) || senderId === recipientId) {
+    return res.status(400).json({ code: 'invalid_message_request', error: 'Choose a valid NEXORA member.' });
+  }
+  try {
+    const [sender, recipient, senderSettings, recipientSettings] = await Promise.all([
+      serverDb.collection('users').doc(senderId).get(),
+      serverDb.collection('users').doc(recipientId).get(),
+      serverDb.collection('users').doc(senderId).collection('settings').doc('preferences').get(),
+      serverDb.collection('users').doc(recipientId).collection('settings').doc('preferences').get(),
+    ]);
+    if (!sender.exists || sender.get('isBanned') === true || sender.get('isSuspended') === true
+      || sender.get('messagingRestricted') === true) {
+      return res.status(403).json({ code: 'sender_restricted', error: 'Your account cannot send message requests right now.' });
+    }
+    if (!recipient.exists || recipient.get('isBanned') === true || recipient.get('isSuspended') === true
+      || recipient.get('isSeedProfile') === true) {
+      return res.status(404).json({ code: 'recipient_unavailable', error: 'This account is not available for messaging.' });
+    }
+    const senderMessaging = senderSettings.get('messaging') || {};
+    const recipientMessaging = recipientSettings.get('messaging') || {};
+    const senderBlocked = Array.isArray((senderMessaging as Record<string, unknown>).blockedUserIds)
+      ? (senderMessaging as Record<string, unknown>).blockedUserIds as string[] : [];
+    const recipientBlocked = Array.isArray((recipientMessaging as Record<string, unknown>).blockedUserIds)
+      ? (recipientMessaging as Record<string, unknown>).blockedUserIds as string[] : [];
+    const recipientPrivacy = recipientSettings.get('privacy') || {};
+    if (senderBlocked.includes(recipientId) || recipientBlocked.includes(senderId)) {
+      return res.status(403).json({ code: 'messaging_blocked', error: 'A privacy or block setting prevents this message request.' });
+    }
+    if ((recipientPrivacy as Record<string, unknown>).allowDms === false) {
+      return res.status(403).json({ code: 'message_requests_disabled', error: 'This member is not accepting new message requests.' });
+    }
+
+    const participants = [senderId, recipientId].sort();
+    const chatId = 'dm-' + participants.join('-');
+    const chatRef = serverDb.collection('chats').doc(chatId);
+    const existing = await chatRef.get();
+    if (existing.exists) {
+      const storedParticipants = existing.get('participants');
+      if (!Array.isArray(storedParticipants) || !storedParticipants.includes(senderId) || !storedParticipants.includes(recipientId)) {
+        return res.status(409).json({ code: 'conversation_conflict', error: 'This conversation could not be opened safely.' });
+      }
+      const status = existing.get('requestStatus');
+      if (status === 'pending' || status === 'accepted' || !status) {
+        return res.status(200).json({ chatId, status: status || 'accepted', created: false });
+      }
+    }
+
+    const now = new Date();
+    const timestamp = now.toISOString();
+    const senderName = String(sender.get('name') || sender.get('username') || 'NEXORA member').slice(0, 100);
+    const senderUsername = String(sender.get('username') || '').replace(/^@+/, '').slice(0, 40);
+    const senderAvatar = typeof sender.get('avatar') === 'string' ? String(sender.get('avatar')).slice(0, 1000) : '';
+    const chat = {
+      id: chatId, participants, partnerId: recipientId,
+      partnerName: String(recipient.get('name') || recipient.get('username') || 'NEXORA member').slice(0, 100),
+      partnerAvatar: typeof recipient.get('avatar') === 'string' ? String(recipient.get('avatar')).slice(0, 1000) : '',
+      lastMessage: 'Message request', lastTimestamp: timestamp,
+      unreadCount: 0, unreadCounts: { [recipientId]: 1 },
+      isGroup: false, isBroadcast: false,
+      requestStatus: 'pending', requesterId: senderId,
+      requestCreatedAt: now, createdAt: now,
+    };
+    const batch = serverDb.batch();
+    batch.set(chatRef, chat, { merge: true });
+    const notificationRef = serverDb.collection('users').doc(recipientId).collection('notifications').doc('message_request_' + chatId);
+    batch.set(notificationRef, {
+      id: notificationRef.id, type: 'message_request', category: 'messages',
+      userId: senderId, username: senderUsername, actorName: senderName, avatar: senderAvatar,
+      targetId: chatId, content: 'sent you a message request',
+      timestamp, isRead: false, priority: 4,
+      actionText: 'Review request', actionType: 'open_chat',
+    }, { merge: true });
+    await batch.commit();
+    return res.status(201).json({ chatId, status: 'pending', created: true });
+  } catch (error) {
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Message requests are temporarily busy. Please retry.' });
+    console.error('[MessageRequest] Creation failed.', { senderId, recipientId, code: (error as { code?: string } | null)?.code || 'unknown' });
+    return res.status(503).json({ code: 'message_request_unavailable', error: 'NEXORA could not send this message request right now.' });
+  }
+});
+
+app.use('/api/chat/request-action', requireFirebaseUser, messageRequestHttpLimiter);
+app.post('/api/chat/request-action', async (req, res) => {
+  const uid = res.locals.userId;
+  const chatId = typeof req.body?.chatId === 'string' ? req.body.chatId : '';
+  const action = req.body?.action;
+  if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,180}$/.test(chatId) || !['accept', 'decline', 'block'].includes(action)) {
+    return res.status(400).json({ code: 'invalid_request_action', error: 'Choose a valid message request action.' });
+  }
+  try {
+    const chatRef = serverDb.collection('chats').doc(chatId);
+    const chat = await chatRef.get();
+    const participants = chat.get('participants');
+    if (!chat.exists || !Array.isArray(participants) || !participants.includes(uid)
+      || chat.get('requestStatus') !== 'pending' || chat.get('requesterId') === uid) {
+      return res.status(404).json({ code: 'request_unavailable', error: 'This message request is no longer available.' });
+    }
+    const requesterId = String(chat.get('requesterId') || '');
+    if (action === 'block') {
+      const settingsRef = serverDb.collection('users').doc(uid).collection('settings').doc('preferences');
+      const settings = await settingsRef.get();
+      const messaging = (settings.get('messaging') || {}) as Record<string, unknown>;
+      const blocked = Array.isArray(messaging.blockedUserIds) ? messaging.blockedUserIds.filter((id): id is string => typeof id === 'string') : [];
+      if (!blocked.includes(requesterId)) blocked.push(requesterId);
+      await settingsRef.set({ messaging: { ...messaging, blockedUserIds: blocked.slice(-500) }, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      await chatRef.update({ requestStatus: 'blocked', requestResolvedAt: FieldValue.serverTimestamp() });
+      return res.status(200).json({ status: 'blocked' });
+    }
+    await chatRef.update({
+      requestStatus: action === 'accept' ? 'accepted' : 'declined',
+      requestResolvedAt: FieldValue.serverTimestamp(),
+      ...(action === 'decline' ? { lastMessage: 'Message request declined' } : {}),
+    });
+    if (action === 'accept') return res.status(200).json({ status: 'accepted', chatId });
+    return res.status(200).json({ status: 'declined' });
+  } catch (error) {
+    console.error('[MessageRequest] Action failed.', { uid, chatId, action, code: (error as { code?: string } | null)?.code || 'unknown' });
+    return res.status(503).json({ code: 'message_request_action_unavailable', error: 'NEXORA could not update this request right now.' });
+  }
+});
+
 const groupChatHttpLimiter = rateLimit({
   windowMs: 15 * 60_000,
   max: 5,
