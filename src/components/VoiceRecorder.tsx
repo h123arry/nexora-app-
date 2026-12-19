@@ -308,7 +308,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
           </div>
           {isRecording && !isLocked && (
             <span className={`shrink-0 text-[10px] ${gesture === 'cancel' ? 'text-rose-300' : gesture === 'lock' ? 'text-white' : 'text-white/45'}`}>
-              {gesture === 'cancel' ? 'Release to cancel' : gesture === 'lock' ? 'Lock recording' : '← Cancel · ↑ Lock'}
+              {gesture === 'cancel' ? 'Release to cancel' : gesture === 'lock' ? 'Lock recording' : '←   ↑'}
             </span>
           )}
           {isLocked ? (
@@ -328,7 +328,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
               className={`touch-none rounded-full p-3.5 transition-colors disabled:opacity-50 ${isRecording ? 'bg-rose-500 text-white' : 'bg-white text-[#090b12]'}`}
               aria-label={isRecording ? 'Release to send voice note' : 'Hold to record voice note'}
             >
-              {isRecording ? <Lock className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              <Mic className={`h-4 w-4 ${isRecording ? 'animate-pulse' : ''}`} />
             </button>
           )}
         </>
