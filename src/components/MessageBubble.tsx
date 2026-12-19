@@ -393,14 +393,14 @@ export default function MessageBubble({
                 <span className="select-none text-7xl drop-shadow-[0_5px_12px_rgba(0,0,0,0.35)]">{message.customMediaData.emoji}</span>
               </div>
             ) : message.mediaStoragePath && message.mediaType ? (
-              <div ref={mediaPreviewRef} className="mb-1 w-full min-w-[220px] max-w-[320px] overflow-hidden rounded-xl border border-white/10 bg-black/25">
+              <div ref={mediaPreviewRef} className="mb-1 block w-full min-w-[220px] max-w-[min(72vw,420px)] overflow-hidden bg-transparent">
                 {message.mediaType === 'image' ? (
                   privateMediaUrl
-                    ? <a href={privateMediaUrl} target="_blank" rel="noreferrer"><img src={privateMediaUrl} alt={message.fileName || 'Shared image'} className="max-h-[420px] w-full object-contain" loading="lazy" /></a>
+                    ? <a href={privateMediaUrl} target="_blank" rel="noreferrer"><img src={privateMediaUrl} alt={message.fileName || 'Shared image'} className="block h-auto max-h-[520px] w-full object-contain" loading="lazy" /></a>
                     : <button type="button" onClick={() => void loadPrivateMedia()} className="flex min-h-28 w-full flex-col items-center justify-center gap-2 p-4 text-xs text-violet-200"><span>{loadingPrivateMedia ? 'Loading private media…' : 'Tap to load photo'}</span>{privateMediaError && <span role="status" className="text-rose-300">{privateMediaError}</span>}</button>
                 ) : message.mediaType === 'video' ? (
                   privateMediaUrl
-                    ? <video controls playsInline preload="auto" src={privateMediaUrl} className="max-h-[420px] w-full bg-black" aria-label={message.fileName || 'Shared video'} />
+                    ? <video controls playsInline preload="metadata" src={privateMediaUrl} className="block h-auto max-h-[520px] w-full bg-transparent object-contain" aria-label={message.fileName || 'Shared video'} />
                     : <button type="button" onClick={() => void loadPrivateMedia()} className="flex min-h-28 w-full flex-col items-center justify-center gap-2 p-4 text-xs text-violet-200"><Play className="h-7 w-7"/>{loadingPrivateMedia ? 'Loading private video…' : 'Tap to load video'}{privateMediaError && <span role="status" className="text-rose-300">{privateMediaError}</span>}</button>
                 ) : message.mediaType === 'audio' ? (
                   privateMediaUrl
