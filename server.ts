@@ -973,9 +973,9 @@ app.post('/api/chat/group-action', async (req, res) => {
     }
     if (action === 'revoke-invite') {
       if (!isAdmin) return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can revoke invite links.' });
-      const invites = await serverDb.collection('groupInvites').where('chatId', '==', chatId).where('revoked', '==', false).get();
+      const invites = await serverDb.collection('groupInvites').where('chatId', '==', chatId).get();
       const batch = serverDb.batch();
-      invites.docs.forEach(doc => batch.update(doc.ref, { revoked: true, revokedAt: new Date() }));
+      invites.docs.filter(doc => doc.get('revoked') !== true).forEach(doc => batch.update(doc.ref, { revoked: true, revokedAt: new Date() }));
       await batch.commit();
       return res.status(200).json({ revoked: true });
     }
