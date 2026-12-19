@@ -24,7 +24,7 @@ test('video views count once per qualified viewing session and allow a later re-
   const player = await readFile(new URL('../src/components/NexoraVideoPlayer.tsx', import.meta.url), 'utf8');
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(player, /viewSessionIdRef/);
-  assert.match(player, /viewSessionId: viewSessionIdRef\.current/);
+  assert.match(player, /viewSessionId: requestViewSessionId/);
   assert.match(player, /if \(!active\)[\s\S]*?viewSessionIdRef\.current = ''/);
   assert.match(server, /viewSessionId/);
   assert.match(server, /lastViewSessionId/);
