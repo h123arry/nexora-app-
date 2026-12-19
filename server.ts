@@ -570,6 +570,68 @@ const postViewHttpLimiter = rateLimit({
   keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
 });
 
+const chatNotificationHttpLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
+});
+app.use('/api/chat/message-notification', requireFirebaseUser, chatNotificationHttpLimiter);
+app.post('/api/chat/message-notification', async (req, res) => {
+  const uid = res.locals.userId;
+  const { chatId, messageId } = req.body || {};
+  const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
+  if (typeof uid !== 'string' || !validId(uid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to deliver message activity.' });
+  if (!validId(chatId) || !validId(messageId)) return res.status(400).json({ code: 'invalid_message', error: 'A valid conversation and message are required.' });
+  try {
+    const chatRef = serverDb.collection('chats').doc(chatId);
+    const messageRef = chatRef.collection('messages').doc(messageId);
+    const [chatSnap, messageSnap] = await Promise.all([chatRef.get(), messageRef.get()]);
+    if (!chatSnap.exists || !messageSnap.exists) return res.status(404).json({ code: 'message_unavailable', error: 'This message is no longer available.' });
+    const participants = chatSnap.get('participants');
+    const message = messageSnap.data() || {};
+    if (!Array.isArray(participants) || !participants.includes(uid) || message.senderId !== uid) {
+      return res.status(403).json({ code: 'not_message_sender', error: 'Only the message sender can deliver this activity.' });
+    }
+    const recipients = [...new Set(participants.filter((id): id is string =>
+      typeof id === 'string' && id !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(id)))];
+    if (!recipients.length) return res.status(200).json({ delivered: 0 });
+    const [publicProfile, privateProfile] = await Promise.all([
+      serverDb.collection('publicProfiles').doc(uid).get(),
+      serverDb.collection('users').doc(uid).get(),
+    ]);
+    const profile = publicProfile.exists ? publicProfile.data() : privateProfile.data();
+    const username = String(profile?.username || 'nexora_member').replace(/^@+/, '').slice(0, 40);
+    const actorName = String(profile?.name || username).slice(0, 100);
+    const avatar = typeof profile?.avatar === 'string' ? profile.avatar.slice(0, 1000) : '';
+    const content = typeof message.content === 'string' ? message.content.trim() : '';
+    const mediaType = String(message.customMediaType || message.mediaType || '').toLowerCase();
+    const preview = content.slice(0, 180) || (mediaType === 'image' ? 'Sent you a photo'
+      : mediaType === 'video' ? 'Sent you a video'
+      : mediaType === 'audio' || mediaType === 'voice' ? 'Sent you a voice message'
+      : mediaType === 'document' ? 'Sent you a document' : 'Sent you a message');
+    const timestamp = typeof message.timestamp === 'string' && Number.isFinite(Date.parse(message.timestamp))
+      ? new Date(message.timestamp).toISOString() : new Date().toISOString();
+    const batch = serverDb.batch();
+    for (const recipientId of recipients) {
+      const ref = serverDb.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`);
+      batch.set(ref, {
+        id: ref.id, type: 'message', category: 'messages', userId: uid,
+        username, actorName, avatar, targetId: chatId, content: preview,
+        timestamp, isRead: false, priority: 3,
+        actionText: 'Open conversation', actionType: 'open_chat',
+      }, { merge: true });
+    }
+    await batch.commit();
+    return res.status(200).json({ delivered: recipients.length });
+  } catch (error) {
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Message activity is temporarily busy.' });
+    console.error('[ChatNotification] Message activity delivery failed.', { uid, chatId, code: (error as { code?: string } | null)?.code || 'unknown' });
+    return res.status(503).json({ code: 'message_activity_unavailable', error: 'Message was sent, but activity could not be updated yet.' });
+  }
+});
+
 app.use('/api/social/post-view', requireFirebaseUser, postViewHttpLimiter);
 app.post('/api/social/post-view', async (req, res) => {
   const uid = res.locals.userId;
