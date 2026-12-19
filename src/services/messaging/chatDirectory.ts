@@ -50,6 +50,10 @@ export function mapInboxChatRecord(id: string, raw: Record<string, unknown>, uid
       return Number.isSafeInteger(raw.unreadCount) && Number(raw.unreadCount) >= 0 ? Number(raw.unreadCount) : 0;
     })(),
     isGroup,
+    ...(participants.length ? { participants } : {}),
+    ...(Array.isArray(raw.admins) ? { admins: raw.admins.filter((item): item is string => typeof item === 'string').slice(0, 50) } : {}),
+    ...(typeof raw.ownerId === 'string' ? { ownerId: raw.ownerId } : {}),
+    ...(typeof raw.groupDescription === 'string' ? { groupDescription: raw.groupDescription.slice(0, 500) } : {}),
     ...(typeof raw.groupBanner === 'string' ? { groupBanner: raw.groupBanner } : {}),
     ...(typeof raw.groupCategory === 'string' ? { groupCategory: raw.groupCategory } : {}),
     ...(raw.groupPrivacy === 'public' || raw.groupPrivacy === 'private' || raw.groupPrivacy === 'invite'
