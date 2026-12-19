@@ -77,7 +77,7 @@ test('group membership directory supports bounded cursor pages', async () => {
   const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
   assert.match(service, /getGroupChatMembersPage/);
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
-  assert.match(modal, /Load more members/);
+  assert.match(modal, /Load next 15/);
   assert.match(modal, /loadingMoreMembers/);
 });
 
@@ -117,7 +117,7 @@ test('group details starts with a compact 15-member preview and progressively re
   assert.match(server, /const pageSize = 15/);
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /Showing \\{details\\?\\.members\\.length \\|\\| 0\\} of/);
-  assert.match(modal, /Show more members/);
+  assert.match(modal, /View all \\{details\\?\\.membersCount/);
   assert.match(modal, /Search loaded members/);
   assert.match(modal, /visibleMembers\\.map/);
 });
