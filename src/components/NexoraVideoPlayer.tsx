@@ -326,6 +326,7 @@ export default function NexoraVideoPlayer({
   const lastPublicViewAttemptAtRef = useRef(0);
   const publicViewRetryAttemptRef = useRef(0);
   const publicViewRetryAfterRef = useRef(0);
+  const viewSessionIdRef = useRef('');
   const watchCompletedRef = useRef(false);
   const playStartedTimeRef = useRef<number>(0);
   const lastObservedMediaTimeRef = useRef<number | null>(null);
@@ -498,6 +499,24 @@ export default function NexoraVideoPlayer({
     }
   }, [isActive, isNearby, isVisible, playerId, videoUrl, finalVideoUrl]);
 
+
+  useEffect(() => {
+    const active = isActive !== false && isVisible;
+    if (!active) {
+      // A later return to this player is a new viewing session. Reset only
+      // view qualification, not playback position or lifetime watch analytics.
+      viewSessionIdRef.current = '';
+      viewLoggedRef.current = false;
+      creditedWatchSecondsRef.current = 0;
+      lastObservedMediaTimeRef.current = null;
+      return;
+    }
+    if (!viewSessionIdRef.current) {
+      viewSessionIdRef.current = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `view-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+    }
+  }, [isActive, isVisible, post.id]);
 
   useEffect(() => {
     // A retry scheduled for the previous post/source must never reload a
@@ -693,7 +712,7 @@ export default function NexoraVideoPlayer({
           .then(token => fetch(apiRequestUrl('api/social/post-view'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ postId: post.id, kind: 'video' }),
+            body: JSON.stringify({ postId: post.id, kind: 'video', viewSessionId: viewSessionIdRef.current }),
           }))
           .then(async response => {
             if (!response.ok) throw new Error(`Post view request failed (${response.status}).`);
