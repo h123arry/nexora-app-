@@ -7,9 +7,8 @@ import NexoraVideoPlayer from './NexoraVideoPlayer';
 import NexoraImagePlayer from './NexoraImagePlayer';
 import RelativeTime from './RelativeTime';
 import { getVideoPreloadPlan } from '../utils/videoPreloadPolicy';
-import { httpsCallable } from 'firebase/functions';
 import { onAuthStateChanged } from 'firebase/auth';
-import { functions } from '../lib/firebase';
+import { apiRequestUrl } from '../lib/apiBaseUrl';
 import { auth } from '../services/firebase/config';
 
 const VIDEO_MEDIA_URL_PATTERN = /\\.(?:mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i;
@@ -144,11 +143,18 @@ export default function ImmersiveVideoViewer({
     const recordView = (user: typeof auth.currentUser) => {
       if (cancelled || !user || openedViewIdsRef.current.has(key)) return;
       openedViewIdsRef.current.add(key);
-      const callable = httpsCallable(functions, isVideo ? 'recordPublicVideoView' : 'recordPublicTextPostView');
-      void callable(isVideo ? { postId: key } : { postId: key, visibleSeconds: 0 })
-        .then(response => {
+      void user.getIdToken()
+        .then(token => fetch(apiRequestUrl('api/social/post-view'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ postId: key, kind: isVideo ? 'video' : 'text', visibleSeconds: 0 }),
+        }))
+        .then(async response => {
+          if (!response.ok) throw new Error(`Post view request failed (${response.status}).`);
+          return await response.json() as { views?: number };
+        })
+        .then(data => {
           if (cancelled) return;
-          const data = response.data as { views?: number };
           if (typeof data.views === 'number') window.dispatchEvent(new CustomEvent('nexora-post-views-updated', { detail: { postId: key, views: data.views } }));
         })
         .catch(() => { openedViewIdsRef.current.delete(key); });
