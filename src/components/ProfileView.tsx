@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { MapPin, Link as LinkIcon, Calendar, Edit3, Check, Heart, MessageSquare, Award, Zap, Sparkles, Play, Pause, Volume2, Users, Compass, FileText, UserPlus, MessageCircle, Download, Terminal, Pin, Flame, UserCheck, Search, X, ArrowLeft, Settings, Shield, Lock, Eye, Bell, BellOff, Ban, Flag, Sliders, Globe, Trash2, HelpCircle, Info, Activity, Video, Film, Camera, Image as ImageIcon, Mic, Menu, BarChart2, FolderClosed, QrCode, AlertTriangle, LogOut, ChevronRight, TrendingUp, TrendingDown, Coins, Music, Plus, Tv, EyeOff, UserX, VolumeX, CheckCircle2, LockKeyhole, Briefcase, Layers, Crown, Laptop, Smartphone, Key, RefreshCw, ChevronDown, LayoutGrid, Bookmark, Repeat2, HardDrive, Share2, MoreVertical, MoreHorizontal, Radio, ShieldCheck, Gift } from 'lucide-react';
+import { MapPin, Link as LinkIcon, Calendar, Edit3, Check, Heart, MessageSquare, Award, Zap, Sparkles, Play, Pause, Volume2, Users, Compass, FileText, UserPlus, MessageCircle, Download, Terminal, Pin, Flame, UserCheck, Search, X, ArrowLeft, Settings, Shield, Lock, Eye, Bell, BellOff, Ban, Flag, Sliders, Globe, Trash2, HelpCircle, Info, Activity, Video, Film, Camera, Image as ImageIcon, Mic, Menu, BarChart2, FolderClosed, QrCode, AlertTriangle, LogOut, ChevronRight, TrendingUp, TrendingDown, Coins, Music, Plus, Tv, EyeOff, UserX, VolumeX, CheckCircle2, LockKeyhole, Briefcase, Layers, Crown, Laptop, Smartphone, Key, RefreshCw, ChevronDown, LayoutGrid, Bookmark, Repeat2, HardDrive, Quote, Share2, MoreVertical, MoreHorizontal, Radio, ShieldCheck, Gift } from 'lucide-react';
 import VohIcon from './VohIcon';
 import ShareSheet from './ShareSheet';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
@@ -673,7 +673,7 @@ export default function ProfileView({
   const [isLoadingProfile, setIsLoadingProfile] = useState(false);
   const touchStartPos = useRef<{ x: number; y: number } | null>(null);
 
-  const profileTabsList = ['media', 'voice', 'reposts', 'sparks', 'gifts', ...(isOwnProfile ? ['bookmarks', 'archive'] : [])];
+  const profileTabsList = ['media', 'voice', 'reposts', 'quotes', 'sparks', 'gifts', ...(isOwnProfile ? ['bookmarks', 'archive'] : [])];
   useEffect(() => { if (!isOwnProfile && (profileTab === 'bookmarks' || profileTab === 'archive')) setProfileTab('media'); }, [isOwnProfile, profileTab]);
 
   const handleContentTouchStart = (e: React.TouchEvent) => {
@@ -1628,7 +1628,9 @@ export default function ProfileView({
       case 'voice':
         return userMyPosts.filter(p => !p.isArchived && (p.isVoice || p.voiceAudioUrl || p.voiceDuration || (p as any).audioUrl || p.content.includes('🎙')));
       case 'reposts':
-        return allActive.filter(p => !p.isArchived && ((p as any).isRepost && ((p as any).repostedBy === currentUser.username || (p as any).repostedBy === currentUser.id || p.userId === currentUser.id)));
+        return allActive.filter(p => !p.isArchived && p.isRepost && !p.isQuoteRepost && ((p as any).repostedBy === currentUser.username || (p as any).repostedBy === currentUser.id || p.userId === currentUser.id));
+      case 'quotes':
+        return allActive.filter(p => !p.isArchived && p.isQuoteRepost && p.userId === currentUser.id);
       case 'sparks':
         return allActive.filter(p => !p.isArchived && (userSparks.includes(p.id) || (p as any).isSparkedByMe));
       case 'bookmarks':
@@ -2059,6 +2061,7 @@ export default function ProfileView({
                 { id: 'media', label: 'Posts', icon: Camera },
                 { id: 'voice', label: 'Voice', icon: Mic },
                 { id: 'reposts', label: 'Reposts', icon: Repeat2 },
+                { id: 'quotes', label: 'Quotes', icon: Quote },
                 { id: 'sparks', label: 'Sparks', icon: Zap },
                 { id: 'gifts', label: 'Gifts', icon: Award },
                 ...(isOwnProfile ? [
@@ -2120,22 +2123,66 @@ export default function ProfileView({
                 )}
               </section>
             )}
-            {profileTab === 'gifts' ? <CreatorGiftGallery userId={currentUser.id} isOwner={auth.currentUser?.uid === currentUser.id} onExplore={() => setShowGiftVerse(true)} /> : profileTab === 'sparks' && isOwnProfile ? null : filteredTabPosts.length === 0 ? (
+            {profileTab === 'quotes' && filteredTabPosts.length > 0 ? (
+              <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-8">
+                {orderedGridPosts.map(quote => (
+                  <article key={quote.id} className="overflow-hidden rounded-2xl border border-violet-400/15 bg-[#090714]">
+                    <div className="border-b border-white/[0.06] p-3.5">
+                      <div className="mb-2 flex items-center gap-2">
+                        <img src={normalizeMediaDeliveryUrl(quote.sourceAuthorAvatar || '')} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-violet-400/20" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-white">{quote.sourceAuthorName || 'Original creator'}</p>
+                          <p className="truncate text-[10px] text-violet-300/70">@{quote.sourceAuthorUsername || 'member'} · Original publication</p>
+                        </div>
+                      </div>
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-200">{quote.sourcePostContent || 'Original publication unavailable.'}</p>
+                      {(quote.image || quote.images?.length || quote.videoUrl || (quote as any).thumbnailUrl || (quote as any).posterUrl) && (
+                        <div className="relative mt-3 overflow-hidden rounded-xl bg-black">
+                          {quote.image || quote.images?.[0] || (quote as any).thumbnailUrl || (quote as any).posterUrl ? (
+                            <img src={normalizeMediaDeliveryUrl(quote.image || quote.images?.[0] || (quote as any).thumbnailUrl || (quote as any).posterUrl)} alt="" loading="lazy" className="max-h-72 w-full object-cover" />
+                          ) : (
+                            <div className="flex aspect-video items-center justify-center text-violet-200"><Play className="h-8 w-8 fill-current" /></div>
+                          )}
+                          {quote.videoUrl && <span className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2 py-1 text-[10px] text-white">Video</span>}
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3.5">
+                      <div className="mb-2 flex items-center gap-2">
+                        <img src={normalizeMediaDeliveryUrl(quote.avatar || '')} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-violet-400/20" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-white">{quote.name || currentUser.name}</p>
+                          <p className="truncate text-[10px] text-violet-300/70">@{quote.username || currentUser.username} · Quoted</p>
+                        </div>
+                        <span className="ml-auto text-[10px] text-zinc-500">{new Date(quote.timestamp).toLocaleDateString()}</span>
+                      </div>
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-100">{quote.quoteText || quote.content}</p>
+                      <div className="mt-3 flex items-center gap-4 text-[10px] text-zinc-500">
+                        <span>{quote.likes || 0} sparks</span>
+                        <span>{quote.comments?.length || 0} comments</span>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : profileTab === 'gifts' ? <CreatorGiftGallery userId={currentUser.id} isOwner={auth.currentUser?.uid === currentUser.id} onExplore={() => setShowGiftVerse(true)} /> : profileTab === 'sparks' && isOwnProfile ? null : filteredTabPosts.length === 0 ? (
               <div className="p-8 py-16 rounded-2xl bg-white/[0.01] border border-white/5 text-center space-y-3 max-w-md mx-auto my-6">
                 <div className="w-12 h-12 rounded-2xl bg-violet-600/10 border border-white/10 flex items-center justify-center mx-auto text-violet-400">
                   {profileTab === 'media' && <Camera className="w-6 h-6" />}
                   {profileTab === 'voice' && <Mic className="w-6 h-6" />}
                   {profileTab === 'reposts' && <Repeat2 className="w-6 h-6" />}
+                  {profileTab === 'quotes' && <Quote className="w-6 h-6" />}
                   {profileTab === 'sparks' && <Zap className="w-6 h-6" />}
                   {profileTab === 'bookmarks' && <Bookmark className="w-6 h-6" />}
                   {profileTab === 'archive' && <HardDrive className="w-6 h-6" />}
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-zinc-200">{profileTab === 'media' ? 'No posts yet' : profileTab === 'voice' ? 'No voice posts yet' : profileTab === 'reposts' ? 'No reposts yet' : profileTab === 'sparks' ? 'No sparks yet' : profileTab === 'bookmarks' ? 'No saved posts yet' : 'No archived posts yet'}</h4>
+                  <h4 className="text-sm font-bold text-zinc-200">{profileTab === 'media' ? 'No posts yet' : profileTab === 'voice' ? 'No voice posts yet' : profileTab === 'reposts' ? 'No reposts yet' : profileTab === 'quotes' ? 'No quotes yet' : profileTab === 'sparks' ? 'No sparks yet' : profileTab === 'bookmarks' ? 'No saved posts yet' : 'No archived posts yet'}</h4>
                   <p className="text-xs text-zinc-500 max-w-sm mx-auto mt-1 leading-relaxed">
                     {profileTab === 'media' && 'Published visual media and videos will appear here.'}
                     {profileTab === 'voice' && 'Recorded voice pulses and audio broadcasts will appear here.'}
                     {profileTab === 'reposts' && 'Content reposted by this creator will appear here.'}
+                    {profileTab === 'quotes' && 'Posts you have quoted will appear here, with the original publication first and your commentary beneath it.'}
                     {profileTab === 'sparks' && (isOwnProfile ? 'People who spark your posts will appear here.' : 'Spark activity is private to this creator.')}
                     {profileTab === 'bookmarks' && 'Saved bookmarks and favorite posts will appear here.'}
                     {profileTab === 'archive' && 'Your archived posts will appear here.'}
