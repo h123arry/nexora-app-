@@ -399,9 +399,19 @@ export default function MessageBubble({
                   <img src={message.customMediaData.uploadPreviewUrl} alt={message.fileName || 'Photo being sent'} className="block max-h-[520px] w-full object-contain opacity-90" />
                 ) : message.customMediaData?.uploadPreviewUrl && message.customMediaData?.uploadType === 'video' ? (
                   <video src={message.customMediaData.uploadPreviewUrl} muted playsInline preload="metadata" className="block max-h-[520px] w-full object-contain opacity-90" />
+                ) : message.customMediaData?.uploadType === 'audio' ? (
+                  <div className="flex min-h-24 items-center gap-3 px-3 py-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg text-white">♫</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-2 truncate text-[11px] text-white/80">{message.fileName || 'Voice note'}</div>
+                      <div className="flex h-6 items-center gap-[2px]" aria-label="Voice note uploading">
+                        {Array.from({ length: 30 }, (_, index) => <span key={index} className="min-w-[2px] flex-1 rounded-full bg-white/45" style={{ height: `${5 + ((index * 11 + 3) % 16)}px` }} />)}
+                      </div>
+                    </div>
+                  </div>
                 ) : (
                   <div className="flex min-h-24 items-center gap-3 px-3 py-3 text-xs text-white/80">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10">{message.customMediaData?.uploadType === 'audio' ? '♫' : '↗'}</span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10">↗</span>
                     <span className="min-w-0 flex-1 truncate">{message.fileName || 'Attachment'}</span>
                   </div>
                 )}
