@@ -407,33 +407,28 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   <div className="absolute inset-0 z-0 bg-gradient-to-tr from-violet-950/15 via-[#0a0521]/15 to-[#2c0b3d]/10 pointer-events-none" />
                   <video
                     src={videoSource ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(videoSource)) : undefined}
-                    className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                    poster={thumbnail ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(thumbnail)) : undefined}
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
                     preload="metadata"
                     muted
                     playsInline
                     controls={false}
                     disablePictureInPicture
                     aria-hidden="true"
-                    onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                    onLoadedData={(event) => { event.currentTarget.style.opacity = '1'; }}
+                    onError={(event) => {
+                      const video = event.currentTarget;
+                      // A failed video or poster must never expose the browser's
+                      // broken-media artwork in the profile grid.
+                      video.removeAttribute('poster');
+                      video.style.display = 'none';
+                    }}
                     onLoadedMetadata={(event) => {
                       const video = event.currentTarget;
                       if (Number.isFinite(video.duration) && video.duration > 0) {
-                        try { video.currentTime = Math.min(0.12, video.duration * 0.02); } catch { /* frame preview only */ }
+                        try { video.currentTime = Math.min(0.35, Math.max(0.08, video.duration * 0.35)); } catch { /* frame preview only */ }
                       }
                     }}
                   />
-                  {thumbnail && (
-                    <img
-                      src={normalizeMediaDeliveryUrl(thumbnail)}
-                      loading="lazy"
-                      decoding="async"
-                      className="absolute inset-0 z-10 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                    />
-                  )}
                   {/* Consistent Bottom overlays for video count and duration */}
                   <div className="absolute bottom-2 left-2 px-1.5 py-0.5 bg-black/60 backdrop-blur-md rounded text-white text-[9px] font-mono font-bold z-20 flex items-center gap-1">
                     <Play className="w-2 h-2 fill-white text-white" />
