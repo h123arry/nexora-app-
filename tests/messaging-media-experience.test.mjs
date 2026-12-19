@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+
+test('mobile voice recording uses hold, slide-to-cancel, slide-to-lock and release-to-send gestures', async () => {
+  const source = await read('src/components/VoiceRecorder.tsx');
+  assert.match(source, /onPointerDown=\{handlePointerDown\}/);
+  assert.match(source, /onPointerMove=\{handlePointerMove\}/);
+  assert.match(source, /onPointerUp=\{handlePointerUp\}/);
+  assert.match(source, /dx < -78/);
+  assert.match(source, /dy < -78/);
+  assert.match(source, /cancelAfterStartRef/);
+  assert.match(source, /lockAfterStartRef/);
+  assert.match(source, /recorder\.start\(250\)/);
+  assert.match(source, /recordedBlob/);
+  assert.match(source, /sendError/);
+});
+
+test('chat image and video uploads appear inline with progress and a cancel action', async () => {
+  const inbox = await read('src/components/NewInboxView.tsx');
+  const bubble = await read('src/components/MessageBubble.tsx');
+  assert.match(inbox, /customMediaType: 'uploading_attachment'/);
+  assert.match(inbox, /uploadControllersRef/);
+  assert.match(inbox, /pendingUploadFilesRef/);
+  assert.match(inbox, /onProgress: progress => setLocalMessages/);
+  assert.match(inbox, /onCancelUpload=\{cancelPendingAttachmentUpload\}/);
+  assert.match(bubble, /uploadPreviewUrl/);
+  assert.match(bubble, /uploadProgress/);
+  assert.match(bubble, /Cancel upload/);
+  assert.match(bubble, /onRetry\?\.\(message\)/);
+});
+
+test('voice notes use inline transfer progress and a waveform playback experience', async () => {
+  const inbox = await read('src/components/NewInboxView.tsx');
+  const bubble = await read('src/components/MessageBubble.tsx');
+  const recorder = await read('src/components/VoiceRecorder.tsx');
+  assert.match(inbox, /type: 'voice', url: uploaded\.storagePath/);
+  assert.match(inbox, /uploadType: 'audio'/);
+  assert.match(recorder, /Hold to record voice note/);
+  assert.match(bubble, /Voice note waveform/);
+  assert.match(bubble, /Seek voice note/);
+  assert.match(bubble, /toggleVoicePlayback/);
+  assert.doesNotMatch(bubble, /rounded-xl border border-white\/10 bg-black\/25 p-2/);
+});
+
+test('profile-grid video playback uses the same repeatable qualified-view path as feed playback', async () => {
+  const profile = await read('src/components/ProfileView.tsx');
+  const viewer = await read('src/components/ImmersiveVideoViewer.tsx');
+  const player = await read('src/components/NexoraVideoPlayer.tsx');
+  const server = await read('server.ts');
+  assert.match(profile, /<ImmersiveVideoViewer/);
+  assert.match(viewer, /<NexoraVideoPlayer/);
+  assert.match(viewer, /isActive=\{isCurrent\}/);
+  assert.match(player, /viewSessionId: requestViewSessionId/);
+  assert.match(player, /viewSessionIdRef\.current = ''/);
+  assert.match(server, /lastViewSessionId/);
+  assert.match(server, /sameVideoSession/);
+});
