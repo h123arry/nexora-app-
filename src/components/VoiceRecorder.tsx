@@ -33,6 +33,17 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
   const discardRef = useRef(false);
   const sendingRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const analyserSamplesRef = useRef<Uint8Array | null>(null);
+
+  const closeAudioContext = () => {
+    analyserRef.current = null;
+    analyserSamplesRef.current = null;
+    const context = audioContextRef.current;
+    audioContextRef.current = null;
+    if (context && context.state !== 'closed') void context.close().catch(() => undefined);
+  };
 
   const stopTimer = () => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -44,13 +55,23 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
     timerRef.current = setInterval(() => {
       tenthsRef.current += 1;
       setTimer(tenthsRef.current);
-      setWaveform(previous => [...previous.slice(-31), Math.max(3, Math.round(4 + Math.random() * 24))]);
+      const analyser = analyserRef.current;
+      const samples = analyserSamplesRef.current;
+      let level = 3;
+      if (analyser && samples) {
+        analyser.getByteTimeDomainData(samples);
+        let energy = 0;
+        for (const sample of samples) { const normalized = (sample - 128) / 128; energy += normalized * normalized; }
+        level = Math.max(3, Math.min(28, Math.round(Math.sqrt(energy / samples.length) * 72)));
+      }
+      setWaveform(previous => [...previous.slice(-31), level]);
     }, 100);
   };
 
   useEffect(() => () => {
     stopTimer();
     streamRef.current?.getTracks().forEach(track => track.stop());
+    closeAudioContext();
   }, []);
 
   const sendRecordedAudio = async (blob: Blob, duration: number) => {
@@ -93,6 +114,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
     if (recorder && recorder.state !== 'inactive') recorder.stop();
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
+    closeAudioContext();
     setIsRecording(false);
     setIsLocked(false);
     setIsPaused(false);
@@ -119,6 +141,19 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
         try { return MediaRecorder.isTypeSupported(type); } catch { return false; }
       });
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      try {
+        const Context = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (Context) {
+          const context = new Context();
+          const analyser = context.createAnalyser();
+          analyser.fftSize = 256;
+          context.createMediaStreamSource(stream).connect(analyser);
+          audioContextRef.current = context;
+          analyserRef.current = analyser;
+          analyserSamplesRef.current = new Uint8Array(analyser.fftSize);
+          if (context.state === 'suspended') await context.resume();
+        }
+      } catch { closeAudioContext(); }
       recorderRef.current = recorder;
       chunksRef.current = [];
       recorder.ondataavailable = event => {
@@ -134,6 +169,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
         const actualType = (recorder.mimeType || chunksRef.current.find(chunk => chunk.type)?.type || mimeType || 'audio/webm').split(';')[0].trim().toLowerCase();
         const blob = new Blob(chunksRef.current, { type: actualType });
         stream.getTracks().forEach(track => track.stop());
+        closeAudioContext();
         if (streamRef.current === stream) streamRef.current = null;
         if (discardRef.current) {
           discardRef.current = false;
@@ -171,6 +207,7 @@ export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorder
     } catch (error) {
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
+      closeAudioContext();
       setIsRecording(false);
       stopTimer();
       setSendError(error instanceof Error ? error.message : 'Microphone access is unavailable. Check permission and try again.');
