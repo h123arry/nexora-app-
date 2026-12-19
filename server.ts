@@ -690,6 +690,14 @@ app.post('/api/chat/request-action', async (req, res) => {
       return res.status(404).json({ code: 'request_unavailable', error: 'This message request is no longer available.' });
     }
     const requesterId = String(chat.get('requesterId') || '');
+    const notificationRef = serverDb.collection('users').doc(uid).collection('notifications').doc('message_request_' + chatId);
+    if (action === 'accept') {
+      const preferences = await serverDb.collection('users').doc(uid).collection('settings').doc('preferences').get();
+      const privacy = (preferences.get('privacy') || {}) as Record<string, unknown>;
+      if (privacy.allowDms === false) {
+        return res.status(403).json({ code: 'message_requests_disabled', error: 'Enable direct messages in Privacy settings before accepting this request.' });
+      }
+    }
     if (action === 'block') {
       const settingsRef = serverDb.collection('users').doc(uid).collection('settings').doc('preferences');
       const settings = await settingsRef.get();
@@ -708,6 +716,7 @@ app.post('/api/chat/request-action', async (req, res) => {
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
       await chatRef.update({ requestStatus: 'blocked', requestResolvedAt: FieldValue.serverTimestamp() });
+      await notificationRef.set({ isRead: true }, { merge: true });
       return res.status(200).json({ status: 'blocked' });
     }
     await chatRef.update({
@@ -715,6 +724,7 @@ app.post('/api/chat/request-action', async (req, res) => {
       requestResolvedAt: FieldValue.serverTimestamp(),
       ...(action === 'decline' ? { lastMessage: 'Message request declined' } : {}),
     });
+    await notificationRef.set({ isRead: true }, { merge: true });
     if (action === 'accept') return res.status(200).json({ status: 'accepted', chatId });
     return res.status(200).json({ status: 'declined' });
   } catch (error) {
