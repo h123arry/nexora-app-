@@ -60,6 +60,9 @@ export function mapInboxChatRecord(id: string, raw: Record<string, unknown>, uid
     ...(typeof raw.membersCount === 'number' ? { membersCount: raw.membersCount } : {}),
     ...(typeof raw.username === 'string' ? { username: raw.username } : partner?.username ? { username: partner.username } : {}),
     ...(partner?.isVerified === true ? { isVerified: true } : {}),
+    ...(raw.requestStatus === 'pending' || raw.requestStatus === 'accepted' || raw.requestStatus === 'declined' || raw.requestStatus === 'blocked'
+      ? { requestStatus: raw.requestStatus } : {}),
+    ...(typeof raw.requesterId === 'string' ? { requesterId: raw.requesterId } : {}),
   };
 }
 
