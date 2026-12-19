@@ -121,3 +121,12 @@ test('group details starts with a compact 15-member preview and progressively re
   assert.match(modal, /Search loaded members/);
   assert.match(modal, /visibleMembers\\.map/);
 });
+
+test('view all members opens a dedicated full-screen directory with incremental loading', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /showAllMembers/);
+  assert.match(modal, /fixed inset-0 z-\[95\]/);
+  assert.match(modal, /View all \{details\?\.membersCount/);
+  assert.match(modal, /Load next 15/);
+  assert.match(modal, /Back to group details/);
+});
