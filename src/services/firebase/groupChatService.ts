@@ -20,6 +20,7 @@ export interface GroupChatDetails {
   nextCursor?: number | null;
   membersCount?: number;
 }
+export interface GroupInviteLink { inviteUrl: string; expiresAt: string; }
 export interface GroupChatMembersPage {
   members: GroupChatMember[];
   nextCursor: number | null;
@@ -76,4 +77,14 @@ export async function setGroupAdmin(chatId: string, memberId: string, isAdmin: b
 }
 export async function leaveGroupChat(chatId: string): Promise<{ left: boolean }> {
   return groupRequest({ chatId, action: 'leave' });
+}
+
+export async function createGroupInviteLink(chatId: string): Promise<GroupInviteLink> {
+  return groupRequest<GroupInviteLink>({ chatId, action: 'create-invite' });
+}
+export async function revokeGroupInviteLinks(chatId: string): Promise<{ revoked: boolean }> {
+  return groupRequest({ chatId, action: 'revoke-invite' });
+}
+export async function joinGroupByInvite(chatId: string, token: string): Promise<{ chatId: string; alreadyMember: boolean; membersCount: number }> {
+  return groupRequest({ chatId, action: 'join-by-invite', token });
 }
