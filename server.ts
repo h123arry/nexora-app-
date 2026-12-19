@@ -715,7 +715,6 @@ app.post('/api/social/post-comment', async (req, res) => {
             timestamp, isRead: false, priority: 1, actionText: 'View Post',
             actionType: 'view_post', category: 'comments',
           }, { merge: true });
-        }
       }
       return { comment, created: true, commentsCount: nextCount };
     });
