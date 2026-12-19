@@ -53,6 +53,15 @@ service cloud.firestore {
       let recipientId = participants[0] == request.auth.uid ? participants[1] : participants[0];
       return participants.size() != 2 || recipientAllowsDirectMessage(recipientId);
     }
+    function chatAllowsMessageRequest(chatId, messageId) {
+      let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
+      let status = chat.get('requestStatus', 'accepted');
+      return status == 'accepted'
+        || !chat.keys().hasAny(['requestStatus'])
+        || (status == 'pending'
+          && chat.get('requesterId', '') == request.auth.uid
+          && chat.get('requestMessageId', '') == messageId);
+    }
     function recipientAllowsNewChat() {
       let participants = request.resource.data.participants;
       let recipientId = participants[0] == request.auth.uid ? participants[1] : participants[0];
@@ -1547,13 +1556,7 @@ service cloud.firestore {
         allow create: if chatMember(chatId)
           && accountMayMessage()
           && recipientAllowsMessage(chatId)
-          && (
-            get(/databases/$(database)/documents/chats/$(chatId)).data.get('requestStatus', 'accepted') == 'accepted'
-            || !get(/databases/$(database)/documents/chats/$(chatId)).data.keys().hasAny(['requestStatus'])
-            || (get(/databases/$(database)/documents/chats/$(chatId)).data.get('requestStatus', '') == 'pending'
-              && get(/databases/$(database)/documents/chats/$(chatId)).data.get('requesterId', '') == request.auth.uid
-              && get(/databases/$(database)/documents/chats/$(chatId)).data.get('requestMessageId', '') == messageId)
-          )
+          && chatAllowsMessageRequest(chatId, messageId)
           && validMessageCreate(chatId, messageId);
         function validGroupReceiptUpdate() {
           let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
