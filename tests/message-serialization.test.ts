@@ -59,11 +59,11 @@ describe('Firestore message serialization', () => {
     assert.deepEqual(serializeOutgoingMessage({
       id: 'voice-1', chatId: 'chat-1', senderId: 'alice', content: '[VOICE]', timestamp: '2026-11-20T00:00:00.000Z',
       status: 'sending', customMediaType: 'voice', mediaType: 'audio', mediaStoragePath: path,
-      voiceAudioUrl: path, voiceDuration: '8s', mediaContentType: 'audio/webm',
+      voiceAudioUrl: undefined, voiceDuration: '8s', mediaContentType: 'audio/webm',
     }), {
       id: 'voice-1', chatId: 'chat-1', senderId: 'alice', content: '[VOICE]', timestamp: '2026-11-20T00:00:00.000Z',
       status: 'sent', customMediaType: 'voice', mediaType: 'audio', mediaStoragePath: path,
-      voiceAudioUrl: path, voiceDuration: '8s', mediaContentType: 'audio/webm',
+      voiceDuration: '8s', mediaContentType: 'audio/webm',
     });
   });
 
