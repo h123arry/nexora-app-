@@ -872,6 +872,41 @@ app.post('/api/chat/message-notification', async (req, res) => {
     const receipts = message.recipientReceipts && typeof message.recipientReceipts === 'object'
       ? message.recipientReceipts as Record<string, { status?: string }> : {};
     const isGroup = chatSnap.get('isGroup') === true || participants.length > 2;
+    if (chatSnap.get('requestStatus') === 'pending') {
+      if (chatSnap.get('requesterId') !== uid) return res.status(403).json({ code: 'request_sender_only', error: 'Only the person who sent this request can add its introduction.' });
+      const recipientId = recipients[0];
+      if (!recipientId) return res.status(400).json({ code: 'invalid_request_recipient', error: 'This message request has no recipient.' });
+      const [publicProfile, privateProfile] = await Promise.all([
+        serverDb.collection('publicProfiles').doc(uid).get(),
+        serverDb.collection('users').doc(uid).get(),
+      ]);
+      const profile = publicProfile.exists ? publicProfile.data() : privateProfile.data();
+      const username = String(profile?.username || 'nexora_member').replace(/^@+/, '').slice(0, 40);
+      const actorName = String(profile?.name || username).slice(0, 100);
+      const avatar = typeof profile?.avatar === 'string' ? profile.avatar.slice(0, 1000) : '';
+      const content = typeof message.content === 'string' ? message.content.trim() : '';
+      const mediaType = String(message.customMediaType || message.mediaType || '').toLowerCase();
+      const preview = content.slice(0, 180) || (mediaType === 'image' ? 'Sent you a photo'
+        : mediaType === 'video' ? 'Sent you a video'
+        : mediaType === 'audio' || mediaType === 'voice' ? 'Sent you a voice message'
+        : mediaType === 'document' ? 'Sent you a document' : 'Sent you a message');
+      const timestamp = typeof message.timestamp === 'string' && Number.isFinite(Date.parse(message.timestamp))
+        ? new Date(message.timestamp).toISOString() : new Date().toISOString();
+      const notificationRef = serverDb.collection('users').doc(recipientId).collection('notifications').doc('message_request_' + chatId);
+      const previousNotification = await notificationRef.get();
+      const batch = serverDb.batch();
+      batch.set(notificationRef, {
+        id: notificationRef.id, type: 'message_request', category: 'messages', userId: uid,
+        username, actorName, avatar, targetId: chatId, content,
+        timestamp, isRead: false, priority: 4,
+        actionText: 'Review request', actionType: 'open_chat',
+      }, { merge: true });
+      if (previousNotification.exists && previousNotification.get('isRead') === true) {
+        batch.update(chatRef, { [`unreadCounts.${recipientId}`]: FieldValue.increment(1) });
+      }
+      await batch.commit();
+      return res.status(200).json({ delivered: 1, request: true });
+    }
     const unreadRecipients = recipients.filter(recipientId => isGroup
       ? receipts[recipientId]?.status !== 'read'
       : message.status !== 'read');
