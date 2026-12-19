@@ -34,6 +34,9 @@ test('comments sheet is portaled above animated feed cards and keeps its compose
   assert.match(server, /setPublicPostCommentReplyLike\(serverDb, uid, postId, commentId, replyId, liked\)/);
   assert.match(server, /app\.set\('trust proxy', 1\)/);
   assert.match(server, /if \(replies\.length >= 200\) throw new Error\('reply_limit'\)/);
+  const replyRoute = server.slice(server.indexOf("app.post('/api/social/post-comment-reply'"), server.indexOf("app.use('/api/social/comment-spark-state'"));
+  assert.match(replyRoute, /postSnap\.get\('commentsDisabled'\) === true/);
+  assert.match(replyRoute, /code === 'comments_disabled'/);
   assert.match(feed, /aria-label=\{replySparkStates/);
 });
 
