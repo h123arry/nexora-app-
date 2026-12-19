@@ -32,6 +32,8 @@ test('comments sheet is portaled above animated feed cards and keeps its compose
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(server, /app\.use\('\/api\/social\/comment-reply-spark-state', requireFirebaseUser, socialSparkHttpLimiter\)/);
   assert.match(server, /setPublicPostCommentReplyLike\(serverDb, uid, postId, commentId, replyId, liked\)/);
+  assert.match(server, /app\.set\('trust proxy', 1\)/);
+  assert.match(server, /if \(replies\.length >= 200\) throw new Error\('reply_limit'\)/);
   assert.match(feed, /aria-label=\{replySparkStates/);
 });
 
