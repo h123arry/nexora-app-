@@ -311,6 +311,8 @@ export default function NewInboxView({
     }));
   };
   const activeMessages = activeChatId ? (localMessages[activeChatId] || []) : [];
+  const isOutgoingPendingRequest = Boolean(activeChat?.requestStatus === 'pending' && activeChat.requesterId === currentUser.id);
+  const hasSentRequestIntroduction = Boolean(isOutgoingPendingRequest && activeChat?.requestMessageId && activeMessages.some(message => message.id === activeChat.requestMessageId));
 
   // Filtered chats
   const filteredChats = useMemo(() => {
@@ -471,7 +473,9 @@ export default function NewInboxView({
     typingStateRef.current = null;
     void updateTypingState(activeChatId, currentUser.id, null);
 
-    const messageId = `msg-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
+    const messageId = activeChat?.requestStatus === 'pending' && activeChat.requesterId === currentUser.id
+      ? (activeChat.requestMessageId || 'request-intro')
+      : `msg-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
     const nowIso = new Date().toISOString();
 
     const newMsg: ExtendedMessage = {
@@ -661,6 +665,7 @@ export default function NewInboxView({
         isGroup: false,
         requestStatus: request.status,
         requesterId: request.status === 'pending' ? currentUser.id : undefined,
+        requestMessageId: request.requestMessageId,
       };
       if (request.status === 'pending') {
         setChats(previous => previous.some(chat => chat.id === request.chatId) ? previous : [newChat, ...previous]);
@@ -1232,6 +1237,11 @@ export default function NewInboxView({
             {/* Chat Input Footer */}
             {isIncomingMessageRequest ? (
               <div className="border-t border-white/10 bg-black/70 px-4 py-4 text-center text-xs text-zinc-400">Accept this request to reply and share media.</div>
+            ) : hasSentRequestIntroduction ? (
+              <div className="border-t border-white/10 bg-black/70 px-4 py-4 text-center">
+                <p className="text-xs font-semibold text-violet-200">Your introduction has been sent.</p>
+                <p className="mt-1 text-[11px] text-zinc-400">You can continue messaging once they accept your request.</p>
+              </div>
             ) : (
             <div className="p-3 border-t border-white/10 bg-black/80 backdrop-blur-md relative">
               <div className="flex items-center gap-2">
