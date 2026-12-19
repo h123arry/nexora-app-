@@ -119,7 +119,7 @@ test('group details starts with a compact 15-member preview and progressively re
   assert.match(modal, /Showing \\{details\\?\\.members\\.length \\|\\| 0\\} of/);
   assert.match(modal, /View all \{details\?\.membersCount/);
   assert.match(modal, /Search loaded members/);
-  assert.match(modal, /visibleMembers\\.map/);
+  assert.match(modal, /const visibleMembers = useMemo/);
 });
 
 test('view all members opens a dedicated full-screen directory with incremental loading', async () => {
