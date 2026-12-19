@@ -28,6 +28,27 @@ test('group administration protects ownership and validates member invitations',
   assert.match(server, /ownerId: ownerUid, creatorId: ownerUid, admins: \[ownerUid\]/);
 });
 
+test('invite joins enforce account eligibility and both sides of group privacy', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/group-action'"), server.indexOf('const chatNotificationHttpLimiter'));
+  const join = route.slice(route.indexOf("if (action === 'join-by-invite')"), route.indexOf("if (!Array.isArray(participants)"));
+  assert.match(join, /joiningUser\.get\('isBanned'\)/);
+  assert.match(join, /joiningUser\.get\('isSuspended'\)/);
+  assert.match(join, /joiningUser\.get\('isSeedProfile'\)/);
+  assert.match(join, /joiningBlocked\.includes\(inviteOwnerId\)/);
+  assert.match(join, /ownerBlocked\.includes\(uid\)/);
+  assert.match(join, /allowDms/);
+});
+
+test('group administrator changes remain owner-controlled and protect owner membership', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/group-action'"), server.indexOf('const chatNotificationHttpLimiter'));
+  assert.match(route, /if \(ownerId !== uid\) return res\.status\(403\).*group_owner_required/s);
+  assert.match(route, /targetId === ownerId/);
+  assert.match(route, /latestAdmins\.includes\(targetId\) && latestOwner !== uid/);
+  assert.match(route, /if \(!isAdmin && action !== 'leave'\)/);
+});
+
 test('group details modal exposes member, role, group information and leave controls', async () => {
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /getGroupChatDetails/);
