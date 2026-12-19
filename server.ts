@@ -957,12 +957,14 @@ app.post('/api/chat/group-action', async (req, res) => {
         const current = latest.get('participants');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const latestAdmins = latest.get('admins');
-        const canManage = latestOwner === uid || (Array.isArray(latestAdmins) && latestAdmins.includes(uid));
+        const latestAdminIds = Array.isArray(latestAdmins) ? latestAdmins.filter((id): id is string => typeof id === 'string') : [latestOwner];
+        if (latestOwner && !latestAdminIds.includes(latestOwner)) latestAdminIds.unshift(latestOwner);
+        const canManage = latestOwner === uid || latestAdminIds.includes(uid);
         if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
         if (!canManage) throw new Error('group_admin_required');
         const merged = [...new Set([...current, ...memberIds])];
         if (merged.length > 50) throw new Error('group_full');
-        transaction.update(chatRef, { participants: merged, membersCount: merged.length, adminsCount: adminIds.length, updatedAt: FieldValue.serverTimestamp() });
+        transaction.update(chatRef, { participants: merged, membersCount: merged.length, adminsCount: latestAdminIds.length, updatedAt: FieldValue.serverTimestamp() });
         return merged;
       });
       const newlyAdded = memberIds.filter(id => nextParticipants.includes(id) && !participants.includes(id));
