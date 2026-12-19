@@ -38,6 +38,7 @@ test('group details modal exposes member, role, group information and leave cont
   assert.match(modal, /leaveGroupChat/);
   assert.match(modal, /Group details/);
   assert.match(modal, /groupPhotoFile/);
+  assert.match(modal, /onViewProfile/);
   assert.match(modal, /old.length < 100/);
 });
 
