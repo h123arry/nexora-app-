@@ -51,7 +51,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const candidates = useMemo(() => creators.filter(user =>
     user.id !== currentUserId && !memberIds.has(user.id)
     && (!search.trim() || user.name.toLowerCase().includes(search.toLowerCase()) || user.username.toLowerCase().includes(search.toLowerCase()))
-  ), [creators, currentUserId, memberIds, search]);
+  ).slice(0, 100), [creators, currentUserId, memberIds, search]);
 
   const run = async (action: () => Promise<unknown>) => {
     if (busy) return;
