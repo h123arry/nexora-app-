@@ -11,10 +11,11 @@ interface Props {
   currentUserId: string;
   creators: User[];
   onClose: () => void;
+  onLeft: () => void;
   onUpdated: (patch: Partial<Chat>) => void;
 }
 
-export default function GroupChatDetailsModal({ chat, currentUserId, creators, onClose, onUpdated }: Props) {
+export default function GroupChatDetailsModal({ chat, currentUserId, creators, onClose, onLeft, onUpdated }: Props) {
   const [details, setDetails] = useState<GroupChatDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -77,7 +78,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
 
   const exitGroup = () => {
     if (!window.confirm('Leave this group? You will stop receiving its messages.')) return;
-    void run(async () => { await leaveGroupChat(chat.id); onClose(); });
+    void run(async () => { await leaveGroupChat(chat.id); onLeft(); onClose(); });
   };
 
   return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="group-details-title">
