@@ -664,7 +664,7 @@ export default function NewInboxView({
         username: user.username,
         isGroup: false,
         requestStatus: request.status,
-        requesterId: request.status === 'pending' ? currentUser.id : undefined,
+        requesterId: request.status === 'pending' ? request.requesterId : undefined,
         requestMessageId: request.requestMessageId,
       };
       if (request.status === 'pending') {
