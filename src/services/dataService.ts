@@ -495,12 +495,24 @@ export async function addPublicPostCommentDb(
   if (!auth.currentUser || auth.currentUser.uid !== uid) {
     throw new Error('Only the signed-in account can comment.');
   }
-  const submitComment = httpsCallable<
-    { postId: string; commentId: string; content: string },
-    { comment: Comment; created: boolean; commentsCount: number }
-  >(functions, 'addPublicPostCommentEntry');
-  const result = await submitComment({ postId, commentId, content });
-  return result.data;
+  const token = await auth.currentUser.getIdToken();
+  const response = await fetch(apiRequestUrl('api/social/post-comment'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ postId, commentId, content }),
+  });
+  const result = await response.json().catch(() => ({})) as {
+    comment?: Comment; created?: boolean; commentsCount?: number; error?: string;
+  };
+  if (!response.ok) throw new Error(result.error || 'NEXORA could not save your comment. Please retry.');
+  if (!result.comment || !Number.isSafeInteger(result.commentsCount)) {
+    throw new Error('NEXORA returned an incomplete comment confirmation. Please retry.');
+  }
+  return {
+    comment: result.comment,
+    created: result.created === true,
+    commentsCount: result.commentsCount as number,
+  };
 }
 
 export async function addNotification(userId: string, type: string, content: string) {
