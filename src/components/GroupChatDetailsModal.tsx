@@ -4,7 +4,7 @@ import type { Chat, User } from '../types';
 import { uploadMediaFile } from '../services/firebase/storageService';
 import {
   addGroupMembers, getGroupChatDetails, leaveGroupChat, removeGroupMember,
-  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, createGroupInviteLink, revokeGroupInviteLinks, type GroupChatDetails,
+  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, createGroupInviteLink, getGroupInviteLink, revokeGroupInviteLinks, type GroupChatDetails,
 } from '../services/firebase/groupChatService';
 
 interface Props {
@@ -41,6 +41,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     try {
       const next = await getGroupChatDetails(chat.id);
       setDetails(next);
+      try { const invite = await getGroupInviteLink(chat.id); setInviteUrl(invite.inviteUrl); setInviteExpiry(invite.expiresAt); } catch { setInviteUrl(''); setInviteExpiry(''); }
       setNextMemberCursor(next.nextCursor ?? null);
       setName(next.name);
       setDescription(next.description);
@@ -143,7 +144,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
             <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-3 text-center"><QrCode className="mx-auto h-8 w-8 text-violet-300" /><p className="mt-2 text-[11px] text-zinc-300">Secure QR code generation is being connected in-app.</p></div>
             <p className="mt-2 text-[10px] text-zinc-500">This link expires {inviteExpiry ? new Date(inviteExpiry).toLocaleDateString() : 'in 7 days'}.</p>
             {isAdmin && <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { await revokeGroupInviteLinks(chat.id); setInviteUrl(''); setInviteExpiry(''); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not revoke invite link.'); } finally { setInviteBusy(false); } }} className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-300"><RefreshCw className="h-3.5 w-3.5" /> Revoke link</button>}
-          </> : <button type="button" disabled={!isAdmin || inviteBusy} onClick={async () => { setInviteBusy(true); try { const invite = await createGroupInviteLink(chat.id); setInviteUrl(invite.inviteUrl); setInviteExpiry(invite.expiresAt); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create invite link.'); } finally { setInviteBusy(false); } }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"><QrCode className="h-4 w-4" /> {inviteBusy ? 'Preparing invite…' : 'Create invite link'}</button>}
+          </> : isAdmin ? <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { const invite = await createGroupInviteLink(chat.id); setInviteUrl(invite.inviteUrl); setInviteExpiry(invite.expiresAt); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create invite link.'); } finally { setInviteBusy(false); } }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"><QrCode className="h-4 w-4" /> {inviteBusy ? 'Preparing invite…' : 'Create invite link'}</button> : <p className="rounded-xl bg-white/[0.04] px-3 py-2 text-[11px] text-zinc-400">The group owner or an admin has not created an invite link yet.</p>}
         </section>
         {details?.description && !editing && <p className="mb-4 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5 text-xs leading-relaxed text-zinc-300">{details.description}</p>}
         <div className="mb-3 flex items-center justify-between gap-3">
