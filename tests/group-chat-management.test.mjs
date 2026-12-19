@@ -126,6 +126,19 @@ test('group member search is authenticated and searches the complete server-side
   assert.match(modal, /Search all group members/);
 });
 
+test('HTTP message activity retries do not duplicate unread counts or exceed batch limits', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const start = server.indexOf("app.post('/api/chat/message-notification'");
+  const end = server.indexOf("app.use('/api/social/post-view'", start);
+  const route = server.slice(start, end);
+  assert.match(route, /for \(let offset = 0; offset < unreadRecipients\.length; offset \+= 400\)/);
+  assert.match(route, /serverDb\.runTransaction\(async transaction/);
+  assert.match(route, /if \(snapshot\.exists\) return/);
+  assert.match(route, /transaction\.create\(notificationRef/);
+  assert.match(route, /FieldValue\.increment\(1\)/);
+  assert.match(route, /return res\.status\(200\)\.json\(\{ delivered \}\)/);
+});
+
 test('group message notification fan-out is retryable, idempotent and stays below Firestore batch limits', async () => {
   const delivery = await readFile(new URL('../functions/src/messageNotificationDelivery.ts', import.meta.url), 'utf8');
   assert.match(delivery, /retry: true/);
