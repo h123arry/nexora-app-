@@ -70,6 +70,8 @@ export default function PrivacySettingsModal({
   const [customPeople, setCustomPeople] = useState<string[]>([]);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [privacySaveError, setPrivacySaveError] = useState('');
+  const [allowMessageRequests, setAllowMessageRequests] = useState(true);
+  const [savingMessageRequests, setSavingMessageRequests] = useState(false);
   const [isAddingCustomPerson, setIsAddingCustomPerson] = useState(false);
   const [newCustomPersonName, setNewCustomPersonName] = useState('');
 
@@ -260,6 +262,7 @@ export default function PrivacySettingsModal({
     SettingsService.getSettings(userId).then(settings => {
       if (!active) return;
       setProfile(previous => ({ ...previous, ...settings.privacy.profileVisibility }));
+      setAllowMessageRequests(settings.privacy.allowDms !== false);
       if (!syncedBlockedUsers) {
         setBlockedUsers(settings.messaging.blockedUserIds.map(id => ({
           id,
@@ -274,6 +277,23 @@ export default function PrivacySettingsModal({
     });
     return () => { active = false; };
   }, [isOpen, userId, syncedBlockedUsers]);
+
+  const updateMessageRequestPrivacy = async (next: boolean) => {
+    if (!userId || savingMessageRequests) return;
+    const previous = allowMessageRequests;
+    setAllowMessageRequests(next);
+    setSavingMessageRequests(true);
+    setPrivacySaveError('');
+    try {
+      await SettingsService.updatePrivacy(userId, { allowDms: next });
+      window.dispatchEvent(new CustomEvent('toast', { detail: next ? 'New message requests are enabled.' : 'New message requests are disabled.' }));
+    } catch (error) {
+      setAllowMessageRequests(previous);
+      setPrivacySaveError(error instanceof Error ? error.message : 'Message request privacy could not be saved. Please retry.');
+    } finally {
+      setSavingMessageRequests(false);
+    }
+  };
 
   // Sync legacy local-only controls. Profile visibility is cloud-backed when signed in.
   useEffect(() => {
@@ -801,13 +821,23 @@ export default function PrivacySettingsModal({
                     <h4 className="text-sm font-bold text-white flex items-center gap-2">
                       <Radio className="w-4 h-4 text-violet-400" /> Messages and read receipts
                     </h4>
-                    <p className="text-[11px] text-amber-200/80 mt-1">Device-only preview. These choices are not currently enforced by NEXORA's messaging servers or synced across devices.</p>
+                    <p className="text-[11px] text-zinc-400 mt-1">Control whether people can start new direct-message requests. This setting is saved to your account and checked by NEXORA's messaging server.</p>
                   </div>
 
-                  {/* Messaging Options */}
+                  <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <span className="block text-xs font-bold text-white">Accept new message requests</span>
+                      <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">When off, people you have not already accepted cannot start a new direct conversation. Existing accepted chats remain available.</p>
+                      <span className={`mt-2 inline-flex rounded-full border px-2 py-0.5 text-[9px] font-semibold ${allowMessageRequests ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300' : 'border-zinc-500/20 bg-zinc-500/10 text-zinc-300'}`}>
+                        {savingMessageRequests ? 'Saving…' : allowMessageRequests ? 'Requests enabled' : 'Requests disabled'}
+                      </span>
+                    </div>
+                    <button type="button" role="switch" aria-checked={allowMessageRequests} aria-label="Accept new message requests" disabled={!userId || savingMessageRequests} onClick={() => void updateMessageRequestPrivacy(!allowMessageRequests)} className={`h-7 w-12 shrink-0 rounded-full p-1 transition-colors disabled:opacity-50 ${allowMessageRequests ? 'bg-violet-600' : 'bg-zinc-700'}`}>
+                      <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${allowMessageRequests ? 'translate-x-5' : 'translate-x-0'}`} />
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {[
-                      { key: 'messageYou', label: 'Who Can Message You', desc: 'Who can send you a direct message.' },
                       { key: 'replyToStories', label: 'Reply to Stories & Moments', desc: 'Allows replies and emoji waves on published statuses.' },
                       { key: 'mentionYou', label: 'Who can mention you (@handle)', desc: 'Who can mention you in posts and comments.' },
                       { key: 'quoteMessages', label: 'Quote Messages', desc: 'Who is allowed to quote your messaging fragments.' },
@@ -820,26 +850,13 @@ export default function PrivacySettingsModal({
                           <div>
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-bold text-zinc-200">{item.label}</span>
-                              <span className={`text-[9px] font-mono px-2 py-0.5 rounded border ${getVisibilityBadgeColor(val)}`}>
-                                {val}
-                              </span>
+                              <span className={`text-[9px] font-mono px-2 py-0.5 rounded border ${getVisibilityBadgeColor(val)}`}>{val}</span>
                             </div>
                             <p className="text-[10px] text-zinc-500 mt-1 leading-relaxed">{item.desc}</p>
                           </div>
-
                           <div className="flex flex-wrap gap-1 bg-black/40 p-1 rounded-xl border border-white/5">
                             {(['everyone', 'followers', 'following', 'nobody'] as const).map(aud => (
-                              <button
-                                key={aud}
-                                onClick={() => setMessaging((prev: any) => ({ ...prev, [item.key]: aud }))}
-                                className={`px-2 py-1 rounded-lg text-[9px] font-mono capitalize transition-all cursor-pointer ${
-                                  val === aud 
-                                    ? 'bg-violet-600/35 text-white font-bold border border-white/10' 
-                                    : 'text-zinc-500 hover:text-zinc-300'
-                                }`}
-                              >
-                                {aud}
-                              </button>
+                              <button key={aud} onClick={() => setMessaging((prev: any) => ({ ...prev, [item.key]: aud }))} className={`px-2 py-1 rounded-lg text-[9px] font-mono capitalize transition-all cursor-pointer ${val === aud ? 'bg-violet-600/35 text-white font-bold border border-white/10' : 'text-zinc-500 hover:text-zinc-300'}`}>{aud}</button>
                             ))}
                           </div>
                         </div>
