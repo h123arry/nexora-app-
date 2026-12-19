@@ -38,6 +38,19 @@ test('comments sheet is portaled above animated feed cards and keeps its compose
   assert.match(replyRoute, /postSnap\.get\('commentsDisabled'\) === true/);
   assert.match(replyRoute, /code === 'comments_disabled'/);
   assert.match(feed, /aria-label=\{replySparkStates/);
+  assert.match(feed, /onPointerDown=\{event =>/);
+  assert.match(feed, /setCommentActionTargetId\(c\.id\)/);
+  assert.match(feed, /550\)/);
+  assert.doesNotMatch(feed, /title="Delete comment"/);
+  assert.match(feed, /role="menu" aria-label="Comment actions"/);
+  assert.match(feed, /<Edit2 className="h-3\.5 w-3\.5" \/> Edit/);
+  assert.match(feed, /nexora-edit-comment/);
+  assert.match(feed, /Comments \(\{post\.comments\.reduce\(\(total, item\) => total \+ 1 \+ \(item\.replies\?\.length \|\| 0\), 0\)\}\)/);
+  assert.match(server, /app\.post\('\/api\/social\/post-comment-edit'/);
+  assert.match(server, /You can only edit your own comments\./);
+  assert.match(server, /const removedCount = 1 \+ \(Array\.isArray\(comment\.replies\) \? comment\.replies\.length : 0\)/);
+  assert.match(server, /commentsCount, commentsUpdatedAt: FieldValue\.serverTimestamp\(\)/);
+
 });
 
 test('comment actions use persisted comment, reply and reaction flows', async () => {
