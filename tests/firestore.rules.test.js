@@ -737,7 +737,7 @@ const publicProfile = (uid) => ({
       });
       await setDoc(doc(adminDb, 'chats', 'pending-request'), {
         id: 'pending-request', participants: ['alice', 'bob'], isGroup: false,
-        requestStatus: 'pending', requesterId: 'alice', lastMessage: 'Message request'
+        requestStatus: 'pending', requesterId: 'alice', requestMessageId: 'request-intro', lastMessage: 'Message request'
       });
       await setDoc(doc(adminDb, 'chats', 'declined-request'), {
         id: 'declined-request', participants: ['alice', 'bob'], isGroup: false,
@@ -749,10 +749,14 @@ const publicProfile = (uid) => ({
       });
     });
 
-    const pendingSenderMessage = doc(dbFor('alice'), 'chats', 'pending-request', 'messages', 'intro');
+    const pendingSenderMessage = doc(dbFor('alice'), 'chats', 'pending-request', 'messages', 'request-intro');
     await assertSucceeds(setDoc(pendingSenderMessage, {
-      id: 'intro', chatId: 'pending-request', senderId: 'alice',
+      id: 'request-intro', chatId: 'pending-request', senderId: 'alice',
       content: 'Hello, I would like to connect.', status: 'sent', timestamp: new Date().toISOString()
+    }));
+    await assertFails(setDoc(doc(dbFor('alice'), 'chats', 'pending-request', 'messages', 'second-intro'), {
+      id: 'second-intro', chatId: 'pending-request', senderId: 'alice',
+      content: 'A second message before acceptance', status: 'sent', timestamp: new Date().toISOString()
     }));
     await assertFails(setDoc(doc(dbFor('bob'), 'chats', 'pending-request', 'messages', 'reply-before-accept'), {
       id: 'reply-before-accept', chatId: 'pending-request', senderId: 'bob',
