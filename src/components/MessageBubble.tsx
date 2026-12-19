@@ -197,6 +197,7 @@ export default function MessageBubble({
   };
 
   const isVoice = message.customMediaType === 'voice' || !!message.voiceDuration;
+  const isFullBleedMedia = Boolean(message.mediaStoragePath && (message.mediaType === 'image' || message.mediaType === 'video'));
   const voiceStoragePath = message.voiceAudioUrl || message.videoUrl || message.mediaStoragePath || '';
 
   return (
@@ -286,11 +287,13 @@ export default function MessageBubble({
 
           {/* Bubble Container */}
           <div
-            className={`relative rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
-              isMe
-                ? 'bg-gradient-to-r from-violet-600 via-[#8B5CF6] to-[#4B10F2] text-white rounded-tr-none'
-                : 'bg-[#0e0a29]/95 text-violet-100 border border-white/10 rounded-tl-none'
-            } ${isLastInGroup ? (isMe ? 'rounded-br-sm' : 'rounded-bl-sm') : ''} shadow-lg relative group/item`}
+            className={`relative text-xs leading-relaxed group/item ${
+              isFullBleedMedia
+                ? 'max-w-[min(72vw,420px)] overflow-hidden rounded-xl bg-transparent p-0 shadow-none'
+                : `rounded-2xl px-3.5 py-2.5 ${isMe
+                    ? 'bg-gradient-to-r from-violet-600 via-[#8B5CF6] to-[#4B10F2] text-white rounded-tr-none'
+                    : 'bg-[#0e0a29]/95 text-violet-100 border border-white/10 rounded-tl-none'} ${isLastInGroup ? (isMe ? 'rounded-br-sm' : 'rounded-bl-sm') : ''} shadow-lg`
+            }`}
           >
             {/* Top row with Pin Indicator */}
             {(isPinned || message.isStarred) && (
