@@ -1322,6 +1322,13 @@ export default function FeedView({
           item && typeof item.commentId === 'string' && typeof item.replyId === 'string',
         );
         const likedCommentIds = new Set(result.likedCommentIds.filter((id: unknown): id is string => typeof id === 'string'));
+        const activePost = localPosts.find(post => post.id === postId);
+        const replyLikeCounts = new Map<string, number>();
+        for (const comment of activePost?.comments || []) {
+          for (const reply of comment.replies || []) {
+            replyLikeCounts.set(`${postId}:${comment.id}:${reply.id}`, Math.max(0, Number((reply as any).likes) || 0));
+          }
+        }
         setLocalPosts(previous => previous.map(post => post.id !== postId ? post : ({
           ...post,
           comments: (post.comments || []).map(comment => ({
@@ -1337,7 +1344,7 @@ export default function FeedView({
           }
           for (const item of likedKeys) {
             const key = `${postId}:${item.commentId}:${item.replyId}`;
-            next[key] = { liked: true, likes: next[key]?.likes || 0, pending: false };
+            next[key] = { liked: true, likes: next[key]?.likes ?? replyLikeCounts.get(key) ?? 0, pending: false };
           }
           return next;
         });
