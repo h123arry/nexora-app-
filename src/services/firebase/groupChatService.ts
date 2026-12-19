@@ -88,3 +88,7 @@ export async function revokeGroupInviteLinks(chatId: string): Promise<{ revoked:
 export async function joinGroupByInvite(chatId: string, token: string): Promise<{ chatId: string; alreadyMember: boolean; membersCount: number }> {
   return groupRequest({ chatId, action: 'join-by-invite', token });
 }
+
+export async function getGroupInviteLink(chatId: string): Promise<GroupInviteLink> {
+  return groupRequest<GroupInviteLink>({ chatId, action: 'get-invite' });
+}
