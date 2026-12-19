@@ -69,6 +69,7 @@ import { createMediaStory, createTextStory } from './services/firebase/storyServ
 import { setOriginRemixPolicy, type OriginRemixPolicy } from './services/originRemixPolicyService';
 import { normalizeMediaAssetId } from './utils/mediaAssetReference';
 import { getNexoraActionErrorMessage } from './utils/nexoraActionError';
+import { joinGroupByInvite } from './services/firebase/groupChatService';
 
 import Sidebar from './components/Sidebar';
 import RightSidebar from './components/RightSidebar';
@@ -133,6 +134,24 @@ export default function App() {
     };
   }, []);
   const isLoggedIn = !!firebaseUser && firebaseProfile?.id === firebaseUser.uid;
+  useEffect(() => {
+    if (!isLoggedIn || !firebaseUser) return;
+    const params = new URLSearchParams(window.location.search);
+    const chatId = params.get('joinGroup');
+    const token = params.get('invite');
+    if (!chatId || !token) return;
+    let active = true;
+    void joinGroupByInvite(chatId, token).then(result => {
+      if (!active) return;
+      params.delete('joinGroup'); params.delete('invite');
+      const query = params.toString();
+      window.history.replaceState({}, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+      window.dispatchEvent(new CustomEvent('nexora:group-invite-joined', { detail: result }));
+    }).catch(error => {
+      if (active) window.dispatchEvent(new CustomEvent('nexora:group-invite-error', { detail: error instanceof Error ? error.message : 'This invite link is no longer available.' }));
+    });
+    return () => { active = false; };
+  }, [isLoggedIn, firebaseUser?.uid]);
   useEffect(() => {
     if (!firebaseUser || !authError || authInitializing) return;
     // Recover quietly in the background. Keep the Firebase identity intact and
