@@ -716,7 +716,13 @@ app.post('/api/chat/message-notification', async (req, res) => {
     }
     const recipients = [...new Set(participants.filter((id): id is string =>
       typeof id === 'string' && id !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(id)))];
-    if (!recipients.length) return res.status(200).json({ delivered: 0 });
+    const receipts = message.recipientReceipts && typeof message.recipientReceipts === 'object'
+      ? message.recipientReceipts as Record<string, { status?: string }> : {};
+    const isGroup = chatSnap.get('isGroup') === true || participants.length > 2;
+    const unreadRecipients = recipients.filter(recipientId => isGroup
+      ? receipts[recipientId]?.status !== 'read'
+      : message.status !== 'read');
+    if (!unreadRecipients.length) return res.status(200).json({ delivered: 0 });
     const [publicProfile, privateProfile] = await Promise.all([
       serverDb.collection('publicProfiles').doc(uid).get(),
       serverDb.collection('users').doc(uid).get(),
@@ -734,7 +740,7 @@ app.post('/api/chat/message-notification', async (req, res) => {
     const timestamp = typeof message.timestamp === 'string' && Number.isFinite(Date.parse(message.timestamp))
       ? new Date(message.timestamp).toISOString() : new Date().toISOString();
     const batch = serverDb.batch();
-    for (const recipientId of recipients) {
+    for (const recipientId of unreadRecipients) {
       const ref = serverDb.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`);
       batch.set(ref, {
         id: ref.id, type: 'message', category: 'messages', userId: uid,
@@ -744,10 +750,10 @@ app.post('/api/chat/message-notification', async (req, res) => {
       }, { merge: true });
     }
     const unreadUpdates: Record<string, unknown> = {};
-    recipients.forEach(recipientId => { unreadUpdates[`unreadCounts.${recipientId}`] = FieldValue.increment(1); });
+    unreadRecipients.forEach(recipientId => { unreadUpdates[`unreadCounts.${recipientId}`] = FieldValue.increment(1); });
     batch.update(chatRef, unreadUpdates);
     await batch.commit();
-    return res.status(200).json({ delivered: recipients.length });
+    return res.status(200).json({ delivered: unreadRecipients.length });
   } catch (error) {
     if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Message activity is temporarily busy.' });
     console.error('[ChatNotification] Message activity delivery failed.', { uid, chatId, code: (error as { code?: string } | null)?.code || 'unknown' });
