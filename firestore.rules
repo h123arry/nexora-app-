@@ -436,10 +436,11 @@ service cloud.firestore {
           && chatId.size() > 0 && chatId.size() <= 150
           && exists(/databases/$(database)/documents/chats/$(chatId))
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
-          && request.resource.data.keys().hasOnly(['chatId', 'pinned', 'archived', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['chatId', 'pinned', 'archived', 'muted', 'updatedAt'])
           && request.resource.data.chatId == chatId
           && request.resource.data.pinned is bool
           && request.resource.data.archived is bool
+          && request.resource.data.muted is bool
           && request.resource.data.updatedAt == request.time;
         allow delete: if owner(userId);
       }
