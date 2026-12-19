@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Compass, Sparkles, Users, Coins, Wand2, Check, Plus, Flame, Globe, X, Send, Volume2, Lock, FileText, Calendar, Shield, Trophy, Megaphone, UserCheck, BarChart2, Download, Award, Search, PlusCircle, Eye, Settings, Heart, MessageSquare, Bookmark, ThumbsUp, Trash2, AlertTriangle, UserPlus, ChevronRight, Phone, Link as LinkIcon, CheckCircle, HelpCircle, Info, Layers, ArrowRight, Forward } from 'lucide-react';
 import { Circle, User, Page, Post, Comment } from '../types';
 import { recordRecommendationEvent } from '../utils/recommendations';
-import { addFollow, createCommunity, createPage, removeFollow, subscribeToCommunities, subscribeToFollows, subscribeToPages } from '../services/dataService';
+import { addFollow, createCommunity, createPage, removeFollow, reportContent, subscribeToCommunities, subscribeToFollows, subscribeToPages } from '../services/dataService';
 import { isCircleJoinedDb } from '../data/database';
 import { ActivityService } from '../services/activityService';
 import { auth } from '../services/firebase/config';
@@ -670,32 +670,29 @@ export default function CommunitiesHubView({
     window.dispatchEvent(new CustomEvent('toast', { detail: `🔇 User @${username} muted.` }));
   };
 
-  const handleReportPost = (circleId: string, postId: string, postContent: string) => {
-    if (!reportReasonInput.trim()) return;
-    const reportItem = {
-      id: `rep-${Date.now()}`,
-      targetType: 'post',
-      targetId: postId,
-      targetContent: postContent,
-      reason: reportReasonInput,
-      status: 'pending' as const
-    };
-    setCommunities(prev => prev.map(c => {
-      if (c.id === circleId) {
-        return {
-          ...c,
-          reports: [...(c.reports || []), reportItem],
-          activityLog: [
-            ...(c.activityLog || []),
-            `Post reported for: "${reportReasonInput}"`
-          ]
-        };
-      }
-      return c;
-    }));
-    setReportedPostId(null);
-    setReportReasonInput('');
-    window.dispatchEvent(new CustomEvent('toast', { detail: `⚠️ Content reported to community moderators.` }));
+  const handleReportPost = async (circleId: string, postId: string, postContent: string) => {
+    const explanation = reportReasonInput.trim();
+    const reporterId = auth.currentUser?.uid;
+    if (!explanation || !reporterId || reporterId !== followActorId) {
+      window.dispatchEvent(new CustomEvent('toast', {
+        detail: reporterId ? 'Please add a reason before submitting this report.' : 'Sign in to report community content.',
+      }));
+      return;
+    }
+    try {
+      // Use the same authenticated, durable moderation queue as reports from the
+      // main feed. A local Circle state update is not a moderation submission.
+      await reportContent(reporterId, 'post', postId, `other: Community ${circleId} report. ${explanation}. Reported content: ${postContent.slice(0, 300)}`);
+      setReportedPostId(null);
+      setReportReasonInput('');
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Content was submitted to NEXORA moderation for review.' }));
+      window.dispatchEvent(new CustomEvent('reports-updated'));
+    } catch (error) {
+      console.warn('Community post report could not be submitted.', error);
+      window.dispatchEvent(new CustomEvent('toast', {
+        detail: 'The report could not be submitted. Check your connection and try again.',
+      }));
+    }
   };
 
   const handleResolveReport = (circleId: string, reportId: string, action: 'keep' | 'delete') => {
