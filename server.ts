@@ -790,6 +790,114 @@ app.post('/api/social/post-spark-state', async (req, res) => {
   }
 });
 
+app.use('/api/social/post-comment-reply', requireFirebaseUser, postCommentHttpLimiter);
+app.post('/api/social/post-comment-reply', async (req, res) => {
+  const uid = res.locals.userId;
+  const { postId, commentId, replyId, content: rawContent } = req.body || {};
+  const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
+  const content = typeof rawContent === 'string' ? rawContent.trim() : '';
+  if (typeof uid !== 'string' || !validId(uid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to reply.' });
+  if (!validId(postId) || !validId(commentId) || !validId(replyId) || !content || content.length > 500) {
+    return res.status(400).json({ code: 'invalid_reply', error: 'Write a reply of 1 to 500 characters.' });
+  }
+  try {
+    const postRef = serverDb.collection('posts').doc(postId);
+    const result = await serverDb.runTransaction(async tx => {
+      const postSnap = await tx.get(postRef);
+      if (!postSnap.exists || postSnap.get('audience') !== 'public') throw new Error('post_unavailable');
+      const comments = Array.isArray(postSnap.get('comments')) ? [...postSnap.get('comments')] : [];
+      const index = comments.findIndex((item: any) => item?.id === commentId);
+      if (index < 0) throw new Error('comment_unavailable');
+      const comment = comments[index] as Record<string, any>;
+      const replies = Array.isArray(comment.replies) ? [...comment.replies] : [];
+      const existing = replies.find((item: any) => item?.id === replyId);
+      if (existing) {
+        if (existing.userId !== uid) throw new Error('reply_id_conflict');
+        return existing;
+      }
+      if (replies.length >= 500) throw new Error('reply_limit');
+      const actorSnap = await tx.get(serverDb.collection('publicProfiles').doc(uid));
+      const userSnap = actorSnap.exists ? null : await tx.get(serverDb.collection('users').doc(uid));
+      if (!actorSnap.exists && !userSnap?.exists) throw new Error('profile_required');
+      const profile = (actorSnap.exists ? actorSnap.data() : userSnap?.data()) || {};
+      const timestamp = new Date().toISOString();
+      const reply = {
+        id: replyId, userId: uid,
+        username: String(profile.username || 'member').slice(0, 80),
+        name: String(profile.name || profile.username || 'NEXORA member').slice(0, 100),
+        avatar: typeof profile.avatar === 'string' ? profile.avatar.slice(0, 1000) : '',
+        content, timestamp, likes: 0,
+      };
+      const nextComments = [...comments];
+      nextComments[index] = { ...comment, replies: [...replies, reply] };
+      const commentAuthorId = String(comment.userId || '');
+      const recipientProfile = commentAuthorId && commentAuthorId !== uid
+        ? await tx.get(serverDb.collection('publicProfiles').doc(commentAuthorId))
+        : null;
+      tx.update(postRef, { comments: nextComments, commentsUpdatedAt: FieldValue.serverTimestamp() });
+      if (recipientProfile?.exists) {
+        const digest = createHash('sha256').update(`${postId}:${commentId}:${replyId}`).digest('hex').slice(0, 40);
+        const notificationRef = serverDb.collection('users').doc(commentAuthorId).collection('notifications').doc(`reply_${digest}`);
+        tx.set(notificationRef, {
+          id: notificationRef.id, type: 'reply', userId: uid,
+          username: reply.username, actorName: reply.name, avatar: reply.avatar,
+          targetId: postId, commentId, content: `replied to your comment: "${content.replace(/\\s+/g, ' ').slice(0, 100)}"`,
+          timestamp, isRead: false, priority: 1, actionText: 'View Reply',
+          actionType: 'view_post', category: 'comments',
+        }, { merge: true });
+      }
+      return reply;
+    });
+    return res.status(200).json({ reply: result });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'post_unavailable' || code === 'comment_unavailable') return res.status(404).json({ code, error: 'This comment is no longer available.' });
+    if (code === 'profile_required') return res.status(403).json({ code, error: 'Complete your profile before replying.' });
+    if (code === 'reply_limit') return res.status(409).json({ code, error: 'This comment has reached its reply limit.' });
+    if (code === 'reply_id_conflict') return res.status(409).json({ code, error: 'Please retry sending your reply.' });
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Replies are temporarily busy. Please retry.' });
+    console.error('[PostCommentReply] Reply could not be saved.', { uid, postId, code: (error as { code?: string } | null)?.code || code || 'unknown' });
+    return res.status(503).json({ code: 'reply_unavailable', error: 'NEXORA could not save your reply right now. Please retry.' });
+  }
+});
+
+app.use('/api/social/comment-spark-state', requireFirebaseUser, socialSparkHttpLimiter);
+app.post('/api/social/comment-spark-state', async (req, res) => {
+  const uid = res.locals.userId;
+  const { postId, commentId, liked } = req.body || {};
+  const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
+  if (typeof uid !== 'string' || !validId(uid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to react to comments.' });
+  if (!validId(postId) || !validId(commentId) || typeof liked !== 'boolean') return res.status(400).json({ code: 'invalid_comment_spark', error: 'A valid comment reaction is required.' });
+  try {
+    const postRef = serverDb.collection('posts').doc(postId);
+    const markerId = createHash('sha256').update(`${postId}:${commentId}`).digest('hex');
+    const markerRef = serverDb.collection('users').doc(uid).collection('commentLikes').doc(markerId);
+    const result = await serverDb.runTransaction(async tx => {
+      const [postSnap, markerSnap] = await Promise.all([tx.get(postRef), tx.get(markerRef)]);
+      if (!postSnap.exists || postSnap.get('audience') !== 'public') throw new Error('post_unavailable');
+      const comments = Array.isArray(postSnap.get('comments')) ? [...postSnap.get('comments')] : [];
+      const index = comments.findIndex((item: any) => item?.id === commentId);
+      if (index < 0) throw new Error('comment_unavailable');
+      const comment = comments[index] as Record<string, any>;
+      const currentLikes = Number.isSafeInteger(comment.likes) && comment.likes >= 0 ? comment.likes : 0;
+      if (markerSnap.exists === liked) return { liked, likes: currentLikes, changed: false };
+      const nextLikes = Math.max(0, currentLikes + (liked ? 1 : -1));
+      comments[index] = { ...comment, likes: nextLikes };
+      if (liked) tx.create(markerRef, { postId, commentId, createdAt: FieldValue.serverTimestamp() });
+      else tx.delete(markerRef);
+      tx.update(postRef, { comments, commentReactionsUpdatedAt: FieldValue.serverTimestamp() });
+      return { liked, likes: nextLikes, changed: true };
+    });
+    return res.status(200).json(result);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'post_unavailable' || code === 'comment_unavailable') return res.status(404).json({ code, error: 'This comment is no longer available.' });
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Comment reactions are temporarily busy. Please retry.' });
+    console.error('[CommentSpark] Comment reaction could not be saved.', { uid, postId, code: (error as { code?: string } | null)?.code || code || 'unknown' });
+    return res.status(503).json({ code: 'comment_spark_unavailable', error: 'NEXORA could not save this reaction right now. Please retry.' });
+  }
+});
+
 app.use('/api/social/comment-reply-spark-state', requireFirebaseUser, socialSparkHttpLimiter);
 app.get('/api/social/comment-reply-spark-state', async (req, res) => {
   const uid = res.locals.userId;
