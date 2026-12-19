@@ -141,7 +141,12 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const isAdmin = Boolean(details?.adminIds.includes(currentUserId) || details?.ownerId === currentUserId);
   const isOwner = details?.ownerId === currentUserId;
   const memberIds = useMemo(() => new Set(details?.members.map(member => member.id) || []), [details]);
-  const visibleMembers = useMemo(() => memberSearch.trim().length >= 2 ? remoteMemberResults : (details?.members || []), [details?.members, memberSearch, remoteMemberResults]);
+  const visibleMembers = useMemo(() => {
+    const term = memberSearch.trim().toLowerCase();
+    if (term.length >= 2) return remoteMemberResults;
+    if (!term) return details?.members || [];
+    return (details?.members || []).filter(member => member.name.toLowerCase().includes(term) || member.username.toLowerCase().includes(term));
+  }, [details?.members, memberSearch, remoteMemberResults]);
   const candidates = useMemo(() => creators.filter(user =>
     user.id !== currentUserId && !memberIds.has(user.id)
     && (!search.trim() || user.name.toLowerCase().includes(search.toLowerCase()) || user.username.toLowerCase().includes(search.toLowerCase()))
