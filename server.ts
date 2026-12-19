@@ -877,7 +877,7 @@ app.post('/api/chat/group-action', async (req, res) => {
   const action = req.body?.action;
   const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
   if (!validId(uid) || !validId(chatId)) return res.status(400).json({ code: 'invalid_group', error: 'A valid group is required.' });
-  if (!['details', 'members-page', 'update', 'add-members', 'remove-member', 'set-admin', 'leave', 'get-invite', 'create-invite', 'revoke-invite', 'join-by-invite'].includes(action)) {
+  if (!['details', 'members-page', 'members-search', 'update', 'add-members', 'remove-member', 'set-admin', 'leave', 'get-invite', 'create-invite', 'revoke-invite', 'join-by-invite'].includes(action)) {
     return res.status(400).json({ code: 'invalid_group_action', error: 'Choose a valid group action.' });
   }
   try {
@@ -911,6 +911,32 @@ app.post('/api/chat/group-action', async (req, res) => {
     const adminIds = Array.isArray(storedAdmins) ? storedAdmins.filter((id): id is string => typeof id === 'string') : [ownerId];
     if (ownerId && !adminIds.includes(ownerId)) adminIds.unshift(ownerId);
     const isAdmin = adminIds.includes(uid) || ownerId === uid;
+
+    if (action === 'members-search') {
+      const term = typeof req.body?.query === 'string' ? req.body.query.trim().toLowerCase().slice(0, 80) : '';
+      if (term.length < 2) return res.status(400).json({ code: 'search_term_too_short', error: 'Enter at least two characters to search group members.' });
+      if (!Array.isArray(participants)) return res.status(409).json({ code: 'group_membership_unavailable', error: 'The group member directory is temporarily unavailable.' });
+      const matches: Array<{ id: string; name: string; username: string; avatar: string; isAdmin: boolean; isOwner: boolean }> = [];
+      for (let offset = 0; offset < participants.length && matches.length < 40; offset += 200) {
+        const ids = participants.slice(offset, offset + 200).filter((id): id is string => typeof id === 'string' && validId(id));
+        const profiles = await serverDb.getAll(...ids.map(id => serverDb.collection('users').doc(id)));
+        for (let index = 0; index < profiles.length; index += 1) {
+          const profile = profiles[index].data() || {};
+          const name = String(profile.name || 'NEXORA member').slice(0, 100);
+          const username = String(profile.username || '').replace(/^@+/, '').slice(0, 40);
+          if (!name.toLowerCase().includes(term) && !username.toLowerCase().includes(term)) continue;
+          const avatarCandidate = profile.avatar || profile.avatarUrl || profile.photoURL || profile.photoUrl || profile.profilePicture || profile.profileImage || profile.profilePhoto || profile.picture || profile.image;
+          matches.push({
+            id: ids[index], name, username,
+            avatar: typeof avatarCandidate === 'string' ? avatarCandidate.slice(0, 2000) : '',
+            isAdmin: adminIds.includes(ids[index]) || ids[index] === ownerId,
+            isOwner: ids[index] === ownerId,
+          });
+          if (matches.length >= 40) break;
+        }
+      }
+      return res.status(200).json({ members: matches, nextCursor: null, totalMatches: matches.length });
+    }
 
     if (action === 'details' || action === 'members-page') {
       const rawCursor = req.body?.cursor;
