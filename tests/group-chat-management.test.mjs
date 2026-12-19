@@ -81,6 +81,19 @@ test('group membership directory supports bounded cursor pages', async () => {
   assert.match(modal, /loadingMoreMembers/);
 });
 
+test('group member search is authenticated and searches the complete server-side membership', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /'members-search'/);
+  assert.match(server, /action === 'members-search'/);
+  assert.match(server, /for \(let offset = 0; offset < participants\.length/);
+  assert.match(server, /serverDb\.getAll\(\.\.\.ids\.map/);
+  const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
+  assert.match(service, /searchGroupChatMembers/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /searchGroupChatMembers\(chat\.id, term\)/);
+  assert.match(modal, /Search all group members/);
+});
+
 test('group invite links are hashed, expire, can be revoked, and accept members', async () => {
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(server, /action === 'create-invite'/);
@@ -118,7 +131,7 @@ test('group details starts with a compact 15-member preview and progressively re
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /Showing \\{details\\?\\.members\\.length \\|\\| 0\\} of/);
   assert.match(modal, /View all \{details\?\.membersCount/);
-  assert.match(modal, /Search loaded members/);
+  assert.match(modal, /Search all group members/);
   assert.match(modal, /const visibleMembers = useMemo/);
 });
 
