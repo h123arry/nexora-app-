@@ -730,6 +730,47 @@ const publicProfile = (uid) => ({
     await assertSucceeds(deleteDoc(doc(dbFor('alice'), 'chats', 'chat-1', 'messages', 'm1')));
   });
 
+  it('allows only the requester to message while a direct request is pending and blocks declined requests', async () => {
+    await seed(async adminDb => {
+      await setDoc(doc(adminDb, 'users', 'bob', 'settings', 'preferences'), {
+        privacy: { allowDms: true }, messaging: { blockedUserIds: [], mutedChatIds: [] }
+      });
+      await setDoc(doc(adminDb, 'chats', 'pending-request'), {
+        id: 'pending-request', participants: ['alice', 'bob'], isGroup: false,
+        requestStatus: 'pending', requesterId: 'alice', lastMessage: 'Message request'
+      });
+      await setDoc(doc(adminDb, 'chats', 'declined-request'), {
+        id: 'declined-request', participants: ['alice', 'bob'], isGroup: false,
+        requestStatus: 'declined', requesterId: 'alice', lastMessage: 'Message request declined'
+      });
+      await setDoc(doc(adminDb, 'chats', 'blocked-request'), {
+        id: 'blocked-request', participants: ['alice', 'bob'], isGroup: false,
+        requestStatus: 'blocked', requesterId: 'alice', lastMessage: 'Message request blocked'
+      });
+    });
+
+    const pendingSenderMessage = doc(dbFor('alice'), 'chats', 'pending-request', 'messages', 'intro');
+    await assertSucceeds(setDoc(pendingSenderMessage, {
+      id: 'intro', chatId: 'pending-request', senderId: 'alice',
+      content: 'Hello, I would like to connect.', status: 'sent', timestamp: new Date().toISOString()
+    }));
+    await assertFails(setDoc(doc(dbFor('bob'), 'chats', 'pending-request', 'messages', 'reply-before-accept'), {
+      id: 'reply-before-accept', chatId: 'pending-request', senderId: 'bob',
+      content: 'Reply before accepting', status: 'sent', timestamp: new Date().toISOString()
+    }));
+    await assertFails(setDoc(doc(dbFor('alice'), 'chats', 'declined-request', 'messages', 'after-decline'), {
+      id: 'after-decline', chatId: 'declined-request', senderId: 'alice',
+      content: 'Trying again after decline', status: 'sent', timestamp: new Date().toISOString()
+    }));
+    await assertFails(setDoc(doc(dbFor('bob'), 'chats', 'blocked-request', 'messages', 'after-block'), {
+      id: 'after-block', chatId: 'blocked-request', senderId: 'bob',
+      content: 'Trying after block', status: 'sent', timestamp: new Date().toISOString()
+    }));
+    await assertFails(setDoc(doc(dbFor('alice'), 'chats', 'client-created'), {
+      id: 'client-created', participants: ['alice', 'bob'], isGroup: false
+    }));
+  });
+
   it('allows group members to message but reserves group deletion for its owner', async () => {
     await seed(async (db) => {
       await setDoc(doc(db, 'chats', 'server-group-chat'), {
