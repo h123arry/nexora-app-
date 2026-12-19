@@ -17,6 +17,7 @@ import { getTranslations } from '../utils/translations';
 import { uploadPrivateChatMediaFile, resolvePrivateChatMedia } from '../services/firebase/storageService';
 import { aggregateMessageReactions, isSupportedOutgoingMediaType, serializeOutgoingMessage, toggleMessageReaction } from '../utils/messageSerialization';
 import { normalizeChatAttachmentContentType, voiceRecordingExtension } from '../utils/chatMediaPolicy';
+import { apiRequestUrl } from '../lib/apiBaseUrl';
 import { 
   collection, 
   doc, 
@@ -416,6 +417,25 @@ export default function NewInboxView({
     }
   };
 
+  const deliverMessageActivity = async (chatId: string, messageId: string) => {
+    const user = auth.currentUser;
+    if (!user || user.uid !== currentUser.id) return;
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch(apiRequestUrl('api/chat/message-notification'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ chatId, messageId }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        console.warn('[Inbox] Message sent, but activity delivery needs retry.', result?.code || response.status);
+      }
+    } catch {
+      console.warn('[Inbox] Message sent; activity delivery was deferred.');
+    }
+  };
+
   // Send message
   const handleSendMessage = async (customContent?: string, mediaData?: { type: string; url: string; name?: string; duration?: number; contentType?: string; size?: number }) => {
     const contentToSend = customContent !== undefined ? customContent : newMessageText.trim();
@@ -486,6 +506,7 @@ export default function NewInboxView({
       const msgDocRef = doc(db, `chats/${activeChatId}/messages`, messageId);
       await setDoc(msgDocRef, serializeOutgoingMessage(newMsg));
       messagePersisted = true;
+      void deliverMessageActivity(activeChatId, messageId);
       setLocalMessages(prev => ({
         ...prev,
         [activeChatId]: (prev[activeChatId] || []).map(message => message.id === messageId
@@ -579,6 +600,7 @@ export default function NewInboxView({
       const messageRef = doc(db, `chats/${chatId}/messages`, message.id);
       const existing = await getDoc(messageRef);
       if (!existing.exists()) await setDoc(messageRef, serializeOutgoingMessage(message));
+      void deliverMessageActivity(chatId, message.id);
       setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).map(item => item.id === message.id ? { ...item, status: 'sent', isOfflineUnsent: false } : item) }));
       const preview = message.customMediaType === 'voice' ? 'Voice message'
         : message.mediaType === 'image' ? 'Sent a photo'
