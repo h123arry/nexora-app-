@@ -570,6 +570,105 @@ const postViewHttpLimiter = rateLimit({
   keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
 });
 
+const groupChatHttpLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
+});
+app.use('/api/chat/create-group', requireFirebaseUser, groupChatHttpLimiter);
+app.post('/api/chat/create-group', async (req, res) => {
+  const ownerUid = res.locals.userId;
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
+  const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 500) : '';
+  const rawIds = req.body?.participantIds;
+  const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
+  if (typeof ownerUid !== 'string' || !validId(ownerUid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to create a group.' });
+  if (name.length < 2 || !Array.isArray(rawIds) || rawIds.length < 2 || rawIds.length > 49
+    || rawIds.some((id: unknown) => !validId(id) || id === ownerUid)
+    || new Set(rawIds).size !== rawIds.length) {
+    return res.status(400).json({ code: 'invalid_group', error: 'A group needs a name and between 2 and 49 unique invited members.' });
+  }
+  try {
+    const participantIds = rawIds as string[];
+    const [owner, ownerPreferences, members, preferences] = await Promise.all([
+      serverDb.collection('users').doc(ownerUid).get(),
+      serverDb.collection('users').doc(ownerUid).collection('settings').doc('preferences').get(),
+      Promise.all(participantIds.map(id => serverDb.collection('users').doc(id).get())),
+      Promise.all(participantIds.map(id => serverDb.collection('users').doc(id).collection('settings').doc('preferences').get())),
+    ]);
+    if (!owner.exists || owner.get('isBanned') === true || owner.get('isSuspended') === true) {
+      return res.status(403).json({ code: 'group_owner_restricted', error: 'Your account cannot create group conversations.' });
+    }
+    const ownerBlocked = ownerPreferences.get('messaging.blockedUserIds');
+    const ownerBlockedIds = Array.isArray(ownerBlocked) ? ownerBlocked : [];
+    for (let i = 0; i < participantIds.length; i += 1) {
+      const member = members[i];
+      const pref = preferences[i];
+      const messaging = pref.get('messaging');
+      const blocked = messaging && typeof messaging === 'object' ? (messaging as Record<string, unknown>).blockedUserIds : undefined;
+      const privacy = pref.get('privacy');
+      if (!member.exists || member.get('isBanned') === true || member.get('isSuspended') === true || member.get('isSeedProfile') === true) {
+        return res.status(403).json({ code: 'group_member_restricted', error: 'One or more selected accounts cannot be invited.' });
+      }
+      if (ownerBlockedIds.includes(participantIds[i]) || (Array.isArray(blocked) && blocked.includes(ownerUid))) {
+        return res.status(403).json({ code: 'group_member_privacy', error: 'A selected member has a privacy restriction that prevents this invitation.' });
+      }
+      if (privacy && typeof privacy === 'object' && (privacy as Record<string, unknown>).allowDms === false) {
+        return res.status(403).json({ code: 'group_member_privacy', error: 'A selected member does not accept new message invitations.' });
+      }
+    }
+
+    const now = new Date();
+    const rateRef = serverDb.collection('groupChatRateLimits').doc(ownerUid);
+    await serverDb.runTransaction(async tx => {
+      const rate = await tx.get(rateRef);
+      const previous = rate.get('windowStartedAt');
+      const previousDate = previous && typeof previous.toDate === 'function' ? previous.toDate() : null;
+      const active = previousDate !== null && now.getTime() - previousDate.getTime() < 15 * 60_000;
+      const count = active && Number.isSafeInteger(rate.get('count')) ? Number(rate.get('count')) : 0;
+      if (count >= 5) throw new Error('group_rate_limited');
+      tx.set(rateRef, { windowStartedAt: active ? previousDate : now, count: count + 1, updatedAt: now });
+    });
+
+    const chatId = randomUUID();
+    const timestamp = now.toISOString();
+    const ownerName = String(owner.get('name') || 'NEXORA member').slice(0, 120);
+    const ownerUsername = String(owner.get('username') || '').slice(0, 40);
+    const ownerAvatar = typeof owner.get('avatar') === 'string' ? String(owner.get('avatar')).slice(0, 2000) : '';
+    const participants = [ownerUid, ...participantIds];
+    const chat = {
+      id: chatId, participants, isGroup: true, isBroadcast: false,
+      ownerId: ownerUid, creatorId: ownerUid, partnerId: 'group-' + chatId,
+      partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '',
+      partnerBio: description, groupDescription: description, groupCategory: 'General',
+      groupPrivacy: 'invite', groupTheme: '#7138FF', groupRules: [],
+      welcomeMessage: description || 'Welcome to the group.',
+      membersCount: participants.length, adminsCount: 1, unreadCount: 0,
+      lastMessage: 'Group created', lastTimestamp: timestamp, createdAt: now,
+    };
+    const batch = serverDb.batch();
+    batch.create(serverDb.collection('chats').doc(chatId), chat);
+    for (const memberId of participantIds) {
+      const notificationRef = serverDb.collection('users').doc(memberId).collection('notifications').doc('group_' + chatId);
+      batch.create(notificationRef, {
+        id: notificationRef.id, userId: ownerUid, type: 'message', category: 'messages',
+        targetId: chatId, content: 'invited you to ' + name, actorName: ownerName,
+        username: ownerUsername, avatar: ownerAvatar, timestamp, isRead: false, priority: 3,
+      });
+    }
+    await batch.commit();
+    return res.status(201).json({ chatId, participantCount: participants.length });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'group_rate_limited') return res.status(429).json({ code, error: 'Too many groups have been created recently. Please wait before trying again.' });
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Group creation is temporarily busy. Please retry.' });
+    console.error('[GroupChat] Group creation failed.', { ownerUid, code: (error as { code?: string } | null)?.code || code || 'unknown' });
+    return res.status(503).json({ code: 'group_creation_unavailable', error: 'NEXORA could not create this group right now. Please retry.' });
+  }
+});
+
 const chatNotificationHttpLimiter = rateLimit({
   windowMs: 60_000,
   max: 120,
