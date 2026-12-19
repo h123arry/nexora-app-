@@ -315,7 +315,7 @@ test('video player refreshes view totals from the authenticated Render API respo
   assert.match(player, /setDisplayedViews\(Math\.max\(0, Number\(post\.views\) \|\| 0\)\)/);
   assert.match(player, /const authenticatedUser = auth\.currentUser/);
   assert.match(player, /fetch\(apiRequestUrl\('api\/social\/post-view'\)/);
-  assert.match(player, /body: JSON\.stringify\(\{ postId: post\.id, kind: 'video' \}\)/);
+  assert.match(player, /body: JSON\.stringify\(\{ postId: post\.id, kind: 'video', viewSessionId: requestViewSessionId \}\)/);
   assert.match(player, /return await response\.json\(\) as \{ counted\?: boolean; views\?: number \}/);
   assert.match(player, /Number\.isSafeInteger\(payload\?\.views\)/);
   assert.match(player, /setDisplayedViews\(payload\.views as number\)/);
