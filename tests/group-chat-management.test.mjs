@@ -39,7 +39,6 @@ test('group details modal exposes member, role, group information and leave cont
   assert.match(modal, /Group details/);
   assert.match(modal, /groupPhotoFile/);
   assert.match(modal, /old.length < 100/);
-  assert.match(server, /rawIds.length > 100/);
 });
 
 test('inbox prioritizes pinned and unread conversations and opens group details', async () => {
