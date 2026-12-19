@@ -278,7 +278,12 @@ export default function NewInboxView({
         .filter(message => message.senderId !== currentUser.id && (activeChat?.isGroup
           ? message.recipientReceipts?.[currentUser.id]?.status !== 'read'
           : message.status !== 'read'))
-        .map(message => updateMessageReadReceipt(activeChatId, message.id, 'read', Boolean(activeChat?.isGroup))))
+        .map(async message => {
+          const isGroupMessage = Boolean(activeChat?.isGroup);
+          const currentReceipt = isGroupMessage ? message.recipientReceipts?.[currentUser.id]?.status : message.status;
+          if (currentReceipt !== 'delivered') await updateMessageReadReceipt(activeChatId, message.id, 'delivered', isGroupMessage);
+          await updateMessageReadReceipt(activeChatId, message.id, 'read', isGroupMessage);
+        }))
         .catch(() => console.warn('[Inbox] Could not update the read status.'));
       void markChatRead(activeChatId);
     }, () => {
@@ -1182,6 +1187,7 @@ export default function NewInboxView({
                       onStar={handleStarMessage}
                       onSelectMessage={(message) => setSelectedMessageIds(previous => previous.includes(message.id) ? previous.filter(id => id !== message.id) : [...previous, message.id].slice(-100))}
                       groupReadCount={activeChat?.isGroup ? Object.values(msg.recipientReceipts || {}).filter(receipt => receipt.status === 'read').length : 0}
+                      groupDeliveredCount={activeChat?.isGroup ? Object.values(msg.recipientReceipts || {}).filter(receipt => receipt.status === 'delivered' || receipt.status === 'read').length : 0}
                       groupRecipientCount={activeChat?.isGroup ? Math.max(0, (activeChat.membersCount || 0) - 1) : 0}
                     />
                   );
@@ -1449,12 +1455,21 @@ export default function NewInboxView({
             const uploadBlob = audioBlob.type.split(';')[0].trim().toLowerCase() === contentType
               ? audioBlob
               : new Blob([audioBlob], { type: contentType });
-            const uploaded = await uploadPrivateChatMediaFile({
-              file: uploadBlob,
-              userId: currentUser.id,
-              chatId: activeChatId,
-              fileName: `voice-note-${Date.now()}.${extension}`,
-            });
+            setIsUploadingAttachment(true);
+            setAttachmentProgress(0);
+            let uploaded;
+            try {
+              uploaded = await uploadPrivateChatMediaFile({
+                file: uploadBlob,
+                userId: currentUser.id,
+                chatId: activeChatId,
+                fileName: `voice-note-${Date.now()}.${extension}`,
+                onProgress: progress => setAttachmentProgress(progress),
+              });
+            } finally {
+              setIsUploadingAttachment(false);
+              setAttachmentProgress(0);
+            }
             if (sendingMessageRef.current) throw new Error('Another message is still being sent. Please retry your voice note.');
             const sent = await handleSendMessage('', {
               type: 'voice', url: uploaded.storagePath,
