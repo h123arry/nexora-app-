@@ -4,7 +4,8 @@ import { collection, query, onSnapshot, orderBy, limit, doc, deleteDoc, updateDo
 import { auth, db } from '../lib/firebase';
 import { User, Notification } from '../types';
 import OriginAttributionInbox from './OriginAttributionInbox';
-import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, MoreVertical, Trash2 } from 'lucide-react';
+import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight } from 'lucide-react';
+import { matchesActivityCategory } from '../utils/activityCategories';
 
 interface ActivityViewProps {
   currentUser: User;
@@ -53,21 +54,10 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     return () => unsubscribe();
   }, [currentUser.id]);
 
-  const filteredNotifications = useMemo(() => {
-    const types: Record<typeof activeTab, string[]> = {
-      All: [],
-      Account: ['system', 'security', 'verification', 'account', 'password_reset', 'email_verification'],
-      Messages: ['message', 'new_message', 'message_request'],
-      Comments: ['comment', 'comment_like', 'reply', 'mention'],
-      Sparks: ['like', 'spark', 'post_spark', 'spark_received'],
-      Followers: ['follow', 'new_follower'],
-      Circles: ['circle_join', 'community_join', 'circle_invite', 'community_invite'],
-    };
-    return activeTab === 'All' ? notifications : notifications.filter(notification =>
-      types[activeTab].includes(String(notification.type || '').toLowerCase())
-      || String((notification as any).category || '').toLowerCase() === activeTab.toLowerCase()
-    );
-  }, [notifications, activeTab]);
+  const filteredNotifications = useMemo(
+    () => notifications.filter(notification => matchesActivityCategory(notification, activeTab)),
+    [notifications, activeTab],
+  );
 
   // A device push can deep-link directly to the saved inbox item.
   useEffect(() => {
@@ -196,31 +186,21 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     <div className="flex flex-col h-full bg-[#0A0A0A] text-white">
       <OriginAttributionInbox />
       {/* Tabs */}
-      <div className="flex items-center border-b border-zinc-800 sticky top-0 bg-[#0A0A0A]/80 backdrop-blur-md z-10">
+      <div className="sticky top-0 z-10 flex items-center border-b border-white/[0.06] bg-[#0A0A0A]/90 backdrop-blur-xl">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar">
         {(['All', 'Account', 'Messages', 'Comments', 'Sparks', 'Followers', 'Circles'] as const).map(tab => {
-          const types: Record<typeof tab, string[]> = {
-            All: [],
-            Account: ['system', 'security', 'verification', 'account', 'password_reset', 'email_verification'],
-            Messages: ['message', 'new_message', 'message_request'],
-            Comments: ['comment', 'comment_like', 'reply', 'mention'],
-            Sparks: ['like', 'spark', 'post_spark', 'spark_received'],
-            Followers: ['follow', 'new_follower'],
-            Circles: ['circle_join', 'community_join', 'circle_invite', 'community_invite'],
-          };
-          const unread = notifications.filter(n => !n.isRead && (tab === 'All'
-            || types[tab].includes(String(n.type || '').toLowerCase())
-            || String((n as any).category || '').toLowerCase() === tab.toLowerCase())).length;
+          const unread = notifications.filter(n => !n.isRead && matchesActivityCategory(n, tab)).length;
           return (
             <button key={tab} onClick={() => setActiveTab(tab)}
-              className={`relative shrink-0 px-3 py-4 text-xs font-semibold transition-colors ${activeTab === tab ? 'text-violet-300' : 'text-zinc-500'}`}>
+              aria-pressed={activeTab === tab}
+              className={`relative shrink-0 px-3 py-3.5 text-[12px] font-medium tracking-wide transition-colors ${activeTab === tab ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'}`}>
               {tab}{unread > 0 && <span className="ml-1 text-[10px] text-violet-300">{unread > 99 ? '99+' : unread}</span>}
               {activeTab === tab && <motion.div className="absolute bottom-0 left-2 right-2 h-0.5 bg-violet-400 rounded-t-full" layoutId="activeTab" />}
             </button>
           );
         })}
         </div>
-        <button type="button" onClick={() => void markAllAsRead()} disabled={unreadCount === 0} className="px-2 py-2 text-[10px] font-semibold text-violet-300 hover:text-white disabled:text-zinc-600 disabled:cursor-not-allowed whitespace-nowrap">Mark read</button>
+        <button type="button" onClick={() => void markAllAsRead()} disabled={unreadCount === 0} className="mr-2 rounded-full px-3 py-2 text-[10px] font-semibold text-violet-300 transition-colors hover:bg-violet-400/10 hover:text-white disabled:cursor-not-allowed disabled:text-zinc-600 whitespace-nowrap">Read all</button>
       </div>
 
       {/* List */}
@@ -249,7 +229,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
               {notifs.map(notif => (
                 <motion.div 
                   key={notif.id} 
-                  className={`p-4 mb-2 nx-surface border border-white/5 flex gap-4 items-start hover:border-white/10 rounded-2xl transition-colors group ${!notif.isRead ? 'ring-1 ring-violet-500/20' : ''}`} 
+                  className={`relative flex items-start gap-3 border-b border-white/[0.055] px-3 py-4 transition-colors hover:bg-white/[0.025] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-violet-400/50 group ${!notif.isRead ? 'bg-violet-500/[0.035]' : ''}`} 
                   onClick={() => openNotification(notif)}
                   role="group"
                   tabIndex={0}
@@ -262,7 +242,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                   }}
                   layout
                 >
-                  <div className="p-2 bg-white/5 rounded-full shrink-0 relative">
+                  <div className="relative mt-0.5 grid size-10 shrink-0 place-items-center rounded-full border border-white/[0.055] bg-white/[0.025]">
                     {getIcon(notif.type)}
                     {!notif.isRead && <div className="absolute -top-1 -right-1 w-3 h-3 bg-violet-500 rounded-full ring-2 ring-[#05030f]" />}
                   </div>
@@ -275,11 +255,11 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                     </p>
                     <p className="text-xs text-zinc-500 mt-1">
                       {new Date(notif.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                      <span className="ml-2 text-violet-300">{(notif as any).targetId ? 'Open' : expandedNotificationId === notif.id ? 'Close details' : 'Open details'}</span>
+                      <span className="ml-2 inline-flex items-center gap-1 text-violet-300">{(notif as any).targetId ? 'Open' : expandedNotificationId === notif.id ? 'Close details' : 'Open details'}{(notif as any).targetId && <ArrowUpRight className="h-3 w-3" />}</span>
                     </p>
                   </div>
-                  <button onClick={(e) => { e.stopPropagation(); deleteNotification(notif.id); }} aria-label="Delete notification" className="p-2 text-zinc-500 hover:text-red-400 focus:text-red-400 transition-colors">
-                    <Trash2 className='w-4 h-4'/>
+                  <button onClick={(e) => { e.stopPropagation(); deleteNotification(notif.id); }} aria-label="Delete notification" className="mt-0.5 rounded-full p-2 text-zinc-600 opacity-70 transition-colors hover:bg-white/[0.04] hover:text-red-300 focus-visible:opacity-100 focus-visible:text-red-300 group-hover:opacity-100">
+                    <Trash2 className='h-4 w-4'/>
                   </button>
                 </motion.div>
               ))}
