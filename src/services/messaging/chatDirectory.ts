@@ -42,8 +42,13 @@ export function mapInboxChatRecord(id: string, raw: Record<string, unknown>, uid
     isPartnerOnline: false,
     lastMessage: asText(raw.lastMessage),
     lastTimestamp: timestampText(raw.lastTimestamp),
-    unreadCount: Number.isSafeInteger(raw.unreadCount) && Number(raw.unreadCount) >= 0
-      ? Number(raw.unreadCount) : 0,
+    unreadCount: (() => {
+      const counts = raw.unreadCounts && typeof raw.unreadCounts === 'object'
+        ? raw.unreadCounts as Record<string, unknown> : {};
+      const personalCount = counts[uid];
+      if (Number.isSafeInteger(personalCount) && Number(personalCount) >= 0) return Number(personalCount);
+      return Number.isSafeInteger(raw.unreadCount) && Number(raw.unreadCount) >= 0 ? Number(raw.unreadCount) : 0;
+    })(),
     isGroup,
     ...(typeof raw.groupBanner === 'string' ? { groupBanner: raw.groupBanner } : {}),
     ...(typeof raw.groupCategory === 'string' ? { groupCategory: raw.groupCategory } : {}),
