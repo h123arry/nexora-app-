@@ -769,10 +769,10 @@ app.post('/api/chat/create-group', async (req, res) => {
   const rawIds = req.body?.participantIds;
   const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
   if (typeof ownerUid !== 'string' || !validId(ownerUid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to create a group.' });
-  if (name.length < 2 || !Array.isArray(rawIds) || rawIds.length < 2 || rawIds.length > 49
+  if (name.length < 2 || !Array.isArray(rawIds) || rawIds.length < 2 || rawIds.length > 100
     || rawIds.some((id: unknown) => !validId(id) || id === ownerUid)
     || new Set(rawIds).size !== rawIds.length) {
-    return res.status(400).json({ code: 'invalid_group', error: 'A group needs a name and between 2 and 49 unique invited members.' });
+    return res.status(400).json({ code: 'invalid_group', error: 'A group needs a name and between 2 and 100 unique invited members.' });
   }
   try {
     const participantIds = rawIds as string[];
@@ -825,7 +825,7 @@ app.post('/api/chat/create-group', async (req, res) => {
     const chat = {
       id: chatId, participants, isGroup: true, isBroadcast: false,
       ownerId: ownerUid, creatorId: ownerUid, admins: [ownerUid], partnerId: 'group-' + chatId,
-      partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '',
+      partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '', groupPhotoUrl: '',
       partnerBio: description, groupDescription: description, groupCategory: 'General',
       groupPrivacy: 'invite', groupTheme: '#7138FF', groupRules: [],
       welcomeMessage: description || 'Welcome to the group.',
@@ -901,6 +901,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         id: chatId,
         name: String(chatSnap.get('groupName') || chatSnap.get('name') || chatSnap.get('partnerName') || 'Group').slice(0, 80),
         description: String(chatSnap.get('groupDescription') || chatSnap.get('partnerBio') || '').slice(0, 500),
+        groupPhotoUrl: typeof chatSnap.get('groupPhotoUrl') === 'string' ? String(chatSnap.get('groupPhotoUrl')).slice(0, 2000) : '',
         ownerId, adminIds, members: memberProfiles,
       });
     }
@@ -911,6 +912,8 @@ app.post('/api/chat/group-action', async (req, res) => {
       const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
       const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 500) : '';
       if (name.length < 2) return res.status(400).json({ code: 'invalid_group_name', error: 'Group name must contain at least two characters.' });
+      const groupPhotoUrl = typeof req.body?.groupPhotoUrl === 'string' ? req.body.groupPhotoUrl.trim().slice(0, 2000) : '';
+      if (groupPhotoUrl && !/^https:\/\//i.test(groupPhotoUrl)) return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid group photo.' });
       await serverDb.runTransaction(async transaction => {
         const latest = await transaction.get(chatRef);
         const latestParticipants = latest.get('participants');
@@ -918,17 +921,17 @@ app.post('/api/chat/group-action', async (req, res) => {
         const latestAdmins = latest.get('admins');
         const canManage = latestOwner === uid || (Array.isArray(latestAdmins) && latestAdmins.includes(uid));
         if (!latest.exists || !Array.isArray(latestParticipants) || !latestParticipants.includes(uid) || !canManage) throw new Error('group_admin_required');
-        transaction.update(chatRef, { name, groupName: name, partnerName: name, groupDescription: description, partnerBio: description, updatedAt: FieldValue.serverTimestamp() });
+        transaction.update(chatRef, { name, groupName: name, partnerName: name, groupDescription: description, partnerBio: description, ...(groupPhotoUrl ? { groupPhotoUrl, partnerAvatar: groupPhotoUrl } : {}), updatedAt: FieldValue.serverTimestamp() });
       });
-      return res.status(200).json({ name, description });
+      return res.status(200).json({ name, description, groupPhotoUrl });
     }
 
     if (action === 'add-members') {
       const rawIds = req.body?.memberIds;
-      if (!Array.isArray(rawIds) || rawIds.length < 1 || rawIds.length > 49
+      if (!Array.isArray(rawIds) || rawIds.length < 1 || rawIds.length > 100
         || rawIds.some((id: unknown) => !validId(id) || id === uid)
         || new Set(rawIds).size !== rawIds.length) {
-        return res.status(400).json({ code: 'invalid_group_members', error: 'Choose between 1 and 49 unique members.' });
+        return res.status(400).json({ code: 'invalid_group_members', error: 'Choose between 1 and 100 unique members.' });
       }
       const memberIds = rawIds as string[];
       const [profiles, settings] = await Promise.all([
@@ -963,7 +966,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
         if (!canManage) throw new Error('group_admin_required');
         const merged = [...new Set([...current, ...memberIds])];
-        if (merged.length > 50) throw new Error('group_full');
+        if (merged.length > 1024) throw new Error('group_full');
         transaction.update(chatRef, { participants: merged, membersCount: merged.length, adminsCount: latestAdminIds.length, updatedAt: FieldValue.serverTimestamp() });
         return merged;
       });
@@ -1043,7 +1046,7 @@ app.post('/api/chat/group-action', async (req, res) => {
   } catch (error) {
     const code = error instanceof Error ? error.message : '';
     if (code === 'group_unavailable') return res.status(404).json({ code, error: 'This group is no longer available.' });
-    if (code === 'group_full') return res.status(409).json({ code, error: 'This group has reached its 50-member limit.' });
+    if (code === 'group_full') return res.status(409).json({ code, error: 'This group has reached its 1,024-member limit.' });
     if (code === 'group_admin_required' || code === 'group_owner_required') return res.status(403).json({ code, error: 'You do not have permission to make that group change.' });
     if (code === 'invalid_group_member') return res.status(400).json({ code, error: 'That member cannot be removed from this group.' });
     if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Group changes are temporarily busy. Please retry.' });
