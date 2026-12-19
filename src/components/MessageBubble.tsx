@@ -17,6 +17,7 @@ interface MessageBubbleProps {
   onViewProfile?: () => void;
   onReply: (msg: ExtendedMessage) => void;
   onRetry?: (msg: ExtendedMessage) => void;
+  onCancelUpload?: (msg: ExtendedMessage) => void;
   onReact: (msgId: string, emoji: string) => void;
   onDelete: (msgId: string, forEveryone: boolean) => void;
   onEdit: (msg: ExtendedMessage) => void;
@@ -39,6 +40,7 @@ interface MessageBubbleProps {
   onShowReactionDetails?: (msgId: string) => void;
   isPinned: boolean;
   groupReadCount?: number;
+  groupDeliveredCount?: number;
   groupRecipientCount?: number;
   onStar?: (msg: ExtendedMessage) => void;
   onSelectMessage?: (msg: ExtendedMessage) => void;
@@ -55,6 +57,7 @@ export default function MessageBubble({
   onViewProfile,
   onReply,
   onRetry,
+  onCancelUpload,
   onReact,
   onDelete,
   onEdit,
@@ -75,6 +78,7 @@ export default function MessageBubble({
   onShowReactionDetails,
   isPinned,
   groupReadCount = 0,
+  groupDeliveredCount = 0,
   groupRecipientCount = 0,
   onStar,
   onSelectMessage,
@@ -83,6 +87,10 @@ export default function MessageBubble({
   const [privateVoiceUrl, setPrivateVoiceUrl] = useState('');
   const [loadingPrivateVoice, setLoadingPrivateVoice] = useState(false);
   const [privateVoiceError, setPrivateVoiceError] = useState('');
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [voicePlaying, setVoicePlaying] = useState(false);
+  const [voiceCurrentTime, setVoiceCurrentTime] = useState(0);
+  const [voiceTotalDuration, setVoiceTotalDuration] = useState(0);
   const [privateMediaUrl, setPrivateMediaUrl] = useState('');
   const [loadingPrivateMedia, setLoadingPrivateMedia] = useState(false);
   const [privateMediaError, setPrivateMediaError] = useState('');
@@ -195,7 +203,28 @@ export default function MessageBubble({
   };
 
   const isVoice = message.customMediaType === 'voice' || !!message.voiceDuration;
+  const isUploadingAttachment = message.customMediaType === 'uploading_attachment';
+  const isFullBleedMedia = Boolean(isUploadingAttachment || (message.mediaStoragePath && (message.mediaType === 'image' || message.mediaType === 'video')));
   const voiceStoragePath = message.voiceAudioUrl || message.videoUrl || message.mediaStoragePath || '';
+  const voiceSource = privateVoiceUrl || (voiceStoragePath.startsWith('chats/') ? '' : voiceStoragePath);
+  const formatVoiceTime = (seconds: number) => {
+    const safe = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+    return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+  };
+  const toggleVoicePlayback = async () => {
+    const audio = voiceAudioRef.current;
+    if (!audio) return;
+    try {
+      if (audio.paused) { await audio.play(); setVoicePlaying(true); }
+      else { audio.pause(); setVoicePlaying(false); }
+    } catch { setPrivateVoiceError('This voice note could not be played on this device.'); }
+  };
+  const seekVoicePlayback = (value: number) => {
+    const audio = voiceAudioRef.current;
+    if (!audio || !Number.isFinite(audio.duration)) return;
+    audio.currentTime = Math.max(0, Math.min(audio.duration, value));
+    setVoiceCurrentTime(audio.currentTime);
+  };
 
   return (
     <motion.div 
@@ -284,11 +313,13 @@ export default function MessageBubble({
 
           {/* Bubble Container */}
           <div
-            className={`relative rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
-              isMe
-                ? 'bg-gradient-to-r from-violet-600 via-[#8B5CF6] to-[#4B10F2] text-white rounded-tr-none'
-                : 'bg-[#0e0a29]/95 text-violet-100 border border-white/10 rounded-tl-none'
-            } ${isLastInGroup ? (isMe ? 'rounded-br-sm' : 'rounded-bl-sm') : ''} shadow-lg relative group/item`}
+            className={`relative text-xs leading-relaxed group/item ${
+              isFullBleedMedia
+                ? 'max-w-[min(72vw,420px)] overflow-hidden rounded-xl bg-transparent p-0 shadow-none'
+                : `rounded-2xl px-3.5 py-2.5 ${isMe
+                    ? 'bg-gradient-to-r from-violet-600 via-[#8B5CF6] to-[#4B10F2] text-white rounded-tr-none'
+                    : 'bg-[#0e0a29]/95 text-violet-100 border border-white/10 rounded-tl-none'} ${isLastInGroup ? (isMe ? 'rounded-br-sm' : 'rounded-bl-sm') : ''} shadow-lg`
+            }`}
           >
             {/* Top row with Pin Indicator */}
             {(isPinned || message.isStarred) && (
@@ -361,11 +392,56 @@ export default function MessageBubble({
               </div>
             )}
 
-            {/* Content - Handle Voice */}
-            {isVoice ? (
+            {/* Media is placed in the message stream immediately. Upload controls stay on the media itself. */}
+            {isUploadingAttachment ? (
+              <div className="relative mb-1 w-full min-w-[220px] max-w-[min(72vw,420px)] overflow-hidden bg-transparent">
+                {message.customMediaData?.uploadPreviewUrl && message.customMediaData?.uploadType === 'image' ? (
+                  <img src={message.customMediaData.uploadPreviewUrl} alt={message.fileName || 'Photo being sent'} className="block max-h-[520px] w-full object-contain opacity-90" />
+                ) : message.customMediaData?.uploadPreviewUrl && message.customMediaData?.uploadType === 'video' ? (
+                  <video src={message.customMediaData.uploadPreviewUrl} muted playsInline preload="metadata" className="block max-h-[520px] w-full object-contain opacity-90" />
+                ) : message.customMediaData?.uploadType === 'audio' ? (
+                  <div className="flex min-h-24 items-center gap-3 px-3 py-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg text-white">♫</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-2 truncate text-[11px] text-white/80">{message.fileName || 'Voice note'}</div>
+                      <div className="flex h-6 items-center gap-[2px]" aria-label="Voice note uploading">
+                        {Array.from({ length: 30 }, (_, index) => <span key={index} className="min-w-[2px] flex-1 rounded-full bg-white/45" style={{ height: `${5 + ((index * 11 + 3) % 16)}px` }} />)}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex min-h-24 items-center gap-3 px-3 py-3 text-xs text-white/80">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10">↗</span>
+                    <span className="min-w-0 flex-1 truncate">{message.fileName || 'Attachment'}</span>
+                  </div>
+                )}
+                {message.status === 'sending' && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                    <div className="relative flex h-[76px] w-[76px] items-center justify-center rounded-full bg-black/65 shadow-xl backdrop-blur-sm">
+                      <svg viewBox="0 0 76 76" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+                        <circle cx="38" cy="38" r="33" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="3" />
+                        <circle cx="38" cy="38" r="33" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeDasharray={207.35} strokeDashoffset={207.35 * (1 - Math.max(0, Math.min(100, Number(message.customMediaData?.uploadProgress) || 0)) / 100)} />
+                      </svg>
+                      <button type="button" onClick={() => onCancelUpload?.(message)} aria-label="Cancel upload" className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15">
+                        <X className="h-5 w-5" />
+                      </button>
+                      <span className="absolute -bottom-6 whitespace-nowrap text-[10px] font-semibold tabular-nums text-white">{Math.max(0, Math.min(100, Number(message.customMediaData?.uploadProgress) || 0))}%</span>
+                    </div>
+                  </div>
+                )}
+                {message.customMediaData?.uploadError && (
+                  <div className="flex items-center gap-2 px-1 pt-2 text-[10px] text-white/65">
+                    <span role="status" className="min-w-0 flex-1 truncate">{message.customMediaData.uploadError}</span>
+                    {message.status === 'failed' && (
+                      <button type="button" onClick={() => onRetry?.(message)} className="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold text-white underline decoration-white/35 underline-offset-2" aria-label="Retry sending this attachment">Retry</button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : isVoice ? (
               voiceStoragePath ? (
-                <div className="min-w-[240px] max-w-[320px] rounded-xl border border-white/10 bg-black/25 p-2">
-                  <p className="mb-1 text-[10px] font-medium text-[var(--nx-muted)]">Voice message{message.voiceDuration ? ` · ${message.voiceDuration}` : ''}</p>
+                <div className="min-w-[240px] max-w-[320px] bg-transparent py-1">
+                  <p className="mb-2 text-[10px] font-medium text-white/55">Voice note{message.voiceDuration ? ` · ${message.voiceDuration}` : ''}</p>
                   {voiceStoragePath.startsWith('chats/') && !privateVoiceUrl ? (
                     <button type="button" disabled={loadingPrivateVoice} onClick={async () => {
                       setLoadingPrivateVoice(true);
@@ -377,9 +453,46 @@ export default function MessageBubble({
                       {loadingPrivateVoice ? 'Loading securely…' : 'Load private voice note'}
                     </button>
                   ) : (
-                    <audio className="w-full" controls preload="none" src={privateVoiceUrl || (voiceStoragePath.startsWith('chats/') ? '' : voiceStoragePath)} aria-label="Play voice message">
-                      Your browser does not support audio playback.
-                    </audio>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <audio
+                        ref={voiceAudioRef}
+                        src={voiceSource}
+                        preload="metadata"
+                        onLoadedMetadata={event => setVoiceTotalDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+                        onTimeUpdate={event => setVoiceCurrentTime(event.currentTarget.currentTime)}
+                        onPlay={() => setVoicePlaying(true)}
+                        onPause={() => setVoicePlaying(false)}
+                        onEnded={() => { setVoicePlaying(false); setVoiceCurrentTime(0); }}
+                        className="sr-only"
+                        aria-label="Voice note audio"
+                      />
+                      <button type="button" onClick={() => void toggleVoicePlayback()} aria-label={voicePlaying ? 'Pause voice note' : 'Play voice note'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#090b12] transition-transform active:scale-95">
+                        {voicePlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex h-8 items-center gap-[2px]" aria-label="Voice note waveform">
+                          {Array.from({ length: 38 }, (_, index) => {
+                            const level = 5 + ((index * 13 + 7) % 17);
+                            const played = voiceTotalDuration > 0 && index / 38 <= voiceCurrentTime / voiceTotalDuration;
+                            return <span key={index} className={`min-w-[2px] flex-1 rounded-full ${played ? 'bg-white' : 'bg-white/30'}`} style={{ height: `${level}px` }} />;
+                          })}
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-[9px] tabular-nums text-white/50">
+                          <span>{formatVoiceTime(voiceCurrentTime)}</span>
+                          <span>{formatVoiceTime(voiceTotalDuration || Number.parseInt(message.voiceDuration || '0', 10))}</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={Math.max(1, voiceTotalDuration || 1)}
+                          step={0.1}
+                          value={Math.min(voiceCurrentTime, voiceTotalDuration || 0)}
+                          onChange={event => seekVoicePlayback(Number(event.target.value))}
+                          aria-label="Seek voice note"
+                          className="mt-1 h-1 w-full cursor-pointer accent-white"
+                        />
+                      </div>
+                    </div>
                   )}
                   {privateVoiceError && <p role="status" className="mt-1 text-[10px] text-rose-300">{privateVoiceError}</p>}
                 </div>
@@ -391,14 +504,14 @@ export default function MessageBubble({
                 <span className="select-none text-7xl drop-shadow-[0_5px_12px_rgba(0,0,0,0.35)]">{message.customMediaData.emoji}</span>
               </div>
             ) : message.mediaStoragePath && message.mediaType ? (
-              <div ref={mediaPreviewRef} className="mb-1 w-full min-w-[220px] max-w-[320px] overflow-hidden rounded-xl border border-white/10 bg-black/25">
+              <div ref={mediaPreviewRef} className="mb-1 block w-full min-w-[220px] max-w-[min(72vw,420px)] overflow-hidden bg-transparent">
                 {message.mediaType === 'image' ? (
                   privateMediaUrl
-                    ? <a href={privateMediaUrl} target="_blank" rel="noreferrer"><img src={privateMediaUrl} alt={message.fileName || 'Shared image'} className="max-h-[420px] w-full object-contain" loading="lazy" /></a>
+                    ? <a href={privateMediaUrl} target="_blank" rel="noreferrer"><img src={privateMediaUrl} alt={message.fileName || 'Shared image'} className="block h-auto max-h-[520px] w-full object-contain" loading="lazy" /></a>
                     : <button type="button" onClick={() => void loadPrivateMedia()} className="flex min-h-28 w-full flex-col items-center justify-center gap-2 p-4 text-xs text-violet-200"><span>{loadingPrivateMedia ? 'Loading private media…' : 'Tap to load photo'}</span>{privateMediaError && <span role="status" className="text-rose-300">{privateMediaError}</span>}</button>
                 ) : message.mediaType === 'video' ? (
                   privateMediaUrl
-                    ? <video controls playsInline preload="auto" src={privateMediaUrl} className="max-h-[420px] w-full bg-black" aria-label={message.fileName || 'Shared video'} />
+                    ? <video controls playsInline preload="metadata" src={privateMediaUrl} className="block h-auto max-h-[520px] w-full bg-transparent object-contain" aria-label={message.fileName || 'Shared video'} />
                     : <button type="button" onClick={() => void loadPrivateMedia()} className="flex min-h-28 w-full flex-col items-center justify-center gap-2 p-4 text-xs text-violet-200"><Play className="h-7 w-7"/>{loadingPrivateMedia ? 'Loading private video…' : 'Tap to load video'}{privateMediaError && <span role="status" className="text-rose-300">{privateMediaError}</span>}</button>
                 ) : message.mediaType === 'audio' ? (
                   privateMediaUrl
@@ -577,7 +690,7 @@ export default function MessageBubble({
               <span className="opacity-60"><RelativeTime timestamp={message.timestamp} /></span>
               {isMe && (
                 <div className="flex items-center">
-                  {message.isOfflineUnsent || message.status === 'failed' ? (
+                  {(message.isOfflineUnsent || message.status === 'failed') && !isUploadingAttachment ? (
                     <button type="button" onClick={() => onRetry?.(message)} className="ml-1 rounded-md border border-orange-300/20 bg-orange-400/10 px-1.5 py-0.5 text-[8px] font-bold text-orange-200">Retry</button>
                   ) : message.status === 'sending' ? (
                     <Check className="w-3 h-3 text-white/30 animate-pulse" />
@@ -590,7 +703,7 @@ export default function MessageBubble({
               )}
               {isMe && groupRecipientCount > 0 && message.status !== 'failed' && (
                 <span className="ml-1 text-[8px] text-white/45" title="Group members who have read this message">
-                  {groupReadCount}/{groupRecipientCount} read
+                  {groupReadCount}/{groupRecipientCount} read{groupDeliveredCount > groupReadCount ? ` · ${groupDeliveredCount - groupReadCount} delivered` : ''}
                 </span>
               )}
             </div>
@@ -630,7 +743,7 @@ export default function MessageBubble({
           {showMessageInfo && (
             <div className="mt-2 rounded-xl border border-white/10 bg-black/25 p-3 text-[11px] text-zinc-300">
               <div className="flex items-center justify-between"><span>Delivery status</span><strong className="capitalize text-violet-200">{message.status}</strong></div>
-              {isMe && <div className="mt-1 flex items-center justify-between"><span>Read receipts</span><strong className="text-violet-200">{groupReadCount > 0 ? `${groupReadCount}/${groupRecipientCount} read` : message.status === 'read' ? 'Read' : 'Not read yet'}</strong></div>}
+              {isMe && <div className="mt-1 flex items-center justify-between"><span>Read receipts</span><strong className="text-violet-200">{groupRecipientCount > 0 ? `${groupReadCount}/${groupRecipientCount} read · ${groupDeliveredCount}/${groupRecipientCount} delivered` : message.status === 'read' ? 'Read' : message.status === 'delivered' ? 'Delivered' : 'Not read yet'}</strong></div>}
               <div className="mt-1 text-zinc-500">Sent {new Date(message.timestamp).toLocaleString()}</div>
             </div>
           )}

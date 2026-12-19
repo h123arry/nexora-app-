@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { readFile } from 'node:fs/promises';
 import {
   collection,
   deleteDoc,
@@ -23,6 +24,11 @@ import {
 const { auth, db } = await import('../src/lib/firebase.ts');
 const { AuthService } = await import('../src/services/firebase/authService.ts');
 const { serializeOutgoingMessage } = await import('../src/utils/messageSerialization.ts');
+const { initializeTestEnvironment } = await import('@firebase/rules-unit-testing');
+const adminTestEnvironment = await initializeTestEnvironment({
+  projectId: String(auth.app.options.projectId || process.env.GCLOUD_PROJECT || 'demo-nexora-auth'),
+  firestore: { rules: await readFile(new URL('../firestore.rules', import.meta.url), 'utf8') },
+});
 
 const testPassword = 'Nexora-Two-User-Test-42!';
 const createdAccounts: Array<{ email: string; uid: string }> = [];
@@ -106,12 +112,18 @@ test('two emulator accounts retain separate identities and exercise public socia
       comments: [],
     });
 
-    await setDoc(chatRef, {
-      id: chatId,
-      participants: [alice.uid, bob.uid],
-      lastMessage: '',
-      lastTimestamp: new Date().toISOString(),
-      unreadCount: 0,
+    // Conversation creation is intentionally server-owned. Seed the trusted
+    // chat record through the emulator admin context, then exercise the real
+    // two-account client read/write boundaries below.
+    await adminTestEnvironment.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'chats', chatId), {
+        id: chatId,
+        participants: [alice.uid, bob.uid],
+        lastMessage: '',
+        lastTimestamp: new Date().toISOString(),
+        unreadCount: 0,
+        isGroup: false,
+      });
     });
     const aliceMessage = serializeOutgoingMessage({
       id: 'alice-message',
@@ -206,4 +218,5 @@ test('two emulator accounts retain separate identities and exercise public socia
 
 after(async () => {
   await cleanupCreatedAccounts();
+  await adminTestEnvironment.cleanup();
 });

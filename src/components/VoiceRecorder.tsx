@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Mic, Trash2, Send, Lock, Unlock, Play, Pause, X, AlertCircle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { Mic, Trash2, Send, Play, Pause, X } from 'lucide-react';
 import { selectVoiceRecordingMimeType } from '../utils/chatMediaPolicy';
 
 interface VoiceRecorderProps {
@@ -8,327 +8,336 @@ interface VoiceRecorderProps {
   onCancel: () => void;
 }
 
+type Point = { x: number; y: number };
+
 export default function VoiceRecorder({ onSendMessage, onCancel }: VoiceRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
-  const [timer, setTimer] = useState(0); // in tenths of a second
-  const [waveform, setWaveform] = useState<number[]>([]);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const [isTrashAnimating, setIsTrashAnimating] = useState(false);
+  const [timer, setTimer] = useState(0);
+  const [waveform, setWaveform] = useState<number[]>(Array.from({ length: 32 }, () => 3));
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedDuration, setRecordedDuration] = useState(0);
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState('');
+  const [gesture, setGesture] = useState<'idle' | 'cancel' | 'lock'>('idle');
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const tenthsRef = useRef(0);
+  const pointerHeldRef = useRef(false);
+  const pointerStartRef = useRef<Point | null>(null);
+  const stopAfterStartRef = useRef(false);
+  const cancelAfterStartRef = useRef(false);
+  const lockAfterStartRef = useRef(false);
   const discardRef = useRef(false);
+  const sendingRef = useRef(false);
+  const startingRef = useRef(false);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const analyserSamplesRef = useRef<Uint8Array | null>(null);
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recordedTenthsRef = useRef(0);
-  const audioChunksRef = useRef<Blob[]>([]);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Organic live visualizer wave bars
-  useEffect(() => {
-    if (isRecording && !isPaused) {
-      const visualizerInterval = setInterval(() => {
-        setWaveform(prev => {
-          const nextVal = Math.floor(Math.random() * 26) + 4;
-          return [...prev.slice(-28), nextVal];
-        });
-      }, 80);
-      return () => clearInterval(visualizerInterval);
-    }
-  }, [isRecording, isPaused]);
-
-  // Precise timer ticks every 100ms
-  const startTimer = () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
-      recordedTenthsRef.current += 1;
-      setTimer(recordedTenthsRef.current);
-    }, 100);
+  const closeAudioContext = () => {
+    analyserRef.current = null;
+    analyserSamplesRef.current = null;
+    const context = audioContextRef.current;
+    audioContextRef.current = null;
+    if (context && context.state !== 'closed') void context.close().catch(() => undefined);
   };
 
   const stopTimer = () => {
     if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
   };
 
-  const sendRecordedAudio = async (audioBlob: Blob, duration: number) => {
+  const startTimer = () => {
+    stopTimer();
+    timerRef.current = setInterval(() => {
+      tenthsRef.current += 1;
+      setTimer(tenthsRef.current);
+      const analyser = analyserRef.current;
+      const samples = analyserSamplesRef.current;
+      let level = 3;
+      if (analyser && samples) {
+        analyser.getByteTimeDomainData(samples);
+        let energy = 0;
+        for (const sample of samples) { const normalized = (sample - 128) / 128; energy += normalized * normalized; }
+        level = Math.max(3, Math.min(28, Math.round(Math.sqrt(energy / samples.length) * 72)));
+      }
+      setWaveform(previous => [...previous.slice(-31), level]);
+    }, 100);
+  };
+
+  useEffect(() => () => {
+    stopTimer();
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    closeAudioContext();
+  }, []);
+
+  const sendRecordedAudio = async (blob: Blob, duration: number) => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     setIsSending(true);
     setSendError('');
     try {
-      await onSendMessage(audioBlob, duration);
+      await onSendMessage(blob, duration);
+      setRecordedBlob(null);
     } catch (error) {
       setSendError(error instanceof Error ? error.message : 'Voice note could not be sent. Please retry.');
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
   };
 
-  const startRecording = async () => {
-    if (mediaRecorderRef.current?.state === 'recording' || isSending) return;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const selectedMimeType = typeof MediaRecorder.isTypeSupported === 'function'
-        ? selectVoiceRecordingMimeType(type => MediaRecorder.isTypeSupported(type))
-        : undefined;
-      const recorder = new MediaRecorder(stream, selectedMimeType ? { mimeType: selectedMimeType } : undefined);
-      mediaRecorderRef.current = recorder;
-      audioChunksRef.current = [];
-      discardRef.current = false;
-      setRecordedBlob(null);
-      setRecordedDuration(0);
-      setSendError('');
-      
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunksRef.current.push(e.data);
-      };
-
-      recorder.onstop = () => {
-        const actualMimeType = recorder.mimeType || audioChunksRef.current.find(chunk => chunk.type)?.type || selectedMimeType || 'audio/webm';
-        const audioBlob = new Blob(audioChunksRef.current, { type: actualMimeType });
-        recorder.stream.getTracks().forEach(track => track.stop());
-        const finalSeconds = Math.ceil(recordedTenthsRef.current / 10);
-        if (discardRef.current) { discardRef.current = false; return; }
-        if (audioBlob.size > 0) {
-          setRecordedBlob(audioBlob);
-          setRecordedDuration(finalSeconds);
-          void sendRecordedAudio(audioBlob, finalSeconds);
-        } else {
-          setSendError('No audio was recorded. Please try again.');
-          window.dispatchEvent(new CustomEvent('toast', { detail: 'No audio was recorded. Please try again.' }));
-        }
-      };
-
-      recorder.start();
-      setIsRecording(true);
-      setIsPaused(false);
-      setIsLocked(false);
-      recordedTenthsRef.current = 0;
-      setTimer(0);
-      setWaveform(Array.from({ length: 20 }, () => Math.floor(Math.random() * 15) + 5));
-      startTimer();
-      
-      // Trigger standard web haptic buzz if supported
-      if (navigator.vibrate) navigator.vibrate(40);
-    } catch (err) {
-      console.warn('Microphone access blocked or failed.', err);
-      setIsRecording(false);
-      setIsPaused(false);
-      stopTimer();
-      window.dispatchEvent(new CustomEvent('toast', { detail: 'Microphone access is unavailable. Allow microphone permission and try again.' }));
-    }
-  };
-
-  const pauseRecording = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
-      mediaRecorderRef.current.pause();
-    }
-    setIsPaused(true);
-    stopTimer();
-    if (navigator.vibrate) navigator.vibrate(20);
-  };
-
-  const resumeRecording = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'paused') {
-      mediaRecorderRef.current.resume();
-    }
-    setIsPaused(false);
-    startTimer();
-    if (navigator.vibrate) navigator.vibrate(20);
-  };
-
   const stopAndSend = () => {
+    pointerHeldRef.current = false;
     stopTimer();
     discardRef.current = false;
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== 'inactive') {
+      try { recorder.requestData(); } catch { /* Some mobile recorders do not expose requestData reliably. */ }
+      recorder.stop();
     }
     setIsRecording(false);
     setIsLocked(false);
-    if (navigator.vibrate) navigator.vibrate(60);
+    setGesture('idle');
+    if (navigator.vibrate) navigator.vibrate(35);
   };
 
   const discardRecording = () => {
+    pointerHeldRef.current = false;
+    stopAfterStartRef.current = false;
     stopTimer();
     discardRef.current = true;
-    setIsTrashAnimating(true);
-    if (navigator.vibrate) navigator.vibrate([30, 30]);
-    
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
-    }
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    closeAudioContext();
+    setIsRecording(false);
+    setIsLocked(false);
+    setIsPaused(false);
+    setRecordedBlob(null);
+    setGesture('idle');
+    onCancel();
+  };
 
-    setTimeout(() => {
-      setIsRecording(false);
-      setIsLocked(false);
+  const startRecording = async () => {
+    if (recorderRef.current?.state === 'recording' || startingRef.current || sendingRef.current) return;
+    startingRef.current = true;
+    stopAfterStartRef.current = false;
+    cancelAfterStartRef.current = false;
+    lockAfterStartRef.current = false;
+    discardRef.current = false;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        throw new Error('Voice recording is not supported in this browser.');
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+      } });
+      streamRef.current = stream;
+      const mimeType = selectVoiceRecordingMimeType(type => {
+        try { return MediaRecorder.isTypeSupported(type); } catch { return false; }
+      });
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      try {
+        const Context = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (Context) {
+          const context = new Context();
+          const analyser = context.createAnalyser();
+          analyser.fftSize = 256;
+          context.createMediaStreamSource(stream).connect(analyser);
+          audioContextRef.current = context;
+          analyserRef.current = analyser;
+          analyserSamplesRef.current = new Uint8Array(analyser.fftSize);
+          if (context.state === 'suspended') await context.resume();
+        }
+      } catch { closeAudioContext(); }
+      recorderRef.current = recorder;
+      chunksRef.current = [];
+      recorder.ondataavailable = event => {
+        if (event.data?.size) chunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        setSendError('Recording was interrupted. Please record again.');
+        setIsRecording(false);
+        stopTimer();
+        stream.getTracks().forEach(track => track.stop());
+      };
+      recorder.onstop = () => {
+        const actualType = (recorder.mimeType || chunksRef.current.find(chunk => chunk.type)?.type || mimeType || 'audio/webm').split(';')[0].trim().toLowerCase();
+        const blob = new Blob(chunksRef.current, { type: actualType });
+        stream.getTracks().forEach(track => track.stop());
+        closeAudioContext();
+        if (streamRef.current === stream) streamRef.current = null;
+        if (discardRef.current) {
+          discardRef.current = false;
+          return;
+        }
+        if (!blob.size) {
+          setSendError('No audio was captured. Hold the microphone a little longer and try again.');
+          return;
+        }
+        const duration = Math.max(1, Math.ceil(tenthsRef.current / 10));
+        setRecordedBlob(blob);
+        setRecordedDuration(duration);
+        void sendRecordedAudio(blob, duration);
+      };
+      tenthsRef.current = 0;
+      setTimer(0);
+      setWaveform(Array.from({ length: 32 }, () => 3));
+      recorder.start(250);
+      startingRef.current = false;
+      setIsRecording(true);
       setIsPaused(false);
-      setIsTrashAnimating(false);
-      onCancel();
-    }, 600);
+      const lockedAfterPermission = lockAfterStartRef.current;
+      setIsLocked(lockedAfterPermission);
+      lockAfterStartRef.current = false;
+      startTimer();
+      if (navigator.vibrate) navigator.vibrate(25);
+      // If the finger was released while Android was still displaying the
+      // microphone permission prompt, stop only after the recorder is live.
+      if (cancelAfterStartRef.current) {
+        cancelAfterStartRef.current = false;
+        window.setTimeout(() => { if (recorder.state !== 'inactive') discardRecording(); }, 100);
+      } else if (!lockedAfterPermission && (stopAfterStartRef.current || !pointerHeldRef.current)) {
+        stopAfterStartRef.current = false;
+        window.setTimeout(() => { if (recorder.state !== 'inactive') stopAndSend(); }, 300);
+      }
+    } catch (error) {
+      startingRef.current = false;
+      streamRef.current?.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+      closeAudioContext();
+      setIsRecording(false);
+      stopTimer();
+      setSendError(error instanceof Error ? error.message : 'Microphone access is unavailable. Check permission and try again.');
+    }
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (isSending || isLocked) return;
+    event.preventDefault();
+    pointerHeldRef.current = true;
+    stopAfterStartRef.current = false;
+    pointerStartRef.current = { x: event.clientX, y: event.clientY };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Pointer capture is optional. */ }
+    void startRecording();
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (!pointerHeldRef.current || !pointerStartRef.current) return;
+    const dx = event.clientX - pointerStartRef.current.x;
+    const dy = event.clientY - pointerStartRef.current.y;
+    if (dx < -78) {
+      setGesture('cancel');
+      pointerHeldRef.current = false;
+      if (isRecording) discardRecording();
+      else cancelAfterStartRef.current = true;
+    } else if (dy < -78) {
+      setGesture('lock');
+      pointerHeldRef.current = false;
+      if (isRecording) {
+        setIsLocked(true);
+        setGesture('idle');
+        if (navigator.vibrate) navigator.vibrate([15, 25, 15]);
+      } else {
+        lockAfterStartRef.current = true;
+      }
+    } else {
+      setGesture('idle');
+    }
+  };
+
+  const handlePointerCancel = () => {
+    pointerHeldRef.current = false;
+    if (isRecording) discardRecording();
+    else cancelAfterStartRef.current = true;
+    pointerStartRef.current = null;
+  };
+
+  const handlePointerUp = () => {
+    if (!pointerHeldRef.current) return;
+    pointerHeldRef.current = false;
+    if (isRecording) stopAndSend();
+    else stopAfterStartRef.current = true;
+    pointerStartRef.current = null;
+  };
+
+  const togglePause = () => {
+    const recorder = recorderRef.current;
+    if (!recorder) return;
+    if (recorder.state === 'recording') {
+      recorder.pause();
+      stopTimer();
+      setIsPaused(true);
+    } else if (recorder.state === 'paused') {
+      recorder.resume();
+      startTimer();
+      setIsPaused(false);
+    }
   };
 
   const formattedTime = () => {
-    const mins = Math.floor(timer / 600);
-    const secs = Math.floor((timer % 600) / 10);
-    const tenths = timer % 10;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
-  };
-
-  // Safe release on hold session
-  const handleMouseRelease = () => {
-    if (!isLocked && isRecording) {
-      if (dragOffset.x < -80) {
-        discardRecording();
-      } else if (dragOffset.y < -80) {
-        setIsLocked(true);
-        if (navigator.vibrate) navigator.vibrate([15, 30, 15]);
-      } else {
-        stopAndSend();
-      }
-    }
+    const seconds = Math.floor(timer / 10);
+    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
   };
 
   return (
-    <div className="relative flex items-center gap-3 px-4 py-2 bg-[#090714]/95 border border-white/10 rounded-2xl shadow-md min-w-[280px] max-w-full z-30 select-none">
-      
-      {/* Live Waveform or Trashing Visualizer */}
-      <div className="flex-1 flex items-center gap-2 overflow-hidden">
-        {isTrashAnimating ? (
-          <motion.div 
-            initial={{ scale: 1, opacity: 1 }}
-            animate={{ scale: 0, opacity: 0, y: 15 }}
-            transition={{ duration: 0.5 }}
-            className="flex items-center gap-1.5 text-red-400 font-mono text-[10px]"
-          >
-            <Trash2 className="w-4 h-4 animate-bounce" />
-            <span>Discarding voice note...</span>
-          </motion.div>
-        ) : (
-          <div className="flex items-center gap-2.5 w-full">
-            {/* Pulse Rec Indicator */}
-            <div className="relative flex items-center justify-center shrink-0">
-              <span className={`w-2.5 h-2.5 rounded-full ${isPaused ? 'bg-amber-500' : 'bg-red-500'} shrink-0`} />
-              {!isPaused && (
-                <span className="absolute w-2.5 h-2.5 rounded-full bg-red-500 animate-ping opacity-75" />
-              )}
-            </div>
-
-            {/* Precise Timer */}
-            <span className="font-mono text-xs text-white/90 shrink-0 select-none">{formattedTime()}</span>
-
-            {/* Live visual wave bars */}
-            <div className="flex-1 flex items-center gap-[2.5px] h-7 overflow-hidden px-1">
-              {waveform.map((h, i) => (
-                <div 
-                  key={i} 
-                  style={{ height: `${h}px` }} 
-                  className={`w-[2px] rounded-full transition-all duration-75 ${
-                    isPaused ? 'bg-zinc-600' : 'bg-gradient-to-t from-[#7138FF] to-[#A855F7]'
-                  }`}
-                />
-              ))}
-            </div>
+    <div className="relative flex min-w-0 w-full items-center gap-3 px-3 py-2.5 bg-[var(--nx-surface,#0b1020)] border border-white/[0.07] rounded-2xl select-none">
+      {recordedBlob && !isRecording ? (
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <button type="button" onClick={discardRecording} disabled={isSending} className="shrink-0 p-2 text-zinc-400 hover:text-white" aria-label="Discard voice note"><Trash2 className="h-4 w-4" /></button>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 text-xs text-white"><span className="h-2 w-2 rounded-full bg-white/70" /> Voice note · {recordedDuration}s</div>
+            <div className="mt-2 flex h-5 items-center gap-[2px] overflow-hidden" aria-hidden="true">{waveform.map((height, index) => <span key={index} className="w-[2px] shrink-0 rounded-full bg-white/65" style={{ height: `${Math.max(3, height)}px` }} />)}</div>
+            {sendError && <p role="status" className="mt-1 truncate text-[10px] text-rose-300">{sendError}</p>}
           </div>
-        )}
-      </div>
-
-      {/* Drag Cancel/Lock overlay instructions */}
-      {isRecording && !isLocked && !isTrashAnimating && (
-        <div className="absolute left-1/2 -top-12 transform -translate-x-1/2 flex gap-4 text-[9px] font-mono text-violet-400/80 bg-[#09071c] px-3 py-1 border border-white/10 rounded-full shadow-lg pointer-events-none whitespace-nowrap">
-          <span className={dragOffset.x < -60 ? "text-red-400 font-bold" : ""}>← Drag Left to Cancel</span>
-          <span className={dragOffset.y < -60 ? "text-emerald-400 font-bold" : ""}>↑ Drag Up to Lock</span>
-        </div>
-      )}
-
-      {/* Hands-free / Locked Mode controls */}
-      {recordedBlob && !isRecording && !isTrashAnimating ? (
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-xs text-violet-100">Voice note · {recordedDuration}s</span>
-          <button type="button" onClick={() => void sendRecordedAudio(recordedBlob, recordedDuration)} disabled={isSending} className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">
-            {isSending ? <><span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" /> Sending…</> : <><Send className="h-3.5 w-3.5" /> {sendError ? 'Retry' : 'Send'}</>}
-          </button>
-          <button type="button" onClick={discardRecording} disabled={isSending} className="rounded-xl p-2 text-zinc-400 hover:text-red-300 disabled:opacity-50" aria-label="Discard voice note"><Trash2 className="h-4 w-4" /></button>
-          {sendError && <span role="status" className="absolute -top-8 left-2 right-2 truncate text-[10px] text-rose-300">{sendError}</span>}
-        </div>
-      ) : isLocked ? (
-        <div className="flex items-center gap-2">
-          {/* Pause / Resume */}
-          <button 
-            type="button"
-            onClick={isPaused ? resumeRecording : pauseRecording}
-            className="p-2 rounded-xl bg-violet-950/50 hover:bg-violet-600/30 text-violet-300 transition-colors border border-white/10 cursor-pointer"
-          >
-            {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-          </button>
-          
-          {/* Delete */}
-          <button 
-            type="button"
-            onClick={discardRecording}
-            className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500 hover:text-white text-red-400 transition-all border border-red-500/20 cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-
-          {/* Send */}
-          <button 
-            type="button"
-            onClick={stopAndSend}
-            className="p-2 rounded-xl bg-gradient-to-r from-[#7138FF] to-[#4B10F2] hover:brightness-110 text-white transition-all shadow-md cursor-pointer"
-          >
-            <Send className="w-3.5 h-3.5" />
+          <button type="button" onClick={() => void sendRecordedAudio(recordedBlob, recordedDuration)} disabled={isSending} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#090b12] disabled:opacity-60">
+            {isSending ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/20 border-t-black" /> : <Send className="h-3.5 w-3.5" />}
+            {isSending ? 'Sending' : sendError ? 'Retry' : 'Send'}
           </button>
         </div>
       ) : (
-        /* Regular Draggable / Hold-to-Record Mic button */
-        <div className="flex items-center gap-2">
-          {/* Cancel button shortcut to protect user confidence */}
-          <button 
-            type="button"
-            onClick={discardRecording}
-            className="p-2 text-zinc-500 hover:text-red-400 cursor-pointer"
-            title="Cancel"
-          >
-            <X className="w-4 h-4" />
-          </button>
-
-          <motion.div
-            drag
-            dragConstraints={{ left: -140, right: 0, top: -140, bottom: 0 }}
-            dragElastic={0.1}
-            dragSnapToOrigin
-            onDrag={(e, info) => {
-              setDragOffset({ x: info.offset.x, y: info.offset.y });
-              if (info.offset.x < -100) {
-                discardRecording();
-              } else if (info.offset.y < -100) {
-                setIsLocked(true);
-              }
-            }}
-            onDragEnd={() => {
-              setDragOffset({ x: 0, y: 0 });
-              handleMouseRelease();
-            }}
-            className="cursor-grab active:cursor-grabbing"
-          >
+        <>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${isRecording ? (isPaused ? 'bg-amber-400' : 'bg-rose-500') : 'bg-white/35'}`} />
+            <span className="shrink-0 font-mono text-xs tabular-nums text-white/85">{formattedTime()}</span>
+            <div className="flex h-7 min-w-0 flex-1 items-center gap-[3px] overflow-hidden" aria-label="Recording waveform">
+              {waveform.map((height, index) => <motion.span key={index} className={`w-[2px] shrink-0 rounded-full ${isRecording ? 'bg-white/75' : 'bg-white/20'}`} animate={{ height: `${height}px` }} transition={{ duration: 0.09 }} />)}
+            </div>
+          </div>
+          {isRecording && !isLocked && (
+            <span className={`shrink-0 text-[10px] ${gesture === 'cancel' ? 'text-rose-300' : gesture === 'lock' ? 'text-white' : 'text-white/45'}`}>
+              {gesture === 'cancel' ? 'Release to cancel' : gesture === 'lock' ? 'Lock recording' : '←   ↑'}
+            </span>
+          )}
+          {isLocked ? (
+            <div className="flex shrink-0 items-center gap-1">
+              <button type="button" onClick={togglePause} className="rounded-full p-2.5 text-white/70 hover:bg-white/10" aria-label={isPaused ? 'Resume recording' : 'Pause recording'}>{isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>
+              <button type="button" onClick={discardRecording} className="rounded-full p-2.5 text-white/65 hover:text-rose-300" aria-label="Cancel recording"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={stopAndSend} className="rounded-full bg-white p-3 text-[#090b12]" aria-label="Send voice note"><Send className="h-4 w-4" /></button>
+            </div>
+          ) : (
             <button
               type="button"
-              onPointerDown={startRecording}
-              onPointerUp={handleMouseRelease}
-              onPointerCancel={discardRecording}
-              className={`p-3 rounded-xl shadow-lg transition-colors cursor-pointer ${
-                isRecording 
-                  ? 'bg-red-600 hover:bg-red-500 animate-pulse' 
-                  : 'bg-gradient-to-r from-[#7138FF] to-[#4B10F2] hover:brightness-115'
-              } text-white`}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerCancel}
+              disabled={isSending}
+              className={`touch-none rounded-full p-3.5 transition-colors disabled:opacity-50 ${isRecording ? 'bg-rose-500 text-white' : 'bg-white text-[#090b12]'}`}
+              aria-label={isRecording ? 'Release to send voice note' : 'Hold to record voice note'}
             >
-              <Mic className="w-4 h-4" />
+              <Mic className={`h-4 w-4 ${isRecording ? 'animate-pulse' : ''}`} />
             </button>
-          </motion.div>
-        </div>
+          )}
+        </>
       )}
+      {sendError && !recordedBlob && <p role="status" className="absolute -top-7 left-1 right-1 truncate text-[10px] text-rose-300">{sendError}</p>}
     </div>
   );
 }

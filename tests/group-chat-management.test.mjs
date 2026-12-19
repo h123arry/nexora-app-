@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('group management endpoints are authenticated and participant-scoped', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const start = server.indexOf("app.post('/api/chat/group-action'");
+  const end = server.indexOf('const chatNotificationHttpLimiter', start);
+  const route = server.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(server, /app\.use\('\/api\/chat\/group-action', requireFirebaseUser, groupActionHttpLimiter\)/);
+  assert.match(route, /chatSnap\.get\('isGroup'\) !== true/);
+  assert.match(route, /!participants\.includes\(uid\)/);
+  assert.match(route, /if \(!isAdmin && action !== 'leave'\)/);
+  assert.match(route, /ownerId !== uid/);
+});
+
+test('group administration protects ownership and validates member invitations', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/group-action'"), server.indexOf('const chatNotificationHttpLimiter'));
+  assert.match(route, /action === 'add-members'/);
+  assert.match(route, /group_member_restricted/);
+  assert.match(route, /group_member_privacy/);
+  assert.match(route, /merged\.length > 50/);
+  assert.match(route, /targetId === ownerId/);
+  assert.match(route, /if \(ownerId !== uid\).*group_owner_required/s);
+  assert.match(server, /ownerId: ownerUid, creatorId: ownerUid, admins: \[ownerUid\]/);
+});
+
+test('group details modal exposes member, role, group information and leave controls', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /getGroupChatDetails/);
+  assert.match(modal, /addGroupMembers/);
+  assert.match(modal, /removeGroupMember/);
+  assert.match(modal, /setGroupAdmin/);
+  assert.match(modal, /updateGroupChat/);
+  assert.match(modal, /leaveGroupChat/);
+  assert.match(modal, /Group details/);
+});
+
+test('inbox prioritizes pinned and unread conversations and opens group details', async () => {
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  assert.match(inbox, /const aUnread = a\.unreadCount > 0/);
+  assert.match(inbox, /GroupChatDetailsModal/);
+  assert.match(inbox, /setShowGroupDetails\(true\)/);
+});
+
+test('incoming messages progress through delivered and read receipts, including group receipts', async () => {
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  const bubble = await readFile(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
+  assert.match(inbox, /updateMessageReadReceipt\(activeChatId, message\.id, 'delivered'/);
+  assert.match(inbox, /updateMessageReadReceipt\(activeChatId, message\.id, 'read'/);
+  assert.match(inbox, /groupDeliveredCount=/);
+  assert.match(bubble, /groupDeliveredCount/);
+  assert.match(bubble, /delivered/);
+});
+
+test('voice note uploads report progress and keep retryable recorded audio', async () => {
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  const recorder = await readFile(new URL('../src/components/VoiceRecorder.tsx', import.meta.url), 'utf8');
+  assert.match(inbox, /onProgress: progress => setLocalMessages/);
+  assert.match(inbox, /uploadProgress: progress/);
+  assert.match(recorder, /recordedBlob/);
+  assert.match(recorder, /sendError \? 'Retry' : 'Send'/);
+});

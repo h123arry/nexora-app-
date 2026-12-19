@@ -14,6 +14,7 @@ import { createGroupChat } from '../services/firebase/groupChatService';
 import { createMessageRequest, resolveMessageRequest } from '../services/firebase/messageRequestService';
 import { auth } from '../services/firebase/config';
 import CreateGroupChatModal from './CreateGroupChatModal';
+import GroupChatDetailsModal from './GroupChatDetailsModal';
 import { getTranslations } from '../utils/translations';
 import { uploadPrivateChatMediaFile, resolvePrivateChatMedia } from '../services/firebase/storageService';
 import { aggregateMessageReactions, isSupportedOutgoingMediaType, serializeOutgoingMessage, toggleMessageReaction } from '../utils/messageSerialization';
@@ -113,6 +114,7 @@ export default function NewInboxView({
   const [newMessageText, setNewMessageText] = useState('');
   const [showNewMessageModal, setShowNewMessageModal] = useState(false);
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
+  const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const creatorsRef = useRef(creators);
   useEffect(() => { creatorsRef.current = creators; }, [creators]);
@@ -125,7 +127,8 @@ export default function NewInboxView({
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const sendingMessageRef = useRef(false);
   const attachmentUploadRef = useRef(false);
-  const [attachmentProgress, setAttachmentProgress] = useState(0);
+  const uploadControllersRef = useRef<Map<string, AbortController>>(new Map());
+  const pendingUploadFilesRef = useRef<Map<string, { file: File; forcedType?: 'image' | 'video' | 'audio' | 'document'; previewUrl: string }>>(new Map());
   const [pendingAttachmentRetry, setPendingAttachmentRetry] = useState<{ chatId: string; files: File[]; forcedType?: 'image' | 'video' | 'audio' | 'document'; error: string } | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -180,7 +183,8 @@ export default function NewInboxView({
   }, [chats, currentUser.id]);
 
   useEffect(() => {
-    localStorage.setItem(`nexora_messages_${currentUser.id}`, JSON.stringify(localMessages));
+    const persisted = Object.fromEntries(Object.entries(localMessages).map(([chatId, messages]) => [chatId, messages.filter(message => message.customMediaType !== 'uploading_attachment')]));
+    localStorage.setItem(`nexora_messages_${currentUser.id}`, JSON.stringify(persisted));
   }, [localMessages, currentUser.id]);
 
   useEffect(() => {
@@ -276,7 +280,12 @@ export default function NewInboxView({
         .filter(message => message.senderId !== currentUser.id && (activeChat?.isGroup
           ? message.recipientReceipts?.[currentUser.id]?.status !== 'read'
           : message.status !== 'read'))
-        .map(message => updateMessageReadReceipt(activeChatId, message.id, 'read', Boolean(activeChat?.isGroup))))
+        .map(async message => {
+          const isGroupMessage = Boolean(activeChat?.isGroup);
+          const currentReceipt = isGroupMessage ? message.recipientReceipts?.[currentUser.id]?.status : message.status;
+          if (currentReceipt !== 'delivered') await updateMessageReadReceipt(activeChatId, message.id, 'delivered', isGroupMessage);
+          await updateMessageReadReceipt(activeChatId, message.id, 'read', isGroupMessage);
+        }))
         .catch(() => console.warn('[Inbox] Could not update the read status.'));
       void markChatRead(activeChatId);
     }, () => {
@@ -336,6 +345,9 @@ export default function NewInboxView({
       const bPinned = pinnedChats.includes(b.id) ? 1 : 0;
       if (aPinned !== bPinned) return bPinned - aPinned;
 
+      const aUnread = a.unreadCount > 0 ? 1 : 0;
+      const bUnread = b.unreadCount > 0 ? 1 : 0;
+      if (aUnread !== bUnread) return bUnread - aUnread;
       const aTime = a.lastTimestamp ? new Date(a.lastTimestamp).getTime() : 0;
       const bTime = b.lastTimestamp ? new Date(b.lastTimestamp).getTime() : 0;
       return bTime - aTime;
@@ -493,7 +505,10 @@ export default function NewInboxView({
       customMediaData: mediaData?.type === 'sticker' ? { emoji: mediaData.url, label: mediaData.name || 'NEXORA sticker' } : undefined,
       mediaContentType: mediaData?.contentType,
       fileSize: typeof mediaData?.size === 'number' ? String(mediaData.size) : undefined,
-      voiceAudioUrl: mediaData?.type === 'voice' ? mediaData.url : undefined,
+      // New voice recordings use the private R2 /media/ path. Keep the legacy
+      // voiceAudioUrl field unset because Firestore reserves it for /audio/ paths.
+      // MessageBubble resolves the same private asset through mediaStoragePath.
+      voiceAudioUrl: undefined,
       voiceDuration: mediaData?.type === 'voice' && typeof mediaData.duration === 'number' ? `${mediaData.duration}s` : undefined,
       fileName: mediaData?.name
     };
@@ -572,6 +587,7 @@ export default function NewInboxView({
   const sendAttachmentFiles = async (fileList: FileList | File[] | null, forcedType?: 'image' | 'video' | 'audio' | 'document') => {
     if (!fileList?.length || !activeChatId || attachmentUploadRef.current) return;
     attachmentUploadRef.current = true;
+    const chatId = activeChatId;
     const files = Array.from(fileList);
     let nextFileIndex = 0;
     setPendingAttachmentRetry(null);
@@ -583,40 +599,95 @@ export default function NewInboxView({
         const detectedType = forcedType || (contentType.startsWith('image/') ? 'image'
           : contentType.startsWith('video/') ? 'video'
           : contentType.startsWith('audio/') ? 'audio' : 'document');
-        setAttachmentProgress(0);
         const normalizedFile = file.type !== contentType
           ? new File([file], file.name, { type: contentType, lastModified: file.lastModified })
           : file;
-        const uploaded = await uploadPrivateChatMediaFile({
-          file: normalizedFile, userId: currentUser.id, chatId: activeChatId, fileName: file.name,
-          onProgress: setAttachmentProgress,
-        });
-        if (sendingMessageRef.current) throw new Error('Another message is still being sent. Please retry this attachment.');
-        const sent = await handleSendMessage('', {
-          type: detectedType, url: uploaded.storagePath, name: file.name,
-          contentType: uploaded.contentType, size: uploaded.size,
-        });
-        // The failed message bubble already retains this uploaded storage path and has its own Retry action.
-        nextFileIndex = index + 1;
-        if (!sent) throw new Error('The attachment uploaded, but its message could not be saved. Use Retry on that message.');
+        const uploadId = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const previewUrl = detectedType === 'image' || detectedType === 'video' ? URL.createObjectURL(normalizedFile) : '';
+        const controller = new AbortController();
+        uploadControllersRef.current.set(uploadId, controller);
+        pendingUploadFilesRef.current.set(uploadId, { file: normalizedFile, forcedType, previewUrl });
+        const pendingMessage: ExtendedMessage = {
+          id: uploadId, chatId, senderId: currentUser.id,
+          content: '', timestamp: new Date().toISOString(), status: 'sending',
+          customMediaType: 'uploading_attachment', mediaType: detectedType,
+          fileName: file.name,
+          customMediaData: { uploadPreviewUrl: previewUrl, uploadType: detectedType, uploadProgress: 0, uploadError: '' },
+        };
+        setLocalMessages(previous => ({ ...previous, [chatId]: [...(previous[chatId] || []), pendingMessage] }));
+        try {
+          const uploaded = await uploadPrivateChatMediaFile({
+            file: normalizedFile, userId: currentUser.id, chatId, fileName: file.name,
+            signal: controller.signal,
+            onProgress: progress => setLocalMessages(previous => ({
+              ...previous,
+              [chatId]: (previous[chatId] || []).map(item => item.id === uploadId
+                ? { ...item, customMediaData: { ...item.customMediaData, uploadProgress: progress } }
+                : item),
+            })),
+          });
+          if (sendingMessageRef.current) throw new Error('Another message is still being sent. Please retry this attachment.');
+          const sent = await handleSendMessage('', {
+            type: detectedType, url: uploaded.storagePath, name: file.name,
+            contentType: uploaded.contentType, size: uploaded.size,
+          });
+          if (!sent) throw new Error('The attachment uploaded, but its message could not be saved. Use Retry on that message.');
+          pendingUploadFilesRef.current.delete(uploadId);
+          uploadControllersRef.current.delete(uploadId);
+          if (previewUrl) URL.revokeObjectURL(previewUrl);
+          setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== uploadId) }));
+          nextFileIndex = index + 1;
+        } catch (error) {
+          uploadControllersRef.current.delete(uploadId);
+          const message = error instanceof Error ? error.message : 'Attachment could not be sent. Please retry.';
+          if (controller.signal.aborted) {
+            pendingUploadFilesRef.current.delete(uploadId);
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+            setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== uploadId) }));
+            return;
+          }
+          setLocalMessages(previous => ({
+            ...previous,
+            [chatId]: (previous[chatId] || []).map(item => item.id === uploadId
+              ? { ...item, status: 'failed', customMediaData: { ...item.customMediaData, uploadError: message } }
+              : item),
+          }));
+          throw error;
+        }
       }
       setPendingAttachmentRetry(null);
-      window.dispatchEvent(new CustomEvent('toast', { detail: files.length > 1 ? 'Attachments sent.' : 'Attachment sent.' }));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Attachment could not be sent. Please retry.';
-      const remainingFiles = files.slice(nextFileIndex);
-      if (remainingFiles.length > 0) {
-        setPendingAttachmentRetry({ chatId: activeChatId, files: remainingFiles, forcedType, error: message });
-      }
+      const remainingFiles = files.slice(nextFileIndex + 1);
+      if (remainingFiles.length > 0) setPendingAttachmentRetry({ chatId, files: remainingFiles, forcedType, error: message });
       window.dispatchEvent(new CustomEvent('toast', { detail: message }));
     } finally {
       attachmentUploadRef.current = false;
       setIsUploadingAttachment(false);
-      setAttachmentProgress(0);
     }
   };
 
+  const cancelPendingAttachmentUpload = (message: ExtendedMessage) => {
+    uploadControllersRef.current.get(message.id)?.abort();
+    const pending = pendingUploadFilesRef.current.get(message.id);
+    if (pending?.previewUrl) URL.revokeObjectURL(pending.previewUrl);
+    pendingUploadFilesRef.current.delete(message.id);
+    uploadControllersRef.current.delete(message.id);
+    const chatId = message.chatId || activeChatId;
+    if (chatId) setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== message.id) }));
+  };
+
   const handleRetryMessage = async (message: ExtendedMessage) => {
+    if (message.customMediaType === 'uploading_attachment') {
+      const pending = pendingUploadFilesRef.current.get(message.id);
+      if (!pending) return;
+      if (pending.previewUrl) URL.revokeObjectURL(pending.previewUrl);
+      pendingUploadFilesRef.current.delete(message.id);
+      setLocalMessages(previous => ({ ...previous, [message.chatId || activeChatId || '']: (previous[message.chatId || activeChatId || ''] || []).filter(item => item.id !== message.id) }));
+      await sendAttachmentFiles([pending.file], pending.forcedType);
+      return;
+    }
+
     const chatId = message.chatId || activeChatId;
     if (!chatId || !db) return;
     setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).map(item => item.id === message.id ? { ...item, status: 'sending', isOfflineUnsent: false } : item) }));
@@ -1002,7 +1073,7 @@ export default function NewInboxView({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     {activeChat.isGroup || !activeChat.partnerId ? (
-                      <h2 className="text-xs font-bold text-white font-sans">{activeChat.partnerName}</h2>
+                      <button type="button" onClick={() => setShowGroupDetails(true)} className="text-left text-xs font-bold text-white hover:text-violet-200 focus-visible:outline-2 focus-visible:outline-violet-300" aria-label="Open group details">{activeChat.partnerName}</button>
                     ) : (
                       <button type="button" onClick={() => onViewProfile?.(activeChat.partnerId)} aria-label={`View ${activeChat.partnerName}'s profile`} className="text-xs font-bold text-white font-sans text-left hover:text-violet-300 focus-visible:outline-2 focus-visible:outline-violet-300">
                         {activeChat.partnerName}
@@ -1013,6 +1084,8 @@ export default function NewInboxView({
                   <p className="text-[10px] text-zinc-400 font-mono">
                     {partnerTyping ? (
                       <span className="text-violet-400 animate-pulse font-bold">{copy.inboxTyping}</span>
+                    ) : activeChat.isGroup ? (
+                      `${activeChat.membersCount || activeChat.participants?.length || 0} members · Group conversation`
                     ) : activeChat.isPartnerOnline ? (
                       copy.inboxActiveNow
                     ) : (
@@ -1145,10 +1218,17 @@ export default function NewInboxView({
                       isMe={isMe}
                       isGrouped={Boolean(isGrouped)}
                       isLastInGroup={true}
-                      partnerName={activeChat.partnerName}
-                      partnerAvatar={activeChat.partnerAvatar}
-                      onViewProfile={!activeChat.isGroup && activeChat.partnerId ? () => onViewProfile?.(activeChat.partnerId) : undefined}
+                      partnerName={activeChat.isGroup
+                        ? (creators.find(user => user.id === msg.senderId)?.name || 'Group member')
+                        : activeChat.partnerName}
+                      partnerAvatar={activeChat.isGroup
+                        ? (creators.find(user => user.id === msg.senderId)?.avatar || '')
+                        : activeChat.partnerAvatar}
+                      onViewProfile={activeChat.isGroup
+                        ? () => onViewProfile?.(msg.senderId)
+                        : activeChat.partnerId ? () => onViewProfile?.(activeChat.partnerId) : undefined}
                       onRetry={handleRetryMessage}
+                      onCancelUpload={cancelPendingAttachmentUpload}
                       onJumpToReply={(messageId) => {
                         const container = messagesScrollRef.current;
                         const target = container ? Array.from(container.querySelectorAll<HTMLElement>('[data-message-id]')).find(element => element.dataset.messageId === messageId) : undefined;
@@ -1177,6 +1257,7 @@ export default function NewInboxView({
                       onStar={handleStarMessage}
                       onSelectMessage={(message) => setSelectedMessageIds(previous => previous.includes(message.id) ? previous.filter(id => id !== message.id) : [...previous, message.id].slice(-100))}
                       groupReadCount={activeChat?.isGroup ? Object.values(msg.recipientReceipts || {}).filter(receipt => receipt.status === 'read').length : 0}
+                      groupDeliveredCount={activeChat?.isGroup ? Object.values(msg.recipientReceipts || {}).filter(receipt => receipt.status === 'delivered' || receipt.status === 'read').length : 0}
                       groupRecipientCount={activeChat?.isGroup ? Math.max(0, (activeChat.membersCount || 0) - 1) : 0}
                     />
                   );
@@ -1245,7 +1326,6 @@ export default function NewInboxView({
             ) : (
             <div className="p-3 border-t border-white/10 bg-black/80 backdrop-blur-md relative">
               <div className="flex items-center gap-2">
-                {isUploadingAttachment && <span role="status" className="max-w-16 text-[9px] text-violet-200">{attachmentProgress}%</span>}
                 <button
                   type="button"
                   aria-label="Open attachment options"
@@ -1386,6 +1466,20 @@ export default function NewInboxView({
         )}
       </AnimatePresence>
 
+      {showGroupDetails && activeChat?.isGroup && isServerBackedInbox && (
+        <GroupChatDetailsModal
+          chat={activeChat}
+          currentUserId={currentUser.id}
+          creators={creators}
+          onClose={() => setShowGroupDetails(false)}
+          onLeft={() => setActiveChatId(null)}
+          onUpdated={patch => {
+            setChats(previous => previous.map(item => item.id === activeChatId ? { ...item, ...patch } : item));
+            setMessageRequests(previous => previous.map(item => item.id === activeChat.id ? { ...item, ...patch } : item));
+          }}
+        />
+      )}
+
       <CreateGroupChatModal
         isOpen={showCreateGroupModal && isServerBackedInbox}
         locale={locale}
@@ -1426,25 +1520,60 @@ export default function NewInboxView({
         <VoiceRecorder
           onSendMessage={async (audioBlob, duration) => {
             if (!activeChatId) throw new Error('Open a conversation before sending a voice note.');
+            const chatId = activeChatId;
             const extension = voiceRecordingExtension(audioBlob.type);
             const contentType = normalizeChatAttachmentContentType(`voice.${extension}`, audioBlob.type);
             const uploadBlob = audioBlob.type.split(';')[0].trim().toLowerCase() === contentType
               ? audioBlob
               : new Blob([audioBlob], { type: contentType });
-            const uploaded = await uploadPrivateChatMediaFile({
-              file: uploadBlob,
-              userId: currentUser.id,
-              chatId: activeChatId,
-              fileName: `voice-note-${Date.now()}.${extension}`,
-            });
-            if (sendingMessageRef.current) throw new Error('Another message is still being sent. Please retry your voice note.');
-            const sent = await handleSendMessage('', {
-              type: 'voice', url: uploaded.storagePath,
-              name: `Voice Note (${duration}s)`, duration, contentType: uploaded.contentType, size: uploaded.size
-            });
-            // A failed Firestore write leaves a retryable message bubble with the uploaded path.
-            if (!sent) { setShowVoiceRecorder(false); return; }
-            setShowVoiceRecorder(false);
+            const voiceFile = new File([uploadBlob], `voice-note-${Date.now()}.${extension}`, { type: contentType });
+            const uploadId = `upload-voice-${Date.now()}`;
+            const controller = new AbortController();
+            uploadControllersRef.current.set(uploadId, controller);
+            pendingUploadFilesRef.current.set(uploadId, { file: voiceFile, forcedType: 'audio', previewUrl: '' });
+            const pendingMessage: ExtendedMessage = {
+              id: uploadId, chatId, senderId: currentUser.id, content: '',
+              timestamp: new Date().toISOString(), status: 'sending',
+              customMediaType: 'uploading_attachment', mediaType: 'audio',
+              fileName: `Voice note · ${duration}s`,
+              customMediaData: { uploadType: 'audio', uploadProgress: 0, uploadError: '' },
+            };
+            setLocalMessages(previous => ({ ...previous, [chatId]: [...(previous[chatId] || []), pendingMessage] }));
+            setIsUploadingAttachment(true);
+            try {
+              const uploaded = await uploadPrivateChatMediaFile({
+                file: voiceFile, userId: currentUser.id, chatId,
+                fileName: voiceFile.name, signal: controller.signal,
+                onProgress: progress => setLocalMessages(previous => ({
+                  ...previous,
+                  [chatId]: (previous[chatId] || []).map(item => item.id === uploadId
+                    ? { ...item, customMediaData: { ...item.customMediaData, uploadProgress: progress } }
+                    : item),
+                })),
+              });
+              pendingUploadFilesRef.current.delete(uploadId);
+              uploadControllersRef.current.delete(uploadId);
+              setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== uploadId) }));
+              if (sendingMessageRef.current) throw new Error('Another message is still being sent. Please retry your voice note.');
+              const sent = await handleSendMessage('', {
+                type: 'voice', url: uploaded.storagePath,
+                name: `Voice Note (${duration}s)`, duration, contentType: uploaded.contentType, size: uploaded.size
+              });
+              if (!sent) throw new Error('The voice note uploaded, but its message could not be saved. Please retry.');
+              setShowVoiceRecorder(false);
+            } catch (error) {
+              if (controller.signal.aborted) {
+                pendingUploadFilesRef.current.delete(uploadId);
+                setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== uploadId) }));
+              } else {
+                pendingUploadFilesRef.current.delete(uploadId);
+                setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== uploadId) }));
+              }
+              uploadControllersRef.current.delete(uploadId);
+              throw error;
+            } finally {
+              setIsUploadingAttachment(false);
+            }
           }}
           onCancel={() => setShowVoiceRecorder(false)}
         />

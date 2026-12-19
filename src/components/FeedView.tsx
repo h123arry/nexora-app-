@@ -614,7 +614,12 @@ export default function FeedView({
   }, []);
 
   const handleQualifiedPostView = useCallback(async (postId: string, visibleSeconds: number, isVideo = false): Promise<boolean> => {
-    if (!postId || qualifiedPostViewsInFlightRef.current.has(postId)) return false;
+    if (!postId) return false;
+    // Video views are recorded by NexoraVideoPlayer after qualified forward
+    // playback, with a distinct session ID for each deliberate reopen. A feed
+    // card visibility timer must never count a video that was not played.
+    if (isVideo) return true;
+    if (qualifiedPostViewsInFlightRef.current.has(postId)) return false;
     qualifiedPostViewsInFlightRef.current.add(postId);
     try {
       // Wait for Firebase's first auth-state event when the persisted session

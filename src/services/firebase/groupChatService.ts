@@ -1,6 +1,37 @@
 import { auth } from './config';
 import { apiRequestUrl } from '../../lib/apiBaseUrl';
 
+export interface GroupChatMember {
+  id: string;
+  name: string;
+  username: string;
+  avatar: string;
+  isAdmin: boolean;
+  isOwner: boolean;
+}
+export interface GroupChatDetails {
+  id: string;
+  name: string;
+  description: string;
+  ownerId: string;
+  adminIds: string[];
+  members: GroupChatMember[];
+}
+
+async function groupRequest<T>(body: Record<string, unknown>): Promise<T> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in to manage group conversations.');
+  const token = await user.getIdToken();
+  const response = await fetch(apiRequestUrl('api/chat/group-action'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => ({})) as T & { error?: string };
+  if (!response.ok) throw new Error(result.error || 'NEXORA could not complete this group action. Please retry.');
+  return result;
+}
+
 export async function createGroupChat(name: string, description: string, participantIds: string[]): Promise<{ chatId: string; participantCount: number }> {
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in to create a group conversation.');
@@ -16,4 +47,23 @@ export async function createGroupChat(name: string, description: string, partici
     throw new Error('NEXORA returned an incomplete group confirmation.');
   }
   return { chatId: result.chatId, participantCount: result.participantCount as number };
+}
+
+export async function getGroupChatDetails(chatId: string): Promise<GroupChatDetails> {
+  return groupRequest<GroupChatDetails>({ chatId, action: 'details' });
+}
+export async function updateGroupChat(chatId: string, name: string, description: string): Promise<{ name: string; description: string }> {
+  return groupRequest({ chatId, action: 'update', name, description });
+}
+export async function addGroupMembers(chatId: string, memberIds: string[]): Promise<{ membersCount: number }> {
+  return groupRequest({ chatId, action: 'add-members', memberIds });
+}
+export async function removeGroupMember(chatId: string, memberId: string): Promise<{ membersCount: number }> {
+  return groupRequest({ chatId, action: 'remove-member', memberId });
+}
+export async function setGroupAdmin(chatId: string, memberId: string, isAdmin: boolean): Promise<{ adminIds: string[] }> {
+  return groupRequest({ chatId, action: 'set-admin', memberId, isAdmin });
+}
+export async function leaveGroupChat(chatId: string): Promise<{ left: boolean }> {
+  return groupRequest({ chatId, action: 'leave' });
 }
