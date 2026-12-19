@@ -1023,6 +1023,8 @@ export default function NewInboxView({
                   <p className="text-[10px] text-zinc-400 font-mono">
                     {partnerTyping ? (
                       <span className="text-violet-400 animate-pulse font-bold">{copy.inboxTyping}</span>
+                    ) : activeChat.isGroup ? (
+                      `${activeChat.membersCount || activeChat.participants?.length || 0} members · Group conversation`
                     ) : activeChat.isPartnerOnline ? (
                       copy.inboxActiveNow
                     ) : (
@@ -1155,9 +1157,15 @@ export default function NewInboxView({
                       isMe={isMe}
                       isGrouped={Boolean(isGrouped)}
                       isLastInGroup={true}
-                      partnerName={activeChat.partnerName}
-                      partnerAvatar={activeChat.partnerAvatar}
-                      onViewProfile={!activeChat.isGroup && activeChat.partnerId ? () => onViewProfile?.(activeChat.partnerId) : undefined}
+                      partnerName={activeChat.isGroup
+                        ? (creators.find(user => user.id === msg.senderId)?.name || 'Group member')
+                        : activeChat.partnerName}
+                      partnerAvatar={activeChat.isGroup
+                        ? (creators.find(user => user.id === msg.senderId)?.avatar || '')
+                        : activeChat.partnerAvatar}
+                      onViewProfile={activeChat.isGroup
+                        ? () => onViewProfile?.(msg.senderId)
+                        : activeChat.partnerId ? () => onViewProfile?.(activeChat.partnerId) : undefined}
                       onRetry={handleRetryMessage}
                       onJumpToReply={(messageId) => {
                         const container = messagesScrollRef.current;
