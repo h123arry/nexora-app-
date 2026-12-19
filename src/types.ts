@@ -312,6 +312,9 @@ export interface Chat {
   username?: string;
   inviteLink?: string;
   isVerified?: boolean;
+  /** Direct-message request lifecycle. Missing status denotes a legacy accepted conversation. */
+  requestStatus?: 'pending' | 'accepted' | 'declined' | 'blocked';
+  requesterId?: string;
 }
 
 export interface Notification {
