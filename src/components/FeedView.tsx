@@ -473,7 +473,6 @@ export default function FeedView({
   const [editCommentDraft, setEditCommentDraft] = useState('');
   const [savingCommentEdit, setSavingCommentEdit] = useState(false);
   const commentLongPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const commentLongPressTriggeredRef = useRef(false);
 
   const [expandedCommentReplyIds, setExpandedCommentReplyIds] = useState<Record<string, boolean>>({});
   const [replySparkStates, setReplySparkStates] = useState<Record<string, { liked: boolean; likes: number; pending: boolean }>>({});
@@ -2733,10 +2732,8 @@ export default function FeedView({
                             onPointerDown={event => {
                               if ((event.target as HTMLElement).closest('button, input, textarea, a')) return;
                               if (c.userId !== currentUser.id && post.userId !== currentUser.id) return;
-                              commentLongPressTriggeredRef.current = false;
                               if (commentLongPressTimerRef.current) clearTimeout(commentLongPressTimerRef.current);
                               commentLongPressTimerRef.current = setTimeout(() => {
-                                commentLongPressTriggeredRef.current = true;
                                 setCommentActionTargetId(c.id);
                               }, 550);
                             }}
