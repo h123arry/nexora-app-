@@ -696,53 +696,57 @@ app.post('/api/chat/request-action', async (req, res) => {
   }
   try {
     const chatRef = serverDb.collection('chats').doc(chatId);
-    const chat = await chatRef.get();
-    const participants = chat.get('participants');
-    if (!chat.exists || !Array.isArray(participants) || !participants.includes(uid)
-      || chat.get('requestStatus') !== 'pending' || chat.get('requesterId') === uid) {
-      return res.status(404).json({ code: 'request_unavailable', error: 'This message request is no longer available.' });
-    }
-    const requesterId = String(chat.get('requesterId') || '');
+    const settingsRef = serverDb.collection('users').doc(uid).collection('settings').doc('preferences');
     const notificationRef = serverDb.collection('users').doc(uid).collection('notifications').doc('message_request_' + chatId);
-    if (action === 'accept') {
-      const preferences = await serverDb.collection('users').doc(uid).collection('settings').doc('preferences').get();
-      const privacy = (preferences.get('privacy') || {}) as Record<string, unknown>;
-      if (privacy.allowDms === false) {
-        return res.status(403).json({ code: 'message_requests_disabled', error: 'Enable direct messages in Privacy settings before accepting this request.' });
+    const outcome = await serverDb.runTransaction(async transaction => {
+      const chat = await transaction.get(chatRef);
+      const participants = chat.get('participants');
+      if (!chat.exists || !Array.isArray(participants) || !participants.includes(uid)
+        || chat.get('requestStatus') !== 'pending' || chat.get('requesterId') === uid) {
+        throw new Error('request_unavailable');
       }
-    }
-    if (action === 'block') {
-      const settingsRef = serverDb.collection('users').doc(uid).collection('settings').doc('preferences');
-      const settings = await settingsRef.get();
-      const messaging = (settings.get('messaging') || {}) as Record<string, unknown>;
-      const feed = (settings.get('feed') || {}) as Record<string, unknown>;
-      const blockedLists = updateBlockedUserLists({
-        ownerId: uid,
-        targetId: requesterId,
-        blockedUserIds: messaging.blockedUserIds,
-        blockedCreatorIds: feed.blockedCreatorIds,
-        blocked: true,
+      const requesterId = String(chat.get('requesterId') || '');
+      let settings: DocumentSnapshot | null = null;
+      if (action === 'accept' || action === 'block') settings = await transaction.get(settingsRef);
+      if (action === 'accept') {
+        const privacy = (settings?.get('privacy') || {}) as Record<string, unknown>;
+        if (privacy.allowDms === false) throw new Error('message_requests_disabled');
+      }
+      if (action === 'block') {
+        const messaging = (settings?.get('messaging') || {}) as Record<string, unknown>;
+        const feed = (settings?.get('feed') || {}) as Record<string, unknown>;
+        const blockedLists = updateBlockedUserLists({
+          ownerId: uid,
+          targetId: requesterId,
+          blockedUserIds: messaging.blockedUserIds,
+          blockedCreatorIds: feed.blockedCreatorIds,
+          blocked: true,
+        });
+        transaction.set(settingsRef, {
+          messaging: { ...messaging, blockedUserIds: blockedLists.blockedUserIds },
+          feed: { ...feed, blockedCreatorIds: blockedLists.blockedCreatorIds },
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+        transaction.update(chatRef, { requestStatus: 'blocked', requestResolvedAt: FieldValue.serverTimestamp() });
+        transaction.set(notificationRef, { isRead: true }, { merge: true });
+        return { status: 'blocked' as const };
+      }
+      transaction.update(chatRef, {
+        requestStatus: action === 'accept' ? 'accepted' : 'declined',
+        requestResolvedAt: FieldValue.serverTimestamp(),
+        ...(action === 'decline' ? { lastMessage: 'Message request declined' } : {}),
       });
-      await settingsRef.set({
-        messaging: { ...messaging, blockedUserIds: blockedLists.blockedUserIds },
-        feed: { ...feed, blockedCreatorIds: blockedLists.blockedCreatorIds },
-        updatedAt: FieldValue.serverTimestamp(),
-      }, { merge: true });
-      await chatRef.update({ requestStatus: 'blocked', requestResolvedAt: FieldValue.serverTimestamp() });
-      await notificationRef.set({ isRead: true }, { merge: true });
-      return res.status(200).json({ status: 'blocked' });
-    }
-    await chatRef.update({
-      requestStatus: action === 'accept' ? 'accepted' : 'declined',
-      requestResolvedAt: FieldValue.serverTimestamp(),
-      ...(action === 'decline' ? { lastMessage: 'Message request declined' } : {}),
+      transaction.set(notificationRef, { isRead: true }, { merge: true });
+      return action === 'accept' ? { status: 'accepted' as const, chatId } : { status: 'declined' as const };
     });
-    await notificationRef.set({ isRead: true }, { merge: true });
-    if (action === 'accept') return res.status(200).json({ status: 'accepted', chatId });
-    return res.status(200).json({ status: 'declined' });
+    return res.status(200).json(outcome);
   } catch (error) {
-    console.error('[MessageRequest] Action failed.', { uid, chatId, action, code: (error as { code?: string } | null)?.code || 'unknown' });
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'request_unavailable') return res.status(404).json({ code, error: 'This message request is no longer available.' });
+    if (code === 'message_requests_disabled') return res.status(403).json({ code, error: 'Enable direct messages in Privacy settings before accepting this request.' });
+    console.error('[MessageRequest] Action failed.', { uid, chatId, action, code: (error as { code?: string } | null)?.code || code || 'unknown' });
     return res.status(503).json({ code: 'message_request_action_unavailable', error: 'NEXORA could not update this request right now.' });
+  }
   }
 });
 
