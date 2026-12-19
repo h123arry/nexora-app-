@@ -1523,34 +1523,60 @@ export default function NewInboxView({
         <VoiceRecorder
           onSendMessage={async (audioBlob, duration) => {
             if (!activeChatId) throw new Error('Open a conversation before sending a voice note.');
+            const chatId = activeChatId;
             const extension = voiceRecordingExtension(audioBlob.type);
             const contentType = normalizeChatAttachmentContentType(`voice.${extension}`, audioBlob.type);
             const uploadBlob = audioBlob.type.split(';')[0].trim().toLowerCase() === contentType
               ? audioBlob
               : new Blob([audioBlob], { type: contentType });
+            const voiceFile = new File([uploadBlob], `voice-note-${Date.now()}.${extension}`, { type: contentType });
+            const uploadId = `upload-voice-${Date.now()}`;
+            const controller = new AbortController();
+            uploadControllersRef.current.set(uploadId, controller);
+            pendingUploadFilesRef.current.set(uploadId, { file: voiceFile, forcedType: 'audio', previewUrl: '' });
+            const pendingMessage: ExtendedMessage = {
+              id: uploadId, chatId, senderId: currentUser.id, content: '',
+              timestamp: new Date().toISOString(), status: 'sending',
+              customMediaType: 'uploading_attachment', mediaType: 'audio',
+              fileName: `Voice note · ${duration}s`,
+              customMediaData: { uploadType: 'audio', uploadProgress: 0, uploadError: '' },
+            };
+            setLocalMessages(previous => ({ ...previous, [chatId]: [...(previous[chatId] || []), pendingMessage] }));
             setIsUploadingAttachment(true);
-            setAttachmentProgress(0);
-            let uploaded: Awaited<ReturnType<typeof uploadPrivateChatMediaFile>>;
             try {
-              uploaded = await uploadPrivateChatMediaFile({
-                file: uploadBlob,
-                userId: currentUser.id,
-                chatId: activeChatId,
-                fileName: `voice-note-${Date.now()}.${extension}`,
-                onProgress: progress => setAttachmentProgress(progress),
+              const uploaded = await uploadPrivateChatMediaFile({
+                file: voiceFile, userId: currentUser.id, chatId,
+                fileName: voiceFile.name, signal: controller.signal,
+                onProgress: progress => setLocalMessages(previous => ({
+                  ...previous,
+                  [chatId]: (previous[chatId] || []).map(item => item.id === uploadId
+                    ? { ...item, customMediaData: { ...item.customMediaData, uploadProgress: progress } }
+                    : item),
+                })),
               });
+              pendingUploadFilesRef.current.delete(uploadId);
+              uploadControllersRef.current.delete(uploadId);
+              setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== uploadId) }));
+              if (sendingMessageRef.current) throw new Error('Another message is still being sent. Please retry your voice note.');
+              const sent = await handleSendMessage('', {
+                type: 'voice', url: uploaded.storagePath,
+                name: `Voice Note (${duration}s)`, duration, contentType: uploaded.contentType, size: uploaded.size
+              });
+              if (!sent) { setShowVoiceRecorder(false); return; }
+              setShowVoiceRecorder(false);
+            } catch (error) {
+              if (controller.signal.aborted) {
+                pendingUploadFilesRef.current.delete(uploadId);
+                setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== uploadId) }));
+              } else {
+                pendingUploadFilesRef.current.delete(uploadId);
+                setLocalMessages(previous => ({ ...previous, [chatId]: (previous[chatId] || []).filter(item => item.id !== uploadId) }));
+              }
+              uploadControllersRef.current.delete(uploadId);
+              throw error;
             } finally {
               setIsUploadingAttachment(false);
-              setAttachmentProgress(0);
             }
-            if (sendingMessageRef.current) throw new Error('Another message is still being sent. Please retry your voice note.');
-            const sent = await handleSendMessage('', {
-              type: 'voice', url: uploaded.storagePath,
-              name: `Voice Note (${duration}s)`, duration, contentType: uploaded.contentType, size: uploaded.size
-            });
-            // A failed Firestore write leaves a retryable message bubble with the uploaded path.
-            if (!sent) { setShowVoiceRecorder(false); return; }
-            setShowVoiceRecorder(false);
           }}
           onCancel={() => setShowVoiceRecorder(false)}
         />
