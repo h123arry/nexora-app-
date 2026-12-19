@@ -653,6 +653,85 @@ app.post('/api/social/post-view', async (req, res) => {
   }
 });
 
+const postCommentHttpLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 45,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
+});
+app.use('/api/social/post-comment', requireFirebaseUser, postCommentHttpLimiter);
+app.post('/api/social/post-comment', async (req, res) => {
+  const uid = res.locals.userId;
+  const { postId, commentId, content: rawContent } = req.body || {};
+  const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
+  const content = typeof rawContent === 'string' ? rawContent.trim() : '';
+  if (typeof uid !== 'string' || !validId(uid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to comment.' });
+  if (!validId(postId) || !validId(commentId) || !content || content.length > 500) {
+    return res.status(400).json({ code: 'invalid_comment', error: 'Write a comment of 1 to 500 characters.' });
+  }
+  try {
+    const postRef = serverDb.collection('posts').doc(postId);
+    const actorRef = serverDb.collection('publicProfiles').doc(uid);
+    const userRef = serverDb.collection('users').doc(uid);
+    const result = await serverDb.runTransaction(async tx => {
+      const postSnap = await tx.get(postRef);
+      if (!postSnap.exists || postSnap.get('audience') !== 'public') throw new Error('post_unavailable');
+      if (postSnap.get('commentsDisabled') === true) throw new Error('comments_disabled');
+      const comments = Array.isArray(postSnap.get('comments')) ? [...postSnap.get('comments')] : [];
+      const existing = comments.find((item: any) => item?.id === commentId);
+      const storedCount = postSnap.get('commentsCount');
+      const count = Number.isSafeInteger(storedCount) && storedCount >= 0 ? storedCount : comments.length;
+      if (existing) {
+        if (existing.userId !== uid) throw new Error('comment_id_conflict');
+        return { comment: existing, created: false, commentsCount: count };
+      }
+      if (comments.length >= 1000) throw new Error('comment_limit');
+      const actorSnap = await tx.get(actorRef);
+      const userSnap = actorSnap.exists ? null : await tx.get(userRef);
+      if (!actorSnap.exists && !userSnap?.exists) throw new Error('profile_required');
+      const profile = (actorSnap.exists ? actorSnap.data() : userSnap?.data()) || {};
+      const timestamp = new Date().toISOString();
+      const comment = {
+        id: commentId, postId, userId: uid,
+        username: String(profile.username || 'member').slice(0, 80),
+        name: String(profile.name || profile.username || 'NEXORA member').slice(0, 100),
+        avatar: typeof profile.avatar === 'string' ? profile.avatar.slice(0, 1000) : '',
+        content, timestamp, likes: 0, replies: [],
+      };
+      const authorId = String(postSnap.get('userId') || postSnap.get('authorId') || '');
+      const nextCount = count + 1;
+      tx.update(postRef, { comments: [...comments, comment], commentsCount: nextCount });
+      if (authorId && authorId !== uid) {
+        const authorProfile = await tx.get(serverDb.collection('publicProfiles').doc(authorId));
+        if (authorProfile.exists) {
+          const digest = createHash('sha256').update(`${postId}:${commentId}`).digest('hex').slice(0, 40);
+          const notificationRef = serverDb.collection('users').doc(authorId).collection('notifications').doc(`comment_${digest}`);
+          tx.set(notificationRef, {
+            id: notificationRef.id, type: 'comment', userId: uid,
+            username: comment.username, actorName: comment.name, avatar: comment.avatar,
+            targetId: postId, content: `commented on your post: "${content.replace(/\\s+/g, ' ').slice(0, 100)}"`,
+            timestamp, isRead: false, priority: 1, actionText: 'View Post',
+            actionType: 'view_post', category: 'comments',
+          }, { merge: true });
+        }
+      }
+      return { comment, created: true, commentsCount: nextCount };
+    });
+    return res.status(200).json(result);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'post_unavailable') return res.status(404).json({ code, error: 'This public post is unavailable.' });
+    if (code === 'comments_disabled') return res.status(403).json({ code, error: 'Comments are disabled for this post.' });
+    if (code === 'profile_required') return res.status(403).json({ code, error: 'Complete your profile before commenting.' });
+    if (code === 'comment_limit') return res.status(409).json({ code, error: 'This post has reached its comment limit.' });
+    if (code === 'comment_id_conflict') return res.status(409).json({ code, error: 'Please retry sending your comment.' });
+    if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Comments are temporarily busy. Please retry.' });
+    console.error('[PostComment] Comment could not be saved.', { uid, postId, code: (error as { code?: string } | null)?.code || code || 'unknown' });
+    return res.status(503).json({ code: 'comment_unavailable', error: 'NEXORA could not save your comment right now. Please retry.' });
+  }
+});
+
 app.use('/api/social/follow-state', requireFirebaseUser, socialFollowHttpLimiter);
 app.post('/api/social/follow-state', async (req, res) => {
   const uid = res.locals.userId;
