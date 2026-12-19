@@ -130,3 +130,14 @@ test('view all members opens a dedicated full-screen directory with incremental 
   assert.match(modal, /Load next 15/);
   assert.match(modal, /Back to group details/);
 });
+
+test('group member directory uses real profile photos and a graceful initials fallback', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  for (const field of ['avatarUrl', 'photoURL', 'photoUrl', 'profilePicture', 'profileImage', 'profilePhoto']) {
+    assert.ok(server.includes(field), 'supports profile photo field ' + field);
+  }
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /member\.avatar && <img/);
+  assert.match(modal, /profile picture/);
+  assert.match(modal, /onError=\{event => \{ event\.currentTarget\.style\.display = "none"/);
+});
