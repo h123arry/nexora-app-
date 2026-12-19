@@ -42,6 +42,7 @@ test('voice notes use inline transfer progress and a waveform playback experienc
   assert.match(inbox, /uploadType: 'audio'/);
   assert.match(recorder, /Hold to record voice note/);
   assert.match(bubble, /Voice note waveform/);
+  assert.match(bubble, /Voice note uploading/);
   assert.match(bubble, /Seek voice note/);
   assert.match(bubble, /toggleVoicePlayback/);
   assert.doesNotMatch(bubble, /rounded-xl border border-white\/10 bg-black\/25 p-2/);
