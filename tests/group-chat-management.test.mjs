@@ -309,3 +309,11 @@ test('large-group message notifications stream membership pages instead of loadi
   assert.match(delivery, /await deliverRecipients\(page\.docs\.map\(member => member\.id\)\)/);
   assert.match(delivery, /for \(let offset = 0; offset < recipients\.length; offset \+= 400\)/);
 });
+
+
+test('private group attachment downloads authorize members through the membership directory', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const mediaRoute = server.slice(server.indexOf("privateChatMediaRouter.get('/chat/:chatId/media/"), server.indexOf("privateChatMediaRouter.post('/chat/:chatId/audio'"));
+  assert.match(mediaRoute, /isChatMember\(chatId, uid/);
+  assert.doesNotMatch(mediaRoute, /chat\.get\('participants'\).*includes\(uid\)/);
+});
