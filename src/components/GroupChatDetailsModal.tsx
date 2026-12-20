@@ -106,8 +106,18 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     setMediaLoading(true);
     const mediaQuery = query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'desc'), limit(100));
     void getDocs(mediaQuery).then(async snapshot => {
-      const candidates: Array<Record<string, unknown> & { id: string }> = snapshot.docs.map(item => ({ id: item.id, ...(item.data() as Record<string, unknown>) }))
-        .filter(item => Boolean(item.mediaStoragePath || item.fileName || item.voiceAudioUrl || item.mediaType === 'image' || item.mediaType === 'video'));
+      const candidates = snapshot.docs.map(item => {
+        const data = item.data();
+        return {
+          id: item.id,
+          mediaStoragePath: data.mediaStoragePath,
+          fileName: data.fileName,
+          voiceAudioUrl: data.voiceAudioUrl,
+          mediaType: data.mediaType,
+          customMediaType: data.customMediaType,
+          timestamp: data.timestamp,
+        };
+      }).filter(item => Boolean(item.mediaStoragePath || item.fileName || item.voiceAudioUrl || item.mediaType === 'image' || item.mediaType === 'video'));
       const resolved = await Promise.all(candidates.map(async item => {
         const path = typeof item.mediaStoragePath === 'string' ? item.mediaStoragePath : typeof item.voiceAudioUrl === 'string' ? item.voiceAudioUrl : '';
         let url = '';
