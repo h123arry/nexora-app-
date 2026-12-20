@@ -179,7 +179,7 @@ test('group invite links are hashed, expire, can be revoked, and accept members'
   assert.match(modal, /revokeGroupInviteLinks/);
 });
 
-test('ordinary group members can retrieve the active invite link while only admins create or revoke it', async () => {
+test('ordinary group members can retrieve active invite links while creation follows group permissions', async () => {
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   const getInvite = server.indexOf("if (action === 'get-invite')");
   const createInvite = server.indexOf("if (action === 'create-invite')");
@@ -189,7 +189,7 @@ test('ordinary group members can retrieve the active invite link while only admi
   assert.match(server, /if \(!isAdmin && permissions\.addMembers !== 'all'\)[\s\S]*?Only group admins can create invite links/);
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /getGroupInviteLink\(chat\.id\)/);
-  assert.match(modal, /isAdmin \? <button/);
+  assert.match(modal, /!inviteUrl && isAdmin && <button/);
   const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
   assert.match(rules, /match \/groupInvites\/{inviteId}/);
 });
@@ -258,7 +258,7 @@ test('large group membership uses per-member records and a per-user inbox index 
   assert.match(server, /participants: \[String\(chatData\.ownerId/);
   const directory = await readFile(new URL('../src/services/firebase/chatDirectoryService.ts', import.meta.url), 'utf8');
   assert.match(directory, /collection\(db, 'users', uid, 'groupMemberships'\)/);
-  assert.match(directory, /mapInboxChatRecord\(chatDoc\.id,[\s\S]*?true\)/);
+  assert.match(directory, /mapInboxChatRecord\(chatSnapshot\.id,[\s\S]*?true\)/);
   const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
   assert.match(rules, /match \/groupMemberships\/{chatId}/);
   assert.match(rules, /exists\(memberPath\)/);
