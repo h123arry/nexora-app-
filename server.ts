@@ -955,16 +955,19 @@ app.post('/api/chat/group-action', async (req, res) => {
       }
       const joined = await serverDb.runTransaction(async transaction => {
         const memberRef = chatRef.collection('members').doc(uid);
+        const userMembershipRef = serverDb.collection('users').doc(uid).collection('groupMemberships').doc(chatId);
         const [latest, invite, existingMembership] = await Promise.all([transaction.get(chatRef), transaction.get(inviteRef), transaction.get(memberRef)]);
         const current = latest.get('participants');
         const expiresAt = invite.get('expiresAt');
         if (!latest.exists || latest.get('isGroup') !== true || !invite.exists || invite.get('chatId') !== chatId || invite.get('revoked') === true || !expiresAt || typeof expiresAt.toDate !== 'function' || expiresAt.toDate().getTime() <= Date.now()) throw new Error('invite_unavailable');
         if (existingMembership.exists || (Array.isArray(current) && current.includes(uid))) {
           if (!existingMembership.exists) transaction.create(memberRef, { userId: uid, role: 'member', joinedAt: new Date(), sortKey: Date.now() });
+          transaction.set(userMembershipRef, { chatId, role: 'member', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
           return { alreadyMember: true, membersCount: Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1)) };
         }
         const nextCount = Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1)) + 1;
         transaction.create(memberRef, { userId: uid, role: 'member', joinedAt: new Date(), sortKey: Date.now() });
+        transaction.set(userMembershipRef, { chatId, role: 'member', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         transaction.update(chatRef, { membershipSchemaVersion: 2, membersCount: nextCount, updatedAt: FieldValue.serverTimestamp() });
         return { alreadyMember: false, membersCount: nextCount };
       });
