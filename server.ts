@@ -1181,9 +1181,14 @@ app.post('/api/chat/group-action', async (req, res) => {
         if (!latest.exists || (!actorMembership.exists && !(Array.isArray(current) && current.includes(uid)))) throw new Error('group_unavailable');
         if (!canManage) throw new Error('group_admin_required');
         const newlyAdded = memberIds.filter((id, index) => !existingMemberships[index].exists && !(Array.isArray(current) && current.includes(id)));
-        newlyAdded.forEach((memberId, index) => transaction.create(chatRef.collection('members').doc(memberId), {
-          userId: memberId, role: 'member', joinedAt: new Date(), sortKey: Date.now() + index,
-        }));
+        newlyAdded.forEach((memberId, index) => {
+          transaction.create(chatRef.collection('members').doc(memberId), {
+            userId: memberId, role: 'member', joinedAt: new Date(), sortKey: Date.now() + index,
+          });
+          transaction.set(serverDb.collection('users').doc(memberId).collection('groupMemberships').doc(chatId), {
+            chatId, role: 'member', updatedAt: FieldValue.serverTimestamp(),
+          }, { merge: true });
+        });
         const currentCount = Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1));
         const membersCount = currentCount + newlyAdded.length;
         transaction.update(chatRef, { membershipSchemaVersion: 2, membersCount, adminsCount: latestAdminIds.length, updatedAt: FieldValue.serverTimestamp() });
@@ -1245,6 +1250,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         const nextCount = Math.max(0, currentCount - 1);
         transaction.update(chatRef, { participants: nextParticipants, membershipSchemaVersion: 2, membersCount: nextCount, admins: nextAdmins, adminsCount: nextAdmins.length, updatedAt: FieldValue.serverTimestamp() });
         transaction.delete(targetRef);
+        transaction.delete(serverDb.collection('users').doc(targetId).collection('groupMemberships').doc(chatId));
         return nextCount;
       });
       return res.status(200).json({ membersCount: outcome, left: action === 'leave' });
