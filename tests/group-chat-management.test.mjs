@@ -189,7 +189,7 @@ test('ordinary group members can retrieve active invite links while creation fol
   assert.match(server, /if \(!isAdmin && permissions\.addMembers !== 'all'\)[\s\S]*?Only group admins can create invite links/);
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /getGroupInviteLink\(chat\.id\)/);
-  assert.match(modal, /!inviteUrl && isAdmin && <button/);
+  assert.match(modal, /!inviteUrl && canAddMembers && <button/);
   const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
   assert.match(rules, /match \/groupInvites\/{inviteId}/);
 });
