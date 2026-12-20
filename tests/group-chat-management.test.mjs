@@ -10,8 +10,8 @@ test('group management endpoints are authenticated and participant-scoped', asyn
   assert.ok(start >= 0 && end > start);
   assert.match(server, /app\.use\('\/api\/chat\/group-action', requireFirebaseUser, groupActionHttpLimiter\)/);
   assert.match(route, /chatSnap\.get\('isGroup'\) !== true/);
-  assert.match(route, /!participants\.includes\(uid\)/);
-  assert.match(route, /if \(!isAdmin && action !== 'leave'\)/);
+  assert.match(route, /isChatMember\(chatId, uid/);
+  assert.match(route, /if \(!isAdmin && action !== 'leave' &&/);
   assert.match(route, /ownerId !== uid/);
 });
 
@@ -21,7 +21,8 @@ test('group administration protects ownership and validates member invitations',
   assert.match(route, /action === 'add-members'/);
   assert.match(route, /group_member_restricted/);
   assert.match(route, /group_member_privacy/);
-  assert.match(route, /merged\.length > 1024/);
+  assert.match(route, /membershipSchemaVersion: 2/);
+  assert.match(route, /collection\('members'\)/);
   assert.match(route, /targetId === ownerId/);
   assert.match(route, /if \(ownerId !== uid\).*group_owner_required/s);
   assert.match(route, /rawIds.length > 100/);
@@ -46,7 +47,7 @@ test('group administrator changes remain owner-controlled and protect owner memb
   assert.match(route, /if \(ownerId !== uid\) return res\.status\(403\).*group_owner_required/s);
   assert.match(route, /targetId === ownerId/);
   assert.match(route, /latestAdmins\.includes\(targetId\) && latestOwner !== uid/);
-  assert.match(route, /if \(!isAdmin && action !== 'leave'\)/);
+  assert.match(route, /if \(!isAdmin && action !== 'leave' &&/);
 });
 
 test('group details modal exposes member, role, group information and leave controls', async () => {
@@ -117,7 +118,7 @@ test('group member search is authenticated and searches the complete server-side
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(server, /'members-search'/);
   assert.match(server, /action === 'members-search'/);
-  assert.match(server, /for \(let offset = 0; offset < participants\.length/);
+  assert.match(server, /chatRef\.collection\('members'\)\.orderBy\('sortKey'\)/);
   assert.match(server, /serverDb\.getAll\(\.\.\.ids\.map/);
   const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
   assert.match(service, /searchGroupChatMembers/);
@@ -174,21 +175,21 @@ test('group invite links are hashed, expire, can be revoked, and accept members'
   assert.match(app, /joinGroupByInvite/);
   assert.match(app, /params\.get\('joinGroup'\)/);
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
-  assert.match(modal, /Invite link/);
+  assert.match(modal, /invite link/i);
   assert.match(modal, /revokeGroupInviteLinks/);
 });
 
-test('ordinary group members can retrieve the active invite link while only admins create or revoke it', async () => {
+test('ordinary group members can retrieve active invite links while creation follows group permissions', async () => {
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   const getInvite = server.indexOf("if (action === 'get-invite')");
   const createInvite = server.indexOf("if (action === 'create-invite')");
-  const adminGate = server.indexOf("if (!isAdmin && action !== 'leave')");
+  const adminGate = server.indexOf("if (!isAdmin && action !== 'leave' &&");
   assert.ok(getInvite >= 0 && createInvite > getInvite && adminGate > createInvite);
   assert.match(server, /action === 'get-invite'[\s\S]*?activeInvite\.get\('token'\)/);
-  assert.match(server, /if \(!isAdmin\) return res\.status\(403\)[\s\S]*?Only group admins can create invite links/);
+  assert.match(server, /if \(!isAdmin && permissions\.addMembers !== 'all'\)[\s\S]*?Only group admins can create invite links/);
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /getGroupInviteLink\(chat\.id\)/);
-  assert.match(modal, /isAdmin \? <button/);
+  assert.match(modal, /!inviteUrl && canAddMembers && <button/);
   const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
   assert.match(rules, /match \/groupInvites\/{inviteId}/);
 });
@@ -221,4 +222,131 @@ test('group member directory uses real profile photos and a graceful initials fa
   assert.match(modal, /member\.avatar && <img/);
   assert.match(modal, /profile picture/);
   assert.match(modal, /onError=\{event => \{ event\.currentTarget\.style\.display = "none"/);
+});
+test('group permissions are server-managed and admin-only message restrictions are enforced by Firestore', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/group-action'"), server.indexOf('const chatNotificationHttpLimiter'));
+  assert.match(route, /action === 'permissions'/);
+  assert.match(route, /action === 'update-permissions'/);
+  assert.match(route, /permissions\.editInfo === 'all'/);
+  assert.match(route, /permissions\.addMembers === 'all'/);
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /function groupAllowsMessage\(\)/);
+  assert.match(rules, /groupAllowsMessage\(\)/);
+  const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
+  assert.match(service, /getGroupChatPermissions/);
+  assert.match(service, /updateGroupChatPermissions/);
+});
+
+test('group information uses progressive actions, a dedicated QR view and a real paginated text export', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /MoreVertical/);
+  assert.match(modal, /openQrCode/);
+  assert.match(modal, /showQrCode/);
+  assert.match(modal, /Group permissions/);
+  assert.match(modal, /exportGroupChat/);
+  assert.match(modal, /startAfter\(cursor\)/);
+  assert.match(modal, /anchor\.download/);
+  assert.match(modal, /watchInboxPreferences/);
+  assert.match(modal, /setInboxChatPreference/);
+});
+test('large group membership uses per-member records and a per-user inbox index instead of the participants array', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /async function ensureGroupMembershipDirectory/);
+  assert.match(server, /membershipSchemaVersion: 2/);
+  assert.match(server, /collection\('groupMemberships'\)/);
+  assert.match(server, /participants: ownerId \? \[ownerId\] : \[\]/);
+  const directory = await readFile(new URL('../src/services/firebase/chatDirectoryService.ts', import.meta.url), 'utf8');
+  assert.match(directory, /collection\(db, 'users', uid, 'groupMemberships'\)/);
+  assert.match(directory, /mapInboxChatRecord\(chatSnapshot\.id,[\s\S]*?true\)/);
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /match \/groupMemberships\/{chatId}/);
+  assert.match(rules, /exists\(memberPath\)/);
+  const delivery = await readFile(new URL('../functions/src/messageNotificationDelivery.ts', import.meta.url), 'utf8');
+  assert.match(delivery, /chatRef\.collection\('members'\)/);
+});
+
+
+test('legacy group migration preserves owner and administrator roles and creates every member index idempotently', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const migration = server.slice(server.indexOf('async function ensureGroupMembershipDirectory'), server.indexOf('// Public, crawler-readable post previews'));
+  assert.match(migration, /adminIds\.has\(memberId\) \? 'admin' : 'member'/);
+  assert.match(migration, /batch\.set\(snapshot\.ref,[\s\S]*?\{ merge: true \}\)/);
+  assert.match(migration, /users'\)\.doc\(memberId\)\.collection\('groupMemberships'\)/);
+  assert.match(migration, /participants: ownerId \? \[ownerId\] : \[\]/);
+});
+
+test('joining a legacy group migrates existing members before enabling schema version two', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/group-action'"), server.indexOf('const chatNotificationHttpLimiter'));
+  const migration = route.indexOf('await ensureGroupMembershipDirectory(chatRef, chatSnap.data() as Record<string, unknown>);');
+  const join = route.indexOf("if (action === 'join-by-invite')");
+  const joinTransaction = route.indexOf('const joined = await serverDb.runTransaction', join);
+  assert.ok(join >= 0 && migration > join && joinTransaction > migration);
+});
+
+
+test('group chat export paginates with an extra sentinel and permits exactly 20,000 messages', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /while \(messages\.length <= maxMessages\)/);
+  assert.match(modal, /maxMessages \+ 1 - messages\.length/);
+  assert.match(modal, /messages\.length > maxMessages/);
+  assert.match(modal, /window\.setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 1000\)/);
+});
+
+test('group removal and leaving delete both membership records and user inbox indexes', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const removal = server.slice(server.indexOf("if (action === 'remove-member' || action === 'leave')"), server.indexOf("if (action === 'set-admin')"));
+  assert.match(removal, /transaction\.delete\(targetRef\)/);
+  assert.match(removal, /collection\('groupMemberships'\)\.doc\(chatId\)/);
+  assert.match(removal, /action === 'leave'/);
+});
+
+
+test('large-group message notifications stream membership pages instead of loading the entire group', async () => {
+  const delivery = await readFile(new URL('../functions/src/messageNotificationDelivery.ts', import.meta.url), 'utf8');
+  assert.match(delivery, /while \(true\)[\s\S]*?orderBy\('sortKey'\)\.limit\(400\)/);
+  assert.match(delivery, /await deliverRecipients\(page\.docs\.map\(member => member\.id\)\)/);
+  assert.match(delivery, /for \(let offset = 0; offset < recipients\.length; offset \+= 400\)/);
+});
+
+
+test('private group attachment downloads authorize members through the membership directory', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const mediaRoute = server.slice(server.indexOf("privateChatMediaRouter.get('/chat/:chatId/media/"), server.indexOf("privateChatMediaRouter.post('/chat/:chatId/audio'"));
+  assert.match(mediaRoute, /isChatMember\(chatId, uid/);
+  assert.doesNotMatch(mediaRoute, /chat\.get\('participants'\).*includes\(uid\)/);
+});
+
+
+test('manual message activity delivery streams schema-v2 group members in bounded pages', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/message-notification'"), server.indexOf('app.use(\'/api/social/post-view\''));
+  assert.match(route, /if \(isGroup && chatData\.membershipSchemaVersion === 2\)/);
+  assert.match(route, /while \(true\)[\s\S]*?orderBy\('sortKey'\)\.limit\(400\)/);
+  assert.match(route, /await deliverChunk\(memberPage\.docs\.map\(member => member\.id\)\)/);
+  assert.match(route, /await deliverChunk\(recipients\)/);
+});
+
+
+test('callable group creation matches the 100-member initial invite batch limit', async () => {
+  const callable = await readFile(new URL('../functions/src/groupChats.ts', import.meta.url), 'utf8');
+  assert.match(callable, /const MAX_INITIAL_INVITES = 100/);
+  assert.match(callable, /rawParticipantIds\.length > MAX_INITIAL_INVITES/);
+  assert.match(callable, /between 2 and 100 invited members/);
+});
+
+
+test('notification-trigger delivery increments unread counts atomically with notification creation', async () => {
+  const delivery = await readFile(new URL('../functions/src/messageNotificationDelivery.ts', import.meta.url), 'utf8');
+  assert.match(delivery, /FieldValue\.increment\(1\)/);
+  assert.match(delivery, /batch\.update\(chatRef, unreadUpdates\)/);
+  assert.match(delivery, /if \(writes\) \{[\s\S]*?batch\.update\(chatRef, unreadUpdates\)[\s\S]*?await batch\.commit\(\)/);
+});
+
+
+test('removing or leaving a group clears the member unread counter', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const removal = server.slice(server.indexOf("if (action === 'remove-member' || action === 'leave')"), server.indexOf("if (action === 'set-admin')"));
+  assert.match(removal, /unreadCounts\.\$\{targetId\}.*FieldValue\.delete\(\)/);
 });

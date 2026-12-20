@@ -7,7 +7,7 @@ import { replaceTerminology } from './src/data/copyDictionary';
 import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { parseFirebaseServiceAccountJson } from './server/firebaseAdminCredentials';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore, type DocumentSnapshot } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type DocumentReference, type DocumentSnapshot, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
@@ -175,6 +175,55 @@ const firebaseAdminApp = getApps().find(candidate => candidate.name === 'nexora-
 const serverDb = getFirestore(firebaseAdminApp, firestoreDatabaseId);
 const mediaBucket = firebaseStorageBucket ? getStorage(firebaseAdminApp).bucket(firebaseStorageBucket) : null;
 
+async function isChatMember(chatId: string, uid: string, chatData?: Record<string, unknown>): Promise<boolean> {
+  const membership = await serverDb.collection('chats').doc(chatId).collection('members').doc(uid).get();
+  if (membership.exists) return true;
+  const chat = chatData ? null : await serverDb.collection('chats').doc(chatId).get();
+  const participants = chatData?.participants ?? chat?.get('participants');
+  return Array.isArray(participants) && participants.includes(uid);
+}
+
+async function ensureGroupMembershipDirectory(
+  chatRef: DocumentReference,
+  chatData: Record<string, unknown>,
+): Promise<void> {
+  if (chatData.membershipSchemaVersion === 2) return;
+  const ownerId = String(chatData.ownerId || chatData.creatorId || '');
+  const adminIds = new Set(Array.isArray(chatData.admins)
+    ? chatData.admins.filter((id): id is string => typeof id === 'string')
+    : []);
+  if (ownerId) adminIds.add(ownerId);
+  const legacyParticipants = Array.isArray(chatData.participants)
+    ? [...new Set(chatData.participants.filter((id): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id)))]
+    : [];
+  if (ownerId && !legacyParticipants.includes(ownerId)) legacyParticipants.unshift(ownerId);
+  for (let offset = 0; offset < legacyParticipants.length; offset += 200) {
+    const ids = legacyParticipants.slice(offset, offset + 200);
+    const refs = ids.map(id => chatRef.collection('members').doc(id));
+    const snapshots = await serverDb.getAll(...refs);
+    const batch = serverDb.batch();
+    snapshots.forEach((snapshot, index) => {
+      const memberId = ids[index];
+      const role = memberId === ownerId ? 'owner' : adminIds.has(memberId) ? 'admin' : 'member';
+      batch.set(snapshot.ref, {
+        userId: memberId,
+        role,
+        joinedAt: snapshot.get('joinedAt') || new Date(),
+        sortKey: snapshot.get('sortKey') ?? offset + index + 1,
+      }, { merge: true });
+      batch.set(serverDb.collection('users').doc(memberId).collection('groupMemberships').doc(chatRef.id), {
+        chatId: chatRef.id, role, updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+    });
+    if (ids.length) await batch.commit();
+  }
+  await chatRef.update({
+    membershipSchemaVersion: 2,
+    participants: ownerId ? [ownerId] : [],
+    membersCount: Math.max(Number(chatData.membersCount) || 0, legacyParticipants.length),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+}
 // Public, crawler-readable post previews. The /s route is intentionally separate
 // from the SPA route so social crawlers receive metadata before any JavaScript runs.
 app.get('/s/post/:postId', async (req, res) => {
@@ -823,7 +872,7 @@ app.post('/api/chat/create-group', async (req, res) => {
     const ownerAvatar = typeof owner.get('avatar') === 'string' ? String(owner.get('avatar')).slice(0, 2000) : '';
     const participants = [ownerUid, ...participantIds];
     const chat = {
-      id: chatId, participants, isGroup: true, isBroadcast: false,
+      id: chatId, participants: [ownerUid], membershipSchemaVersion: 2, isGroup: true, isBroadcast: false,
       ownerId: ownerUid, creatorId: ownerUid, admins: [ownerUid], partnerId: 'group-' + chatId,
       partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '', groupPhotoUrl: '',
       partnerBio: description, groupDescription: description, groupCategory: 'General',
@@ -840,6 +889,9 @@ app.post('/api/chat/create-group', async (req, res) => {
       batch.create(chatRef.collection('members').doc(memberId), {
         userId: memberId, role: memberId === ownerUid ? 'owner' : 'member',
         joinedAt: now, sortKey: now.getTime() + index,
+      });
+      batch.create(serverDb.collection('users').doc(memberId).collection('groupMemberships').doc(chatId), {
+        chatId, role: memberId === ownerUid ? 'owner' : 'member', updatedAt: now,
       });
     }
     for (const memberId of participantIds) {
@@ -877,7 +929,7 @@ app.post('/api/chat/group-action', async (req, res) => {
   const action = req.body?.action;
   const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
   if (!validId(uid) || !validId(chatId)) return res.status(400).json({ code: 'invalid_group', error: 'A valid group is required.' });
-  if (!['details', 'members-page', 'members-search', 'update', 'add-members', 'remove-member', 'set-admin', 'leave', 'get-invite', 'create-invite', 'revoke-invite', 'join-by-invite'].includes(action)) {
+  if (!['details', 'members-page', 'members-search', 'permissions', 'update-permissions', 'update', 'add-members', 'remove-member', 'set-admin', 'leave', 'get-invite', 'create-invite', 'revoke-invite', 'join-by-invite'].includes(action)) {
     return res.status(400).json({ code: 'invalid_group_action', error: 'Choose a valid group action.' });
   }
   try {
@@ -886,6 +938,9 @@ app.post('/api/chat/group-action', async (req, res) => {
     if (!chatSnap.exists || chatSnap.get('isGroup') !== true) return res.status(404).json({ code: 'group_unavailable', error: 'This group is no longer available.' });
     const participants = chatSnap.get('participants');
     if (action === 'join-by-invite') {
+      // Convert legacy participant arrays before marking a group as schema v2;
+      // otherwise existing members would lose their membership records/indexes.
+      await ensureGroupMembershipDirectory(chatRef, chatSnap.data() as Record<string, unknown>);
       const token = typeof req.body?.token === 'string' ? req.body.token : '';
       if (!/^[A-Za-z0-9_-]{32,100}$/.test(token)) return res.status(400).json({ code: 'invalid_invite', error: 'This invite link is not valid.' });
       const inviteId = createHash('sha256').update(token).digest('hex');
@@ -912,34 +967,66 @@ app.post('/api/chat/group-action', async (req, res) => {
         return res.status(403).json({ code: 'group_member_privacy', error: 'Your privacy settings prevent you from joining this group.' });
       }
       const joined = await serverDb.runTransaction(async transaction => {
-        const [latest, invite] = await Promise.all([transaction.get(chatRef), transaction.get(inviteRef)]);
+        const memberRef = chatRef.collection('members').doc(uid);
+        const userMembershipRef = serverDb.collection('users').doc(uid).collection('groupMemberships').doc(chatId);
+        const [latest, invite, existingMembership] = await Promise.all([transaction.get(chatRef), transaction.get(inviteRef), transaction.get(memberRef)]);
         const current = latest.get('participants');
         const expiresAt = invite.get('expiresAt');
         if (!latest.exists || latest.get('isGroup') !== true || !invite.exists || invite.get('chatId') !== chatId || invite.get('revoked') === true || !expiresAt || typeof expiresAt.toDate !== 'function' || expiresAt.toDate().getTime() <= Date.now()) throw new Error('invite_unavailable');
-        if (!Array.isArray(current)) throw new Error('invite_unavailable');
-        if (current.includes(uid)) return { alreadyMember: true, membersCount: current.length };
-        if (current.length >= 1024) throw new Error('group_full');
-        const next = [...current, uid];
-        transaction.update(chatRef, { participants: next, membersCount: next.length, updatedAt: FieldValue.serverTimestamp() });
-        transaction.set(chatRef.collection('members').doc(uid), { userId: uid, role: 'member', joinedAt: new Date(), sortKey: Date.now() });
-        return { alreadyMember: false, membersCount: next.length };
+        if (existingMembership.exists || (Array.isArray(current) && current.includes(uid))) {
+          if (!existingMembership.exists) transaction.create(memberRef, { userId: uid, role: 'member', joinedAt: new Date(), sortKey: Date.now() });
+          transaction.set(userMembershipRef, { chatId, role: 'member', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+          return { alreadyMember: true, membersCount: Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1)) };
+        }
+        const nextCount = Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1)) + 1;
+        transaction.create(memberRef, { userId: uid, role: 'member', joinedAt: new Date(), sortKey: Date.now() });
+        transaction.set(userMembershipRef, { chatId, role: 'member', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        transaction.update(chatRef, { membershipSchemaVersion: 2, membersCount: nextCount, updatedAt: FieldValue.serverTimestamp() });
+        return { alreadyMember: false, membersCount: nextCount };
       });
       return res.status(200).json({ chatId, ...joined });
     }
-    if (!Array.isArray(participants) || !participants.includes(uid)) return res.status(403).json({ code: 'not_group_member', error: 'Only group members can view or manage this conversation.' });
+    if (!(await isChatMember(chatId, uid, chatSnap.data() as Record<string, unknown>))) return res.status(403).json({ code: 'not_group_member', error: 'Only group members can view or manage this conversation.' });
+    await ensureGroupMembershipDirectory(chatRef, chatSnap.data() as Record<string, unknown>);
     const ownerId = String(chatSnap.get('ownerId') || chatSnap.get('creatorId') || '');
     const storedAdmins = chatSnap.get('admins');
     const adminIds = Array.isArray(storedAdmins) ? storedAdmins.filter((id): id is string => typeof id === 'string') : [ownerId];
     if (ownerId && !adminIds.includes(ownerId)) adminIds.unshift(ownerId);
     const isAdmin = adminIds.includes(uid) || ownerId === uid;
+    const rawPermissions = chatSnap.get('groupPermissions');
+    const groupPermissions = rawPermissions && typeof rawPermissions === 'object' ? rawPermissions as Record<string, unknown> : {};
+    const permissions = {
+      editInfo: groupPermissions.editInfo === 'all' ? 'all' : 'admins',
+      addMembers: groupPermissions.addMembers === 'all' ? 'all' : 'admins',
+      sendMessages: groupPermissions.sendMessages === 'admins' ? 'admins' : 'all',
+      approveMembers: groupPermissions.approveMembers === true,
+    };
+    if (action === 'permissions') return res.status(200).json({ permissions, canManage: isAdmin });
+    if (action === 'update-permissions') {
+      if (!isAdmin) return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can change group permissions.' });
+      const next = req.body?.permissions;
+      if (!next || typeof next !== 'object'
+        || !['all', 'admins'].includes(next.editInfo)
+        || !['all', 'admins'].includes(next.addMembers)
+        || !['all', 'admins'].includes(next.sendMessages)
+        || typeof next.approveMembers !== 'boolean') {
+        return res.status(400).json({ code: 'invalid_group_permissions', error: 'Choose valid group permission settings.' });
+      }
+      await chatRef.update({ groupPermissions: { editInfo: next.editInfo, addMembers: next.addMembers, sendMessages: next.sendMessages, approveMembers: next.approveMembers }, updatedAt: FieldValue.serverTimestamp() });
+      return res.status(200).json({ permissions: next });
+    }
 
     if (action === 'members-search') {
       const term = typeof req.body?.query === 'string' ? req.body.query.trim().toLowerCase().slice(0, 80) : '';
       if (term.length < 2) return res.status(400).json({ code: 'search_term_too_short', error: 'Enter at least two characters to search group members.' });
-      if (!Array.isArray(participants)) return res.status(409).json({ code: 'group_membership_unavailable', error: 'The group member directory is temporarily unavailable.' });
       const matches: Array<{ id: string; name: string; username: string; avatar: string; isAdmin: boolean; isOwner: boolean }> = [];
-      for (let offset = 0; offset < participants.length && matches.length < 40; offset += 200) {
-        const ids = participants.slice(offset, offset + 200).filter((id): id is string => typeof id === 'string' && validId(id));
+      let memberCursor: QueryDocumentSnapshot | undefined;
+      while (matches.length < 40) {
+        let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
+        if (memberCursor) memberQuery = chatRef.collection('members').orderBy('sortKey').startAfter(memberCursor).limit(400);
+        const memberPage = await memberQuery.get();
+        if (memberPage.empty) break;
+        const ids = memberPage.docs.map(row => row.id).filter(validId);
         const profiles = await serverDb.getAll(...ids.map(id => serverDb.collection('users').doc(id)));
         for (let index = 0; index < profiles.length; index += 1) {
           const profile = profiles[index].data() || {};
@@ -955,6 +1042,8 @@ app.post('/api/chat/group-action', async (req, res) => {
           });
           if (matches.length >= 40) break;
         }
+        memberCursor = memberPage.docs[memberPage.docs.length - 1];
+        if (memberPage.size < 400) break;
       }
       return res.status(200).json({ members: matches, nextCursor: null, totalMatches: matches.length });
     }
@@ -1017,7 +1106,7 @@ app.post('/api/chat/group-action', async (req, res) => {
       return res.status(200).json({ inviteUrl: baseUrl + '/?joinGroup=' + encodeURIComponent(chatId) + '&invite=' + activeInvite.get('token'), expiresAt: activeInvite.get('expiresAt').toDate().toISOString() });
     }
     if (action === 'create-invite') {
-      if (!isAdmin) return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can create invite links.' });
+      if (!isAdmin && permissions.addMembers !== 'all') return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can create invite links.' });
       const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
       const inviteId = createHash('sha256').update(token).digest('hex');
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60_000);
@@ -1033,7 +1122,7 @@ app.post('/api/chat/group-action', async (req, res) => {
       await batch.commit();
       return res.status(200).json({ revoked: true });
     }
-    if (!isAdmin && action !== 'leave') return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can make this change.' });
+    if (!isAdmin && action !== 'leave' && !(action === 'update' && permissions.editInfo === 'all') && !(action === 'add-members' && permissions.addMembers === 'all')) return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can make this change.' });
 
     if (action === 'update') {
       const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
@@ -1042,12 +1131,17 @@ app.post('/api/chat/group-action', async (req, res) => {
       const groupPhotoUrl = typeof req.body?.groupPhotoUrl === 'string' ? req.body.groupPhotoUrl.trim().slice(0, 2000) : '';
       if (groupPhotoUrl && !/^https:\/\//i.test(groupPhotoUrl)) return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid group photo.' });
       await serverDb.runTransaction(async transaction => {
-        const latest = await transaction.get(chatRef);
+        const [latest, actorMembership] = await Promise.all([
+          transaction.get(chatRef),
+          transaction.get(chatRef.collection('members').doc(uid)),
+        ]);
         const latestParticipants = latest.get('participants');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const latestAdmins = latest.get('admins');
-        const canManage = latestOwner === uid || (Array.isArray(latestAdmins) && latestAdmins.includes(uid));
-        if (!latest.exists || !Array.isArray(latestParticipants) || !latestParticipants.includes(uid) || !canManage) throw new Error('group_admin_required');
+        const latestPermissionsRaw = latest.get('groupPermissions');
+        const latestPermissions = latestPermissionsRaw && typeof latestPermissionsRaw === 'object' ? latestPermissionsRaw as Record<string, unknown> : {};
+        const canManage = latestOwner === uid || (Array.isArray(latestAdmins) && latestAdmins.includes(uid)) || latestPermissions.editInfo === 'all';
+        if (!latest.exists || (!actorMembership.exists && !(Array.isArray(latestParticipants) && latestParticipants.includes(uid))) || !canManage) throw new Error('group_admin_required');
         transaction.update(chatRef, { name, groupName: name, partnerName: name, groupDescription: description, partnerBio: description, ...(groupPhotoUrl ? { groupPhotoUrl, partnerAvatar: groupPhotoUrl } : {}), updatedAt: FieldValue.serverTimestamp() });
       });
       return res.status(200).json({ name, description, groupPhotoUrl });
@@ -1082,22 +1176,38 @@ app.post('/api/chat/group-action', async (req, res) => {
           return res.status(403).json({ code: 'group_member_privacy', error: 'A selected member does not accept new message invitations.' });
         }
       }
-      const nextParticipants = await serverDb.runTransaction(async transaction => {
-        const latest = await transaction.get(chatRef);
+      const membershipResult = await serverDb.runTransaction(async transaction => {
+        const memberRefs = memberIds.map(id => chatRef.collection('members').doc(id));
+        const [latest, actorMembership, ...existingMemberships] = await Promise.all([
+          transaction.get(chatRef),
+          transaction.get(chatRef.collection('members').doc(uid)),
+          ...memberRefs.map(ref => transaction.get(ref)),
+        ]);
         const current = latest.get('participants');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const latestAdmins = latest.get('admins');
         const latestAdminIds = Array.isArray(latestAdmins) ? latestAdmins.filter((id): id is string => typeof id === 'string') : [latestOwner];
         if (latestOwner && !latestAdminIds.includes(latestOwner)) latestAdminIds.unshift(latestOwner);
-        const canManage = latestOwner === uid || latestAdminIds.includes(uid);
-        if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
+        const latestPermissionsRaw = latest.get('groupPermissions');
+        const latestPermissions = latestPermissionsRaw && typeof latestPermissionsRaw === 'object' ? latestPermissionsRaw as Record<string, unknown> : {};
+        const canManage = latestOwner === uid || latestAdminIds.includes(uid) || latestPermissions.addMembers === 'all';
+        if (!latest.exists || (!actorMembership.exists && !(Array.isArray(current) && current.includes(uid)))) throw new Error('group_unavailable');
         if (!canManage) throw new Error('group_admin_required');
-        const merged = [...new Set([...current, ...memberIds])];
-        if (merged.length > 1024) throw new Error('group_full');
-        transaction.update(chatRef, { participants: merged, membersCount: merged.length, adminsCount: latestAdminIds.length, updatedAt: FieldValue.serverTimestamp() });
-        return merged;
+        const newlyAdded = memberIds.filter((id, index) => !existingMemberships[index].exists && !(Array.isArray(current) && current.includes(id)));
+        newlyAdded.forEach((memberId, index) => {
+          transaction.create(chatRef.collection('members').doc(memberId), {
+            userId: memberId, role: 'member', joinedAt: new Date(), sortKey: Date.now() + index,
+          });
+          transaction.set(serverDb.collection('users').doc(memberId).collection('groupMemberships').doc(chatId), {
+            chatId, role: 'member', updatedAt: FieldValue.serverTimestamp(),
+          }, { merge: true });
+        });
+        const currentCount = Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1));
+        const membersCount = currentCount + newlyAdded.length;
+        transaction.update(chatRef, { membershipSchemaVersion: 2, membersCount, adminsCount: latestAdminIds.length, updatedAt: FieldValue.serverTimestamp() });
+        return { membersCount, newlyAdded };
       });
-      const newlyAdded = memberIds.filter(id => nextParticipants.includes(id) && !participants.includes(id));
+      const newlyAdded = membershipResult.newlyAdded;
       if (newlyAdded.length) {
         const ownerProfile = await serverDb.collection('users').doc(uid).get();
         const batch = serverDb.batch();
@@ -1119,34 +1229,50 @@ app.post('/api/chat/group-action', async (req, res) => {
         }
         await batch.commit();
       }
-      return res.status(200).json({ membersCount: nextParticipants.length });
+      return res.status(200).json({ membersCount: membershipResult.membersCount });
     }
 
     if (action === 'remove-member' || action === 'leave') {
       const targetId = action === 'leave' ? uid : req.body?.memberId;
-      if (!validId(targetId) || targetId === ownerId || !participants.includes(targetId)) {
+      const targetMembership = validId(targetId) ? await chatRef.collection('members').doc(targetId).get() : null;
+      if (!validId(targetId) || targetId === ownerId || !targetMembership?.exists) {
         return res.status(400).json({ code: 'invalid_group_member', error: 'That member cannot be removed from this group.' });
       }
       if (action === 'remove-member' && (!isAdmin || (adminIds.includes(targetId) && ownerId !== uid))) {
         return res.status(403).json({ code: 'group_admin_required', error: 'Only the group owner can remove another administrator.' });
       }
       const outcome = await serverDb.runTransaction(async transaction => {
-        const latest = await transaction.get(chatRef);
+        const actorRef = chatRef.collection('members').doc(uid);
+        const targetRef = chatRef.collection('members').doc(targetId);
+        const [latest, actorMembership, targetMembershipSnapshot] = await Promise.all([
+          transaction.get(chatRef), transaction.get(actorRef), transaction.get(targetRef),
+        ]);
         const current = latest.get('participants');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const latestAdminsRaw = latest.get('admins');
         const latestAdmins = Array.isArray(latestAdminsRaw) ? latestAdminsRaw.filter((id): id is string => typeof id === 'string') : [latestOwner];
-        if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
+        if (!latest.exists || (!actorMembership.exists && !(Array.isArray(current) && current.includes(uid)))) throw new Error('group_unavailable');
         if (action === 'leave' && targetId !== uid) throw new Error('invalid_group_member');
-        if (targetId === latestOwner || !current.includes(targetId)) throw new Error('invalid_group_member');
+        if (targetId === latestOwner || !targetMembershipSnapshot.exists) throw new Error('invalid_group_member');
         if (action === 'remove-member' && (!(latestOwner === uid || latestAdmins.includes(uid)) || (latestAdmins.includes(targetId) && latestOwner !== uid))) {
           throw new Error('group_admin_required');
         }
-        const next = current.filter(id => id !== targetId);
+        const nextParticipants = Array.isArray(current) ? current.filter(id => id !== targetId) : [];
         const nextAdmins = latestAdmins.filter(id => id !== targetId);
-        transaction.update(chatRef, { participants: next, membersCount: next.length, admins: nextAdmins, adminsCount: nextAdmins.length, updatedAt: FieldValue.serverTimestamp() });
-        transaction.delete(chatRef.collection('members').doc(targetId));
-        return next.length;
+        const currentCount = Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1));
+        const nextCount = Math.max(0, currentCount - 1);
+        transaction.update(chatRef, {
+          participants: nextParticipants,
+          membershipSchemaVersion: 2,
+          membersCount: nextCount,
+          admins: nextAdmins,
+          adminsCount: nextAdmins.length,
+          [`unreadCounts.${targetId}`]: FieldValue.delete(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        transaction.delete(targetRef);
+        transaction.delete(serverDb.collection('users').doc(targetId).collection('groupMemberships').doc(chatId));
+        return nextCount;
       });
       return res.status(200).json({ membersCount: outcome, left: action === 'leave' });
     }
@@ -1155,22 +1281,31 @@ app.post('/api/chat/group-action', async (req, res) => {
       if (ownerId !== uid) return res.status(403).json({ code: 'group_owner_required', error: 'Only the group owner can change administrator roles.' });
       const memberId = req.body?.memberId;
       const isNextAdmin = req.body?.isAdmin;
-      if (!validId(memberId) || memberId === ownerId || !participants.includes(memberId) || typeof isNextAdmin !== 'boolean') {
+      const adminTargetMembership = validId(memberId) ? await chatRef.collection('members').doc(memberId).get() : null;
+      if (!validId(memberId) || memberId === ownerId || !adminTargetMembership?.exists || typeof isNextAdmin !== 'boolean') {
         return res.status(400).json({ code: 'invalid_admin_change', error: 'Choose a valid group member and role.' });
       }
       const nextAdmins = await serverDb.runTransaction(async transaction => {
-        const latest = await transaction.get(chatRef);
+        const [latest, actorMembership, targetMembership] = await Promise.all([
+          transaction.get(chatRef),
+          transaction.get(chatRef.collection('members').doc(uid)),
+          transaction.get(chatRef.collection('members').doc(memberId)),
+        ]);
         const current = latest.get('participants');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const currentAdmins = latest.get('admins');
-        if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
+        if (!latest.exists || (!actorMembership.exists && !(Array.isArray(current) && current.includes(uid))) || !targetMembership.exists) throw new Error('group_unavailable');
         if (latestOwner !== uid) throw new Error('group_owner_required');
-        if (!current.includes(memberId)) throw new Error('invalid_group_member');
+        if (!targetMembership.exists) throw new Error('invalid_group_member');
         const next = isNextAdmin
           ? [...new Set([...(Array.isArray(currentAdmins) ? currentAdmins.filter((id): id is string => typeof id === 'string') : [latestOwner]), memberId])]
           : (Array.isArray(currentAdmins) ? currentAdmins.filter((id): id is string => typeof id === 'string' && id !== memberId) : [latestOwner]);
         if (!next.includes(latestOwner)) next.unshift(latestOwner);
         transaction.update(chatRef, { admins: next, adminsCount: next.length, updatedAt: FieldValue.serverTimestamp() });
+        transaction.update(targetMembership.ref, { role: isNextAdmin ? 'admin' : 'member', updatedAt: FieldValue.serverTimestamp() });
+        transaction.set(serverDb.collection('users').doc(memberId).collection('groupMemberships').doc(chatId), {
+          chatId, role: isNextAdmin ? 'admin' : 'member', updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
         return next;
       });
       return res.status(200).json({ adminIds: nextAdmins });
@@ -1180,7 +1315,6 @@ app.post('/api/chat/group-action', async (req, res) => {
     const code = error instanceof Error ? error.message : '';
     if (code === 'group_unavailable') return res.status(404).json({ code, error: 'This group is no longer available.' });
     if (code === 'invite_unavailable') return res.status(410).json({ code, error: 'This invite link has expired or been revoked.' });
-    if (code === 'group_full') return res.status(409).json({ code, error: 'This group has reached its 1,024-member limit.' });
     if (code === 'group_admin_required' || code === 'group_owner_required') return res.status(403).json({ code, error: 'You do not have permission to make that group change.' });
     if (code === 'invalid_group_member') return res.status(400).json({ code, error: 'That member cannot be removed from this group.' });
     if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Group changes are temporarily busy. Please retry.' });
@@ -1205,8 +1339,7 @@ app.post('/api/chat/mark-read', async (req, res) => {
   try {
     const chatRef = serverDb.collection('chats').doc(chatId);
     const chat = await chatRef.get();
-    const participants = chat.get('participants');
-    if (!chat.exists || !Array.isArray(participants) || !participants.includes(uid)) {
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))) {
       return res.status(404).json({ code: 'chat_unavailable', error: 'This conversation is no longer available.' });
     }
     await chatRef.update({ [`unreadCounts.${uid}`]: 0 });
@@ -1229,18 +1362,26 @@ app.post('/api/chat/message-notification', async (req, res) => {
     const messageRef = chatRef.collection('messages').doc(messageId);
     const [chatSnap, messageSnap] = await Promise.all([chatRef.get(), messageRef.get()]);
     if (!chatSnap.exists || !messageSnap.exists) return res.status(404).json({ code: 'message_unavailable', error: 'This message is no longer available.' });
-    const participants = chatSnap.get('participants');
     const message = messageSnap.data() || {};
-    if (!Array.isArray(participants) || !participants.includes(uid) || message.senderId !== uid) {
+    let chatData = chatSnap.data() as Record<string, unknown>;
+    if (!(await isChatMember(chatId, uid, chatData)) || message.senderId !== uid) {
       return res.status(403).json({ code: 'not_message_sender', error: 'Only the message sender can deliver this activity.' });
     }
-    const recipients = [...new Set(participants.filter((id): id is string =>
-      typeof id === 'string' && id !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(id)))];
+    if (chatData.isGroup === true && chatData.membershipSchemaVersion !== 2) {
+      await ensureGroupMembershipDirectory(chatRef, chatData);
+      chatData = (await chatRef.get()).data() as Record<string, unknown>;
+    }
+    const participants = chatData.participants;
+    const isGroup = chatData.isGroup === true;
+    const recipients = isGroup && chatData.membershipSchemaVersion === 2
+      ? []
+      : Array.isArray(participants)
+        ? [...new Set(participants.filter((id): id is string => typeof id === 'string' && id !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(id)))]
+        : [];
     const receipts = message.recipientReceipts && typeof message.recipientReceipts === 'object'
       ? message.recipientReceipts as Record<string, { status?: string }> : {};
-    const isGroup = chatSnap.get('isGroup') === true || participants.length > 2;
-    if (chatSnap.get('requestStatus') === 'pending') {
-      if (chatSnap.get('requesterId') !== uid) return res.status(403).json({ code: 'request_sender_only', error: 'Only the person who sent this request can add its introduction.' });
+    if (chatData.requestStatus === 'pending') {
+      if (chatData.requesterId !== uid) return res.status(403).json({ code: 'request_sender_only', error: 'Only the person who sent this request can add its introduction.' });
       const recipientId = recipients[0];
       if (!recipientId) return res.status(400).json({ code: 'invalid_request_recipient', error: 'This message request has no recipient.' });
       const [publicProfile, privateProfile] = await Promise.all([
@@ -1274,10 +1415,6 @@ app.post('/api/chat/message-notification', async (req, res) => {
       await batch.commit();
       return res.status(200).json({ delivered: 1, request: true });
     }
-    const unreadRecipients = recipients.filter(recipientId => isGroup
-      ? receipts[recipientId]?.status !== 'read'
-      : message.status !== 'read');
-    if (!unreadRecipients.length) return res.status(200).json({ delivered: 0 });
     const [publicProfile, privateProfile] = await Promise.all([
       serverDb.collection('publicProfiles').doc(uid).get(),
       serverDb.collection('users').doc(uid).get(),
@@ -1295,32 +1432,48 @@ app.post('/api/chat/message-notification', async (req, res) => {
     const timestamp = typeof message.timestamp === 'string' && Number.isFinite(Date.parse(message.timestamp))
       ? new Date(message.timestamp).toISOString() : new Date().toISOString();
     let delivered = 0;
-    // Idempotent recipient chunks: concurrent Cloud Function delivery and
-    // client retries can race, but only the transaction that creates a
-    // notification increments that recipient's unread count.
-    for (let offset = 0; offset < unreadRecipients.length; offset += 400) {
-      const recipientChunk = unreadRecipients.slice(offset, offset + 400);
-      const notificationRefs = recipientChunk.map(recipientId =>
-        serverDb.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`));
-      delivered += await serverDb.runTransaction(async transaction => {
-        const existing = await Promise.all(notificationRefs.map(ref => transaction.get(ref)));
-        const unreadUpdates: Record<string, unknown> = {};
-        let created = 0;
-        existing.forEach((snapshot, index) => {
-          if (snapshot.exists) return;
-          const notificationRef = notificationRefs[index];
-          transaction.create(notificationRef, {
-            id: notificationRef.id, type: 'message', category: 'messages', userId: uid,
-            username, actorName, avatar, targetId: chatId, content: preview,
-            timestamp, isRead: false, priority: 3,
-            actionText: 'Open conversation', actionType: 'open_chat',
+    // Keep memory and each transaction bounded by processing membership pages.
+    const deliverChunk = async (candidateIds: string[]) => {
+      const unreadRecipients = [...new Set(candidateIds.filter(recipientId =>
+        recipientId !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(recipientId)))].filter(recipientId =>
+          isGroup ? receipts[recipientId]?.status !== 'read' : message.status !== 'read');
+      for (let offset = 0; offset < unreadRecipients.length; offset += 400) {
+        const recipientChunk = unreadRecipients.slice(offset, offset + 400);
+        const notificationRefs = recipientChunk.map(recipientId =>
+          serverDb.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`));
+        delivered += await serverDb.runTransaction(async transaction => {
+          const existing = await Promise.all(notificationRefs.map(ref => transaction.get(ref)));
+          const unreadUpdates: Record<string, unknown> = {};
+          let created = 0;
+          existing.forEach((snapshot, index) => {
+            if (snapshot.exists) return;
+            const notificationRef = notificationRefs[index];
+            transaction.create(notificationRef, {
+              id: notificationRef.id, type: 'message', category: 'messages', userId: uid,
+              username, actorName, avatar, targetId: chatId, content: preview,
+              timestamp, isRead: false, priority: 3,
+              actionText: 'Open conversation', actionType: 'open_chat',
+            });
+            unreadUpdates[`unreadCounts.${recipientChunk[index]}`] = FieldValue.increment(1);
+            created += 1;
           });
-          unreadUpdates[`unreadCounts.${recipientChunk[index]}`] = FieldValue.increment(1);
-          created += 1;
+          if (created) transaction.update(chatRef, unreadUpdates);
+          return created;
         });
-        if (created) transaction.update(chatRef, unreadUpdates);
-        return created;
-      });
+      }
+    };
+    if (isGroup && chatData.membershipSchemaVersion === 2) {
+      let memberCursor: QueryDocumentSnapshot | undefined;
+      while (true) {
+        let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
+        if (memberCursor) memberQuery = chatRef.collection('members').orderBy('sortKey').startAfter(memberCursor).limit(400);
+        const memberPage = await memberQuery.get();
+        if (!memberPage.empty) await deliverChunk(memberPage.docs.map(member => member.id));
+        if (memberPage.size < 400) break;
+        memberCursor = memberPage.docs[memberPage.docs.length - 1];
+      }
+    } else {
+      await deliverChunk(recipients);
     }
     return res.status(200).json({ delivered });
   } catch (error) {
@@ -2384,7 +2537,7 @@ privateChatMediaRouter.post('/chat/:chatId/upload-intent', async (req, res) => {
   if (policy.kind === 'video' && size > 50 * 1024 * 1024) return res.status(413).json({ error: 'Chat videos must be 50 MiB or smaller.' });
   try {
     const chat = await serverDb.collection('chats').doc(chatId).get();
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)) {
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))) {
       return res.status(404).json({ error: 'Conversation not found.' });
     }
     if (!await allowChatMediaUpload(uid)) return res.status(429).json({ error: 'Attachment upload limit reached. Please try again shortly.' });
@@ -2416,7 +2569,7 @@ privateChatMediaRouter.post('/chat/:chatId/:mediaId/abort', async (req, res) => 
       Promise.resolve(serverDb.collection('privateChatMediaAssets').doc(mediaId)),
     ]);
     const asset = await assetRef.get();
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))
       || !asset.exists || asset.get('ownerId') !== uid || asset.get('chatId') !== chatId
       || asset.get('status') !== 'pending_upload') return res.status(404).end();
     const deleteUrl = createR2PresignedUrl(r2Config, 'DELETE', asset.get('storagePath'), 120);
@@ -2439,7 +2592,7 @@ privateChatMediaRouter.post('/chat/:chatId/:mediaId/complete', async (req, res) 
     ]);
     const assetSnapshot = await assetRef.get();
     const asset = assetSnapshot.data();
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))
       || !assetSnapshot.exists || asset?.chatId !== chatId || asset?.ownerId !== uid
       || asset?.status !== 'pending_upload') return res.status(404).json({ error: 'Attachment upload not found.' });
     const headUrl = createR2PresignedUrl(r2Config, 'HEAD', asset.storagePath, 120);
@@ -2467,7 +2620,7 @@ privateChatMediaRouter.get('/chat/:chatId/media/:uploaderId/:mediaId', async (re
       serverDb.collection('privateChatMediaAssets').doc(mediaId).get(),
     ]);
     const storagePath = `chats/${chatId}/media/${uploaderId}/${mediaId}`;
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))
       || !asset.exists || asset.get('chatId') !== chatId || asset.get('ownerId') !== uploaderId
       || asset.get('storagePath') !== storagePath || asset.get('status') !== 'uploaded') return res.status(404).end();
     const linkedMessage = await chatRef.collection('messages').where('mediaStoragePath', '==', storagePath).limit(1).get();
@@ -2514,7 +2667,7 @@ privateChatMediaRouter.post('/chat/:chatId/audio', async (req, res) => {
   try {
     const chatRef = serverDb.collection('chats').doc(chatId);
     const chat = await chatRef.get();
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)) {
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))) {
       return res.status(403).json({ error: 'You are not a participant in this conversation.' });
     }
     if (!await allowChatMediaUpload(uid)) return res.status(429).json({ error: 'Voice upload limit reached. Please wait a minute and try again.' });
@@ -2538,7 +2691,7 @@ privateChatMediaRouter.get('/chat/:chatId/audio/:uploaderId/:mediaId', async (re
   try {
     const chatRef = serverDb.collection('chats').doc(chatId);
     const chat = await chatRef.get();
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)) return res.status(404).end();
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))) return res.status(404).end();
     const linkedMessage = await chatRef.collection('messages').where('voiceAudioUrl', '==', storagePath).limit(1).get();
     if (linkedMessage.empty) return res.status(404).end();
     let playbackAllowed: boolean;

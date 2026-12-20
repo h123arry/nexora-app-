@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, RefreshCw, ChevronLeft, Camera } from 'lucide-react';
+import { collection, getDocs, limit, orderBy, query, startAfter, type DocumentData, type QueryDocumentSnapshot } from 'firebase/firestore';
+import { db } from '../services/firebase/config';
+import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, ChevronLeft, Camera, MoreVertical, Share2, ChevronRight, Bell, BellOff, Download, FileText, Play } from 'lucide-react';
 import type { Chat, User } from '../types';
 import qrcode from '../vendor/qrcode.js';
-import { uploadMediaFile } from '../services/firebase/storageService';
+import { uploadMediaFile, resolvePrivateChatMedia } from '../services/firebase/storageService';
+import { setInboxChatPreference, watchInboxPreferences } from '../services/firebase/inboxPreferencesService';
 import {
   addGroupMembers, getGroupChatDetails, leaveGroupChat, removeGroupMember,
-  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, searchGroupChatMembers, createGroupInviteLink, getGroupInviteLink, revokeGroupInviteLinks, type GroupChatDetails,
+  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, searchGroupChatMembers, createGroupInviteLink, getGroupInviteLink, revokeGroupInviteLinks, getGroupChatPermissions, updateGroupChatPermissions, type GroupChatDetails, type GroupChatPermissions,
 } from '../services/firebase/groupChatService';
 
 interface Props {
@@ -42,6 +45,23 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [scanBusy, setScanBusy] = useState(false);
   const scanInputRef = React.useRef<HTMLInputElement | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const [showQrCode, setShowQrCode] = useState(false);
+  const [showPermissions, setShowPermissions] = useState(false);
+  const [permissionsBusy, setPermissionsBusy] = useState(false);
+  const [groupPermissions, setGroupPermissions] = useState<GroupChatPermissions>({ editInfo: 'admins', addMembers: 'admins', sendMessages: 'all', approveMembers: false });
+  const [canEditInfo, setCanEditInfo] = useState(false);
+  const [canAddMembers, setCanAddMembers] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [activeTab, setActiveTab] = useState<'members' | 'media' | 'settings'>('members');
+  const [mediaItems, setMediaItems] = useState<Array<{ id: string; type: string; url: string; fileName: string; timestamp: string }>>([]);
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const permissionOptions: Array<{ key: 'editInfo' | 'addMembers' | 'sendMessages'; label: string; help: string }> = [
+    { key: 'editInfo', label: 'Edit group information', help: 'Who can change the group name, photo and description?' },
+    { key: 'addMembers', label: 'Add members', help: 'Who can invite people into this group?' },
+    { key: 'sendMessages', label: 'Send messages', help: 'Who can send messages in this group?' },
+  ];
 
   const refresh = async () => {
     setLoading(true);
@@ -49,6 +69,13 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     try {
       const next = await getGroupChatDetails(chat.id);
       setDetails(next);
+      const nextIsAdmin = next.ownerId === currentUserId || next.adminIds.includes(currentUserId);
+      try {
+        const access = await getGroupChatPermissions(chat.id);
+        setGroupPermissions(access.permissions);
+        setCanEditInfo(nextIsAdmin || access.permissions.editInfo === 'all');
+        setCanAddMembers(nextIsAdmin || access.permissions.addMembers === 'all');
+      } catch { setCanEditInfo(nextIsAdmin); setCanAddMembers(nextIsAdmin); }
       try { const invite = await getGroupInviteLink(chat.id); setInviteUrl(invite.inviteUrl); setInviteExpiry(invite.expiresAt); } catch { setInviteUrl(''); setInviteExpiry(''); }
       setNextMemberCursor(next.nextCursor ?? null);
       setName(next.name);
@@ -73,6 +100,51 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
       setInviteQrDataUrl('');
     }
   }, [inviteUrl]);
+
+  useEffect(() => {
+    const unsubscribe = watchInboxPreferences(currentUserId, preferences => {
+      setIsMuted(preferences.find(preference => preference.chatId === chat.id)?.muted === true);
+    }, () => setIsMuted(false));
+    return unsubscribe;
+  }, [chat.id, currentUserId]);
+
+  useEffect(() => {
+    if (activeTab !== 'media') return;
+    let cancelled = false;
+    const objectUrls: string[] = [];
+    setMediaLoading(true);
+    const mediaQuery = query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'desc'), limit(100));
+    void getDocs(mediaQuery).then(async snapshot => {
+      const candidates = snapshot.docs.map(item => {
+        const data = item.data();
+        return {
+          id: item.id,
+          mediaStoragePath: data.mediaStoragePath,
+          fileName: data.fileName,
+          voiceAudioUrl: data.voiceAudioUrl,
+          mediaType: data.mediaType,
+          customMediaType: data.customMediaType,
+          timestamp: data.timestamp,
+        };
+      }).filter(item => Boolean(item.mediaStoragePath || item.fileName || item.voiceAudioUrl || item.mediaType === 'image' || item.mediaType === 'video'));
+      const resolved = await Promise.all(candidates.map(async item => {
+        const path = typeof item.mediaStoragePath === 'string' ? item.mediaStoragePath : typeof item.voiceAudioUrl === 'string' ? item.voiceAudioUrl : '';
+        let url = '';
+        if (path) {
+          try { url = await resolvePrivateChatMedia(path); if (cancelled) { URL.revokeObjectURL(url); url = ''; } else objectUrls.push(url); } catch { /* keep the attachment card available without a preview */ }
+        }
+        const rawTime = item.timestamp;
+        const timestamp = rawTime && typeof rawTime === 'object' && 'toDate' in rawTime && typeof (rawTime as { toDate?: unknown }).toDate === 'function'
+          ? (rawTime as { toDate: () => Date }).toDate().toISOString()
+          : typeof rawTime === 'string' ? rawTime : '';
+        return { id: item.id, type: String(item.mediaType || item.customMediaType || (item.voiceAudioUrl ? 'voice' : 'file')), url, fileName: typeof item.fileName === 'string' ? item.fileName : '', timestamp };
+      }));
+      if (!cancelled) setMediaItems(resolved);
+    }).catch(cause => {
+      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Group media could not be loaded.');
+    }).finally(() => { if (!cancelled) setMediaLoading(false); });
+    return () => { cancelled = true; objectUrls.forEach(url => URL.revokeObjectURL(url)); };
+  }, [activeTab, chat.id]);
 
   useEffect(() => { void refresh(); }, [chat.id]);
 
@@ -160,6 +232,57 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     finally { setBusy(false); }
   };
 
+  const openQrCode = async () => {
+    setShowActionsMenu(false);
+    if (!inviteUrl && canAddMembers) {
+      setInviteBusy(true);
+      try {
+        const invite = await createGroupInviteLink(chat.id);
+        setInviteUrl(invite.inviteUrl);
+        setInviteExpiry(invite.expiresAt);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'The group QR code could not be prepared.');
+        return;
+      } finally {
+        setInviteBusy(false);
+      }
+    }
+    setShowQrCode(true);
+  };
+
+  const openPermissions = async () => {
+    setShowActionsMenu(false);
+    setPermissionsBusy(true);
+    setError('');
+    try {
+      const result = await getGroupChatPermissions(chat.id);
+      setGroupPermissions(result.permissions);
+      setCanEditInfo(isAdmin || result.permissions.editInfo === 'all');
+      setCanAddMembers(isAdmin || result.permissions.addMembers === 'all');
+      setShowPermissions(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Group permissions could not be loaded.');
+    } finally {
+      setPermissionsBusy(false);
+    }
+  };
+
+  const savePermissions = async () => {
+    setPermissionsBusy(true);
+    setError('');
+    try {
+      const result = await updateGroupChatPermissions(chat.id, groupPermissions);
+      setGroupPermissions(result.permissions);
+      setCanEditInfo(isAdmin || result.permissions.editInfo === 'all');
+      setCanAddMembers(isAdmin || result.permissions.addMembers === 'all');
+      setShowPermissions(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Group permissions could not be saved.');
+    } finally {
+      setPermissionsBusy(false);
+    }
+  };
+
   const saveDetails = () => void run(async () => {
     let groupPhotoUrl = details?.groupPhotoUrl || chat.groupPhotoUrl || '';
     if (groupPhotoFile) {
@@ -178,6 +301,58 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     setShowAddMembers(false);
   });
 
+  const exportGroupChat = async () => {
+    setShowActionsMenu(false);
+    setExporting(true);
+    setError('');
+    try {
+      const messages: Array<Record<string, unknown> & { id: string }> = [];
+      let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+      const pageSize = 500;
+      const maxMessages = 20000;
+      while (messages.length <= maxMessages) {
+        // Read one extra record as a sentinel so an archive with exactly 20,000
+        // messages succeeds while larger archives fail with a clear limit message.
+        const pageLimit = Math.min(pageSize, maxMessages + 1 - messages.length);
+        const base = query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'asc'), limit(pageLimit));
+        const pageQuery = cursor
+          ? query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'asc'), startAfter(cursor), limit(pageLimit))
+          : base;
+        const page = await getDocs(pageQuery);
+        page.docs.forEach(item => messages.push({ id: item.id, ...item.data() }));
+        if (page.size < pageLimit) break;
+        cursor = page.docs[page.docs.length - 1] || null;
+      }
+      if (messages.length > maxMessages) throw new Error('This chat has more than 20,000 messages. Please contact support for a complete archive.');
+      
+      const lines = messages.map(message => {
+        const rawTime = message.timestamp;
+        const date = rawTime && typeof rawTime === 'object' && 'toDate' in rawTime && typeof (rawTime as { toDate?: unknown }).toDate === 'function'
+          ? (rawTime as { toDate: () => Date }).toDate().toISOString()
+          : typeof rawTime === 'string' ? rawTime : '';
+        const sender = typeof message.senderName === 'string' ? message.senderName : typeof message.senderId === 'string' ? message.senderId : 'Unknown sender';
+        const body = typeof message.content === 'string' ? message.content : '';
+        const attachment = message.mediaType === 'image' ? '[Image attachment]' : message.mediaType === 'video' ? '[Video attachment]' : message.voiceAudioUrl ? '[Voice note]' : message.fileName ? '[File: ' + String(message.fileName).slice(0, 160) + ']' : '';
+        const safeBody = body.replace(/\r?\n/g, '\n');
+        return '[' + date + '] ' + sender + ': ' + [safeBody, attachment].filter(Boolean).join(' ');
+      });
+      const content = (messages.length ? lines.join('\n') : 'No messages in this conversation.') + '\n';
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = (details?.name || chat.partnerName || 'nexora-group').replace(/[^a-z0-9-_]+/gi, '-').slice(0, 60) + '-chat.txt';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Chat export could not be completed.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const removeMember = (memberId: string) => {
     if (!window.confirm('Remove this member from the group?')) return;
     void run(() => removeGroupMember(chat.id, memberId));
@@ -194,19 +369,31 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         <div className="absolute -right-12 -top-16 h-44 w-44 rounded-full bg-violet-500/10 blur-3xl" />
         <div className="relative flex items-center justify-between">
           <span className="flex items-center gap-2 text-xs font-semibold text-violet-200">{showAllMembers ? <><button type="button" onClick={() => setShowAllMembers(false)} className="mr-1 rounded-full p-2 hover:bg-white/10" aria-label="Back to group details"><ChevronLeft className="h-5 w-5" /></button><Users className="h-4 w-4" /> All members</> : <><Users className="h-4 w-4" /> Group details</>}</span>
-          <button type="button" onClick={onClose} className="rounded-full border border-white/10 bg-white/5 p-2 text-zinc-300 hover:bg-white/10" aria-label="Close group details"><X className="h-4 w-4" /></button>
+          <div className="relative flex items-center gap-2">
+            {!showAllMembers && (inviteUrl || canAddMembers) && <button type="button" onClick={() => void openQrCode()} className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-200 hover:bg-white/10" aria-label="Open group QR code"><QrCode className="h-4 w-4" /></button>}
+            {!showAllMembers && <button type="button" onClick={() => setShowActionsMenu(value => !value)} className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-200 hover:bg-white/10" aria-label="Group actions" aria-expanded={showActionsMenu}><MoreVertical className="h-4 w-4" /></button>}
+            {showActionsMenu && <div className="absolute right-10 top-12 z-30 w-64 overflow-hidden rounded-2xl border border-white/10 bg-[#111827] p-1.5 shadow-2xl">
+              {canEditInfo && <button type="button" onClick={() => { setEditing(true); setActiveTab('members'); setShowActionsMenu(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><Pencil className="h-4 w-4 text-violet-300" /> Edit group information</button>}
+              {canAddMembers && <button type="button" onClick={() => { setShowAddMembers(true); setActiveTab('members'); setShowActionsMenu(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><UserPlus className="h-4 w-4 text-violet-300" /> Add members</button>}
+              {isAdmin && <button type="button" onClick={() => void openPermissions()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><ShieldCheck className="h-4 w-4 text-violet-300" /> Group permissions</button>}
+              <button type="button" onClick={() => void exportGroupChat()} disabled={exporting} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06] disabled:opacity-50"><Download className="h-4 w-4 text-violet-300" /> {exporting ? 'Preparing export…' : 'Export chat'}</button>
+              {(inviteUrl || canAddMembers) && <button type="button" onClick={() => void openQrCode()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><QrCode className="h-4 w-4 text-violet-300" /> Group invite QR</button>}
+              {!isOwner && <button type="button" onClick={() => { setShowActionsMenu(false); exitGroup(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-300 hover:bg-rose-500/10"><LogOut className="h-4 w-4" /> Leave group</button>}
+            </div>}
+            <button type="button" onClick={onClose} className="rounded-full border border-white/10 bg-white/5 p-2 text-zinc-300 hover:bg-white/10" aria-label="Close group details"><X className="h-4 w-4" /></button>
+          </div>
         </div>
-        {!showAllMembers && <div className="relative mt-5 flex items-center gap-3">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-violet-200/20 bg-violet-500/15 text-xl font-black text-violet-100">
+        {!showAllMembers && !showQrCode && <div className="relative mt-5 flex flex-col items-center gap-2 text-center">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-violet-200/20 bg-violet-500/15 text-xl font-black text-violet-100">
             {(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar || chat.groupBanner) ? <img src={details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar || chat.groupBanner} alt="Group photo" className="h-full w-full object-cover" /> : (details?.name || chat.partnerName).trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()}
           </div>
-          <div className="min-w-0 flex-1">
-            <h2 id="group-details-title" className="truncate text-lg font-black text-white">{details?.name || chat.partnerName}</h2>
+          <div className="min-w-0 w-full">
+            <h2 id="group-details-title" className="truncate text-xl font-black text-white">{details?.name || chat.partnerName}</h2>
             <p className="mt-1 text-xs text-zinc-400">{details?.membersCount ?? chat.membersCount ?? details?.members.length ?? 0} members · {details?.adminIds.length ?? chat.adminsCount ?? 1} admins</p>
           </div>
-          {isAdmin && <button type="button" onClick={() => setEditing(value => !value)} className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-zinc-200 hover:border-violet-300/30" aria-label="Edit group information"><Pencil className="h-4 w-4" /></button>}
+
         </div>}
-        {editing && !showAllMembers && <div className="relative mt-4 space-y-2">
+        {editing && !showAllMembers && !showQrCode && <div className="relative mt-4 space-y-2">
           <input value={name} onChange={event => setName(event.target.value)} maxLength={80} aria-label="Group name" className="nx-field w-full px-3 py-2 text-sm" placeholder="Group name" />
           <textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={500} rows={2} aria-label="Group description" className="nx-field w-full px-3 py-2 text-xs" placeholder="Group description" />
           <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-zinc-300"><ImagePlus className="h-4 w-4 text-violet-300" />{groupPhotoFile ? groupPhotoFile.name : 'Choose group photo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="sr-only" onChange={event => setGroupPhotoFile(event.target.files?.[0] || null)} /></label>
@@ -215,25 +402,57 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {!showAllMembers && <section className="mb-4 rounded-2xl border border-violet-300/15 bg-violet-500/[0.045] p-3">
-          <div className="mb-2 flex items-center gap-2"><Link2 className="h-4 w-4 text-violet-300" /><div className="min-w-0 flex-1"><h3 className="text-sm font-bold text-white">Invite link</h3><p className="text-[10px] text-zinc-500">Share a link or let people scan the code to join.</p></div></div>
-          {inviteUrl ? <><div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-2"><span className="min-w-0 flex-1 truncate text-[11px] text-zinc-300">{inviteUrl}</span><button type="button" onClick={() => void navigator.clipboard.writeText(inviteUrl)} aria-label="Copy invite link" className="rounded-lg p-2 text-violet-200 hover:bg-white/10"><Copy className="h-4 w-4" /></button></div>
-            <div className="mt-3 flex flex-col items-center rounded-xl border border-white/10 bg-white p-3 text-center">
-              {inviteQrDataUrl ? <img src={inviteQrDataUrl} alt="Scan to join this NEXORA group" className="h-44 w-44 max-w-full object-contain" /> : <span className="flex h-44 w-44 items-center justify-center text-xs text-zinc-500">Preparing QR code…</span>}
-              <p className="mt-2 text-[11px] text-zinc-600">Scan to open this group invite. The code is generated on your device.</p>
-            </div>
-            <input ref={scanInputRef} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Choose a group invitation QR code" onChange={event => void scanInviteQr(event.target.files?.[0])} />
-            <button type="button" disabled={scanBusy} onClick={() => scanInputRef.current?.click()} className="mt-3 inline-flex items-center gap-2 rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-[11px] font-semibold text-violet-100 disabled:opacity-50"><Camera className="h-4 w-4" />{scanBusy ? 'Reading QR code…' : 'Scan a group invite QR'}</button>
-            <p className="mt-2 text-[10px] text-zinc-500">This link expires {inviteExpiry ? new Date(inviteExpiry).toLocaleDateString() : 'in 7 days'}.</p>
-            {isAdmin && <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { await revokeGroupInviteLinks(chat.id); setInviteUrl(''); setInviteExpiry(''); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not revoke invite link.'); } finally { setInviteBusy(false); } }} className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-300"><RefreshCw className="h-3.5 w-3.5" /> Revoke link</button>}
-          </> : isAdmin ? <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { const invite = await createGroupInviteLink(chat.id); setInviteUrl(invite.inviteUrl); setInviteExpiry(invite.expiresAt); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create invite link.'); } finally { setInviteBusy(false); } }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"><QrCode className="h-4 w-4" /> {inviteBusy ? 'Preparing invite…' : 'Create invite link'}</button> : <p className="rounded-xl bg-white/[0.04] px-3 py-2 text-[11px] text-zinc-400">The group owner or an admin has not created an invite link yet.</p>}
+        {showPermissions ? <section className="space-y-4">
+          <div className="flex items-center gap-3"><button type="button" onClick={() => { setShowPermissions(false); setActiveTab('members'); }} className="rounded-xl p-2 text-zinc-300 hover:bg-white/10" aria-label="Back to group information"><ChevronLeft className="h-4 w-4" /></button><div><h3 className="text-base font-bold text-white">Group permissions</h3><p className="text-xs text-zinc-500">Choose what members can do.</p></div></div>
+          <div className="space-y-3">
+            {permissionOptions.map(({ key, label, help }) => <div key={key} className="rounded-2xl border border-white/10 bg-white/[0.025] p-3"><p className="text-sm font-semibold text-white">{label}</p><p className="mt-1 text-[11px] text-zinc-500">{help}</p><div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={() => setGroupPermissions(current => ({ ...current, [key]: 'all' }))} className={groupPermissions[key] === 'all' ? 'rounded-xl bg-violet-600 px-3 py-2 text-xs font-semibold text-white' : 'rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-300'}>All members</button><button type="button" onClick={() => setGroupPermissions(current => ({ ...current, [key]: 'admins' }))} className={groupPermissions[key] === 'admins' ? 'rounded-xl bg-violet-600 px-3 py-2 text-xs font-semibold text-white' : 'rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-300'}>Admins only</button></div></div>)}
+          </div>
+          <button type="button" onClick={() => void savePermissions()} disabled={permissionsBusy} className="w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{permissionsBusy ? 'Saving…' : 'Save permissions'}</button>
+        </section> : <>
+
+        {activeTab === 'members' && !showAllMembers && !showQrCode && <section className="mb-4 grid grid-cols-3 gap-2">
+          <button type="button" onClick={() => { const target = document.querySelector('[data-group-member-search]') as HTMLInputElement | null; target?.focus(); }} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08]"><Search className="h-5 w-5" />Search</button>
+          <button type="button" onClick={() => { if (inviteUrl && typeof navigator.share === 'function') void navigator.share({ title: details?.name || chat.partnerName, url: inviteUrl }).catch(() => undefined); else if (inviteUrl) void navigator.clipboard.writeText(inviteUrl); }} disabled={!inviteUrl} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-40"><Share2 className="h-5 w-5" />Share</button>
+          <button type="button" onClick={() => void setInboxChatPreference(currentUserId, chat.id, { muted: !isMuted }).then(() => setIsMuted(!isMuted)).catch(cause => setError(cause instanceof Error ? cause.message : 'Mute setting could not be updated.'))} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08]">{isMuted ? <BellOff className="h-5 w-5" /> : <Bell className="h-5 w-5" />}{isMuted ? 'Unmute' : 'Mute'}</button>
         </section>}
-        {!showAllMembers && details?.description && !editing && <p className="mb-4 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5 text-xs leading-relaxed text-zinc-300">{details.description}</p>}
-        <div className="mb-3 flex items-center justify-between gap-3">
+        {!showAllMembers && !showQrCode && <nav className="mb-4 grid grid-cols-3 border-b border-white/10" aria-label="Group information sections">
+          {(['members', 'media', 'settings'] as const).map(tab => <button key={tab} type="button" onClick={() => { setActiveTab(tab); if (tab === 'settings' && isAdmin) void openPermissions(); }} className={activeTab === tab ? 'border-b-2 border-white px-2 py-3 text-xs font-bold capitalize text-white' : 'border-b-2 border-transparent px-2 py-3 text-xs font-semibold capitalize text-zinc-500 hover:text-zinc-200'}>{tab}</button>)}
+        </nav>}
+        {activeTab === 'media' && !showAllMembers && !showQrCode && <section className="space-y-3">
+          <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-white">Shared media and files</h3><span className="text-[10px] text-zinc-500">Recent 100 messages</span></div>
+          {mediaLoading ? <div className="py-10 text-center text-xs text-zinc-400"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />Loading shared media…</div> : mediaItems.length ? <div className="grid grid-cols-3 gap-2">
+            {mediaItems.map(item => <div key={item.id} className="relative aspect-square overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]">
+              {item.url && item.type === 'image' ? <img src={item.url} alt={item.fileName || 'Shared group image'} loading="lazy" className="h-full w-full object-cover" /> : item.url && item.type === 'video' ? <video src={item.url} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-zinc-400">{item.type === 'video' ? <Play className="h-6 w-6" /> : <FileText className="h-6 w-6" />}<span className="line-clamp-2 text-[10px]">{item.fileName || (item.type === 'voice' ? 'Voice note' : 'Shared file')}</span></div>}
+            </div>)}
+          </div> : <p className="rounded-xl border border-white/10 px-4 py-8 text-center text-xs text-zinc-500">No shared media yet.</p>}
+        </section>}
+        {activeTab === 'settings' && !isAdmin && !showAllMembers && !showQrCode && !showPermissions && <section className="space-y-3">
+          <h3 className="text-sm font-bold text-white">Your group settings</h3>
+          <button type="button" onClick={() => void setInboxChatPreference(currentUserId, chat.id, { muted: !isMuted }).then(() => setIsMuted(!isMuted)).catch(cause => setError(cause instanceof Error ? cause.message : 'Mute setting could not be updated.'))} className="flex w-full items-center justify-between rounded-xl border border-white/10 px-3 py-3 text-sm text-zinc-200">{isMuted ? 'Unmute notifications' : 'Mute notifications'}<span className="text-xs text-violet-300">{isMuted ? 'Muted' : 'On'}</span></button>
+          <button type="button" onClick={exitGroup} className="flex w-full items-center justify-between rounded-xl border border-rose-400/15 px-3 py-3 text-sm text-rose-300">Leave group<LogOut className="h-4 w-4" /></button>
+        </section>}
+        {showQrCode && <section className="flex min-h-[55vh] flex-col items-center justify-center gap-4 text-center">
+          <button type="button" onClick={() => setShowQrCode(false)} className="self-start inline-flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-zinc-300 hover:bg-white/[0.06]"><ChevronLeft className="h-4 w-4" /> Back to group information</button>
+          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-white/5">{(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar) ? <img src={details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar} alt="" className="h-full w-full object-cover" /> : <Users className="h-7 w-7 text-violet-200" />}</div>
+          <h3 className="text-lg font-bold text-white">{details?.name || chat.partnerName}</h3>
+          <p className="text-xs text-zinc-400">Scan this code to join the group</p>
+          {inviteExpiry && <p className="text-[10px] text-zinc-500">Invite expires {new Date(inviteExpiry).toLocaleDateString()}</p>}
+          {inviteUrl ? <div className="rounded-2xl bg-white p-4">{inviteQrDataUrl ? <img src={inviteQrDataUrl} alt="Group invitation QR code" className="h-56 w-56 max-w-full object-contain" /> : <div className="flex h-56 w-56 items-center justify-center text-xs text-zinc-500">Preparing QR code…</div>}</div> : <p className="rounded-xl border border-white/10 px-4 py-6 text-xs text-zinc-400">There is no active group invitation link yet.</p>}
+          {inviteUrl && <div className="flex flex-wrap items-center justify-center gap-2"><button type="button" onClick={() => void navigator.clipboard.writeText(inviteUrl)} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white"><Copy className="h-4 w-4" /> Copy group link</button><button type="button" onClick={() => scanInputRef.current?.click()} disabled={scanBusy} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-200"><Camera className="h-4 w-4" /> {scanBusy ? "Scanning…" : "Scan QR"}</button></div>}
+          {inviteUrl && <input ref={scanInputRef} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Choose a group invitation QR code" onChange={event => void scanInviteQr(event.target.files?.[0])} />}
+          {!inviteUrl && canAddMembers && <button type="button" disabled={inviteBusy} onClick={() => void openQrCode()} className="rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white">{inviteBusy ? "Preparing…" : "Create invite link"}</button>}
+          {isAdmin && <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { await revokeGroupInviteLinks(chat.id); setInviteUrl(''); setInviteExpiry(''); setShowQrCode(false); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not revoke invite link.'); } finally { setInviteBusy(false); } }} className="text-xs font-semibold text-rose-300">Reset invite link</button>}
+        </section>}
+        {activeTab === 'members' && !showAllMembers && !showQrCode && !inviteUrl && canAddMembers && <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { const invite = await createGroupInviteLink(chat.id); setInviteUrl(invite.inviteUrl); setInviteExpiry(invite.expiresAt); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create invite link.'); } finally { setInviteBusy(false); } }} className="mb-4 flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-4 py-3 text-sm font-semibold text-zinc-200"><span className="flex items-center gap-3"><Link2 className="h-4 w-4 text-violet-300" /> Create group invite link</span><ChevronRight className="h-4 w-4 text-zinc-500" /></button>}
+        {activeTab === 'members' && !showQrCode && <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.025] px-3 py-3">
+          <p className="min-w-0 text-xs leading-relaxed text-zinc-300">{details?.description || 'No group description yet.'}</p>
+          {canEditInfo && <button type="button" onClick={() => setEditing(true)} className="shrink-0 pl-2 text-xs font-semibold text-violet-300">{details?.description ? 'Edit' : 'Add description'}</button>}
+        </div>}
+        {activeTab === 'members' && !showQrCode && <div className="mb-3 flex items-center justify-between gap-3">
           <div><h3 className="text-sm font-bold text-white">{showAllMembers ? "All members" : "Members"}</h3><p className="text-[10px] text-zinc-500">Showing {details?.members.length || 0} of {details?.membersCount ?? details?.members.length ?? 0} members</p></div>
-          {!showAllMembers && isAdmin && <button type="button" onClick={() => setShowAddMembers(value => !value)} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-[11px] font-semibold text-violet-200"><UserPlus className="h-3.5 w-3.5" /> Add people</button>}
-        </div>
-        {!showAllMembers && showAddMembers && isAdmin && <div className="mb-4 rounded-2xl border border-violet-300/15 bg-violet-500/[0.05] p-3">
+          {!showAllMembers && canAddMembers && <button type="button" onClick={() => setShowAddMembers(value => !value)} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-[11px] font-semibold text-violet-200"><UserPlus className="h-3.5 w-3.5" /> Add people</button>}
+        </div>}
+        {activeTab === 'members' && !showAllMembers && showAddMembers && canAddMembers && <div className="mb-4 rounded-2xl border border-violet-300/15 bg-violet-500/[0.05] p-3">
           <div className="relative mb-2"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" /><input value={search} onChange={event => setSearch(event.target.value)} className="nx-field w-full py-2 pl-9 pr-3 text-xs" placeholder="Find people to add" /></div>
           <div className="max-h-36 space-y-1 overflow-y-auto">
             {candidates.map(user => <button type="button" key={user.id} onClick={() => setSelected(old => old.includes(user.id) ? old.filter(id => id !== user.id) : old.length < 100 ? [...old, user.id] : old)} className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-white/5">
@@ -245,9 +464,9 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           </div>
           <div className="mt-2 flex items-center justify-between"><span className="text-[10px] text-zinc-400">{selected.length}/100 selected</span><button type="button" disabled={busy || !selected.length} onClick={addSelected} className="rounded-lg bg-violet-600 px-3 py-2 text-[11px] font-bold text-white disabled:opacity-40">Add to group</button></div>
         </div>}
-        {!loading && (details?.members.length || 0) > 0 && <div className="relative mb-2"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" /><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} className="nx-field w-full py-2 pl-9 pr-3 text-xs" placeholder="Search all group members" aria-label="Search all group members" /></div>}
-        {searchingMembers && <p className="py-2 text-center text-[10px] text-violet-200">Searching all members…</p>}
-        {loading ? <div className="flex items-center justify-center gap-2 py-10 text-xs text-zinc-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading members…</div> : <div className="space-y-1">
+        {activeTab === 'members' && !showQrCode && !loading && (details?.members.length || 0) > 0 && <div className="relative mb-2"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" /><input value={memberSearch} onChange={event => setMemberSearch(event.target.value)} data-group-member-search className="nx-field w-full py-2 pl-9 pr-3 text-xs" placeholder="Search all group members" aria-label="Search all group members" /></div>}
+        {activeTab === 'members' && !showQrCode && searchingMembers && <p className="py-2 text-center text-[10px] text-violet-200">Searching all members…</p>}
+        {activeTab === 'members' && !showQrCode && (loading ? <div className="flex items-center justify-center gap-2 py-10 text-xs text-zinc-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading members…</div> : <div className="space-y-1">
           {visibleMembers.map(member => <div key={member.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.035]">
             <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/10 bg-gradient-to-br from-violet-500/25 to-slate-700/60 text-[11px] font-bold text-white"><span className="flex h-full w-full items-center justify-center">{member.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "N"}</span>{member.avatar && <img src={member.avatar} alt={member.name + " profile picture"} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover" />}</div>
             <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><button type="button" onClick={() => { onClose(); onViewProfile?.(member.id); }} className="truncate text-left text-xs font-semibold text-white hover:text-violet-200 focus-visible:outline-none focus-visible:underline">{member.name}</button>{member.isOwner && <Crown className="h-3 w-3 text-amber-300" />}{member.isAdmin && !member.isOwner && <ShieldCheck className="h-3 w-3 text-violet-300" />}{member.id === currentUserId && <span className="text-[9px] text-zinc-500">(you)</span>}</div><span className="text-[10px] text-zinc-500">@{member.username}</span></div>
@@ -256,12 +475,13 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
               {(!member.isAdmin || isOwner) && <button type="button" disabled={busy} onClick={() => removeMember(member.id)} className="rounded-lg p-2 text-zinc-500 hover:bg-rose-500/10 hover:text-rose-300" title="Remove member" aria-label="Remove group member"><UserMinus className="h-4 w-4" /></button>}
             </div>}
           </div>)}
-        </div>}
-        {!showAllMembers && (details?.membersCount || 0) > (details?.members.length || 0) && <button type="button" onClick={() => setShowAllMembers(true)} className="mt-3 w-full rounded-xl border border-violet-300/15 bg-violet-500/[0.07] px-3 py-3 text-xs font-semibold text-violet-100 hover:bg-violet-500/[0.12]">View all {details?.membersCount || ''} members <span className="ml-1 text-violet-300">→</span></button>}
-        {showAllMembers && nextMemberCursor !== null && <button type="button" onClick={loadMoreMembers} disabled={loadingMoreMembers} className="mt-3 w-full rounded-xl border border-violet-300/15 bg-violet-500/[0.07] px-3 py-3 text-xs font-semibold text-violet-100 disabled:opacity-50">{loadingMoreMembers ? 'Loading…' : `Load next 15 · ${Math.max(0, (details?.membersCount || 0) - (details?.members.length || 0))} remaining`}</button>}
+        </div>)}
+        {activeTab === 'members' && !showQrCode && !showAllMembers && (details?.membersCount || 0) > (details?.members.length || 0) && <button type="button" onClick={() => setShowAllMembers(true)} className="mt-3 w-full rounded-xl border border-violet-300/15 bg-violet-500/[0.07] px-3 py-3 text-xs font-semibold text-violet-100 hover:bg-violet-500/[0.12]">View all {details?.membersCount || ''} members <span className="ml-1 text-violet-300">→</span></button>}
+        {activeTab === 'members' && !showQrCode && showAllMembers && nextMemberCursor !== null && <button type="button" onClick={loadMoreMembers} disabled={loadingMoreMembers} className="mt-3 w-full rounded-xl border border-violet-300/15 bg-violet-500/[0.07] px-3 py-3 text-xs font-semibold text-violet-100 disabled:opacity-50">{loadingMoreMembers ? 'Loading…' : `Load next 15 · ${Math.max(0, (details?.membersCount || 0) - (details?.members.length || 0))} remaining`}</button>}
+        </>}
         {error && <p role="alert" className="mt-3 rounded-xl border border-rose-400/15 bg-rose-500/[0.06] p-3 text-xs text-rose-200">{error}</p>}
       </div>
-      {!showAllMembers && <footer className="flex items-center justify-between border-t border-white/10 bg-black/20 px-4 py-3">
+      {!showAllMembers && !showQrCode && <footer className="flex items-center justify-between border-t border-white/10 bg-black/20 px-4 py-3">
         <span className="text-[10px] text-zinc-500">{isOwner ? 'You own this group' : isAdmin ? 'Group administrator' : 'Group member'}</span>
         {!isOwner && <button type="button" disabled={busy} onClick={exitGroup} className="inline-flex items-center gap-2 rounded-xl border border-rose-400/15 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/10 disabled:opacity-50"><LogOut className="h-3.5 w-3.5" /> Leave group</button>}
       </footer>}

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,150}$/;
-const MAX_GROUP_MEMBERS = 50;
+const MAX_INITIAL_INVITES = 100;
 
 function text(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -18,8 +18,8 @@ export async function createGroupChat(
   const name = text(rawName, 80);
   const description = text(rawDescription, 500);
   if (!ownerUid || !name || name.length < 2 || !Array.isArray(rawParticipantIds)
-    || rawParticipantIds.length < 2 || rawParticipantIds.length >= MAX_GROUP_MEMBERS) {
-    throw new Error('A group needs a name and between 2 and 49 invited members.');
+    || rawParticipantIds.length < 2 || rawParticipantIds.length > MAX_INITIAL_INVITES) {
+    throw new Error('A group needs a name and between 2 and 100 invited members.');
   }
   const participantIds = rawParticipantIds;
   if (participantIds.some((id: unknown) => typeof id !== 'string' || !ID_PATTERN.test(id) || id === ownerUid)
@@ -81,7 +81,7 @@ export async function createGroupChat(
   const ownerAvatar = text(ownerSnapshot.get('avatar'), 2000);
   const participants = [ownerUid, ...participantIds];
   const chat = {
-    id: chatId, participants, isGroup: true, isBroadcast: false,
+    id: chatId, participants: [ownerUid], membershipSchemaVersion: 2, isGroup: true, isBroadcast: false,
     ownerId: ownerUid, creatorId: ownerUid, partnerId: 'group-' + chatId,
     partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '',
     partnerBio: description, groupDescription: description, groupCategory: 'General',
@@ -92,7 +92,17 @@ export async function createGroupChat(
   };
 
   const batch = db.batch();
-  batch.create(db.collection('chats').doc(chatId), chat);
+  const chatRef = db.collection('chats').doc(chatId);
+  batch.create(chatRef, chat);
+  participants.forEach((memberId, index) => {
+    const role = memberId === ownerUid ? 'owner' : 'member';
+    batch.create(chatRef.collection('members').doc(memberId), {
+      userId: memberId, role, joinedAt: now, sortKey: now.getTime() + index,
+    });
+    batch.create(db.collection('users').doc(memberId).collection('groupMemberships').doc(chatId), {
+      chatId, role, updatedAt: now,
+    });
+  });
   for (const memberId of participantIds) {
     batch.create(db.collection('users').doc(memberId).collection('notifications').doc('group_' + chatId), {
       id: 'group_' + chatId, userId: memberId, type: 'message', category: 'messages',

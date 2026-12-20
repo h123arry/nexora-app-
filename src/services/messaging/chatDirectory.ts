@@ -16,11 +16,11 @@ function timestampText(value: unknown): string {
   return '';
 }
 
-export function mapInboxChatRecord(id: string, raw: Record<string, unknown>, uid: string, creators: User[]): Chat | null {
+export function mapInboxChatRecord(id: string, raw: Record<string, unknown>, uid: string, creators: User[], membershipVerified = false): Chat | null {
   const participants = Array.isArray(raw.participants)
     ? raw.participants.filter((item): item is string => typeof item === 'string' && item.length > 0)
     : [];
-  if (!participants.includes(uid)) return null;
+  if (!membershipVerified && !participants.includes(uid)) return null;
 
   const storedPartnerId = asText(raw.partnerId);
   const partnerId = storedPartnerId && storedPartnerId !== uid

@@ -35,9 +35,14 @@ service cloud.firestore {
           || request.auth.token.get('role', '') in ['moderator', 'senior_moderator', 'admin', 'founder']);
     }
     function chatMember(chatId) {
+      let chatPath = /databases/$(database)/documents/chats/$(chatId);
+      let memberPath = /databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid);
+      let rawParticipants = get(chatPath).data.get('participants', []);
+      let participants = rawParticipants is list ? rawParticipants : [];
       return signedIn()
-        && exists(/databases/$(database)/documents/chats/$(chatId))
-        && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        && exists(chatPath)
+        && (exists(memberPath)
+          || participants.hasAny([request.auth.uid]));
     }
     function recipientAllowsDirectMessage(recipientId) {
       let recipientSettingsPath = /databases/$(database)/documents/users/$(recipientId)/settings/preferences;
@@ -49,9 +54,11 @@ service cloud.firestore {
         && !(recipientId in senderSettings.get('messaging', {}).get('blockedUserIds', []));
     }
     function recipientAllowsMessage(chatId) {
-      let participants = get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
-      let recipientId = participants[0] == request.auth.uid ? participants[1] : participants[0];
-      return participants.size() != 2 || recipientAllowsDirectMessage(recipientId);
+      let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
+      let participants = chat.get('participants', []);
+      return chat.get('isGroup', false) == true
+        || participants.size() != 2
+        || recipientAllowsDirectMessage(participants[0] == request.auth.uid ? participants[1] : participants[0]);
     }
     function chatAllowsMessageRequest(chatId, messageId) {
       let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
@@ -435,7 +442,7 @@ service cloud.firestore {
         allow create, update: if owner(userId)
           && chatId.size() > 0 && chatId.size() <= 150
           && exists(/databases/$(database)/documents/chats/$(chatId))
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && chatMember(chatId)
           && request.resource.data.keys().hasOnly(['chatId', 'pinned', 'archived', 'muted', 'updatedAt'])
           && request.resource.data.chatId == chatId
           && request.resource.data.pinned is bool
@@ -443,6 +450,12 @@ service cloud.firestore {
           && (!('muted' in request.resource.data) || request.resource.data.muted is bool)
           && request.resource.data.updatedAt == request.time;
         allow delete: if owner(userId);
+      }
+
+      // Server-maintained index for discovering groups without a giant participants array.
+      match /groupMemberships/{chatId} {
+        allow get, list: if owner(userId);
+        allow create, update, delete: if false;
       }
 
       match /memoryEvents/{eventId} { allow read, write: if owner(userId); }
@@ -1009,6 +1022,12 @@ service cloud.firestore {
     match /liveSessions/{sessionId} {
       allow get, list: if signedIn() && (resource.data.status == 'live' || resource.data.hostId == request.auth.uid);
       allow create, update, delete: if false;
+      // Membership subcollection is the scalable source of truth. Each member may read only their own membership row.
+      match /members/{memberId} {
+        allow get, list: if signedIn() && (memberId == request.auth.uid || resource.data.get('userId', '') == request.auth.uid);
+        allow create, update, delete: if false;
+      }
+
       match /messages/{messageId} {
         allow get, list: if signedIn()
           && exists(/databases/$(database)/documents/liveSessions/$(sessionId))
@@ -1533,14 +1552,24 @@ service cloud.firestore {
     match /groupInvites/{inviteId} { allow read, write: if false; }
 
     match /chats/{chatId} {
-      allow get, list: if signedIn() && request.auth.uid in resource.data.participants;
+      function groupAllowsMessage() {
+        let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
+        let permissions = chat.get('groupPermissions', {});
+        return chat.get('isGroup', false) != true
+          || permissions.get('sendMessages', 'all') != 'admins'
+          || request.auth.uid == chat.get('ownerId', '')
+          || chat.get('admins', []).hasAny([request.auth.uid]);
+      }
+      allow get: if chatMember(chatId);
+      // Direct chats retain their participant-array query; groups are discovered through the per-user index.
+      allow list: if signedIn() && request.auth.uid in resource.data.participants;
       // Clients may open direct conversations only. Group membership is created
       // by the trusted callable after validating every invited account's privacy.
       // Direct chats and message requests are created by the authenticated Render API,
       // which checks both users' current privacy and block preferences atomically.
       allow create: if false;
       allow update: if signedIn()
-        && request.auth.uid in resource.data.participants
+        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || chatMember(chatId))
         && request.resource.data.participants == resource.data.participants
         && recipientAllowsMessage(chatId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastTimestamp', 'unreadCount', 'updatedAt'])
@@ -1551,12 +1580,13 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['unreadCount'])
           || (request.resource.data.unreadCount is int && request.resource.data.unreadCount >= 0 && request.resource.data.unreadCount <= 10000));
       allow delete: if signedIn()
-        && request.auth.uid in resource.data.participants
+        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || chatMember(chatId))
         && (resource.data.get('isGroup', false) != true || resource.data.get('ownerId', '') == request.auth.uid);
 
       match /messages/{messageId} {
         allow get, list: if chatMember(chatId);
         allow create: if chatMember(chatId)
+          && groupAllowsMessage()
           && accountMayMessage()
           && recipientAllowsMessage(chatId)
           && chatAllowsMessageRequest(chatId, messageId)
