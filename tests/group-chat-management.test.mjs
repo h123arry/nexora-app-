@@ -317,3 +317,13 @@ test('private group attachment downloads authorize members through the membershi
   assert.match(mediaRoute, /isChatMember\(chatId, uid/);
   assert.doesNotMatch(mediaRoute, /chat\.get\('participants'\).*includes\(uid\)/);
 });
+
+
+test('manual message activity delivery streams schema-v2 group members in bounded pages', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/message-notification'"), server.indexOf('app.use(\'/api/social/post-view\''));
+  assert.match(route, /if \(isGroup && chatData\.membershipSchemaVersion === 2\)/);
+  assert.match(route, /while \(true\)[\s\S]*?orderBy\('sortKey'\)\.limit\(400\)/);
+  assert.match(route, /await deliverChunk\(memberPage\.docs\.map\(member => member\.id\)\)/);
+  assert.match(route, /await deliverChunk\(recipients\)/);
+});
