@@ -10,7 +10,7 @@ test('group management endpoints are authenticated and participant-scoped', asyn
   assert.ok(start >= 0 && end > start);
   assert.match(server, /app\.use\('\/api\/chat\/group-action', requireFirebaseUser, groupActionHttpLimiter\)/);
   assert.match(route, /chatSnap\.get\('isGroup'\) !== true/);
-  assert.match(route, /!participants\.includes\(uid\)/);
+  assert.match(route, /isChatMember\(chatId, uid/);
   assert.match(route, /if \(!isAdmin && action !== 'leave' &&/);
   assert.match(route, /ownerId !== uid/);
 });
@@ -21,7 +21,8 @@ test('group administration protects ownership and validates member invitations',
   assert.match(route, /action === 'add-members'/);
   assert.match(route, /group_member_restricted/);
   assert.match(route, /group_member_privacy/);
-  assert.match(route, /merged\.length > 1024/);
+  assert.match(route, /membershipSchemaVersion: 2/);
+  assert.match(route, /collection\('members'\)/);
   assert.match(route, /targetId === ownerId/);
   assert.match(route, /if \(ownerId !== uid\).*group_owner_required/s);
   assert.match(route, /rawIds.length > 100/);
@@ -117,7 +118,7 @@ test('group member search is authenticated and searches the complete server-side
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(server, /'members-search'/);
   assert.match(server, /action === 'members-search'/);
-  assert.match(server, /for \(let offset = 0; offset < participants\.length/);
+  assert.match(server, /chatRef\.collection\('members'\)\.orderBy\('sortKey'\)/);
   assert.match(server, /serverDb\.getAll\(\.\.\.ids\.map/);
   const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
   assert.match(service, /searchGroupChatMembers/);
@@ -248,4 +249,19 @@ test('group information uses progressive actions, a dedicated QR view and a real
   assert.match(modal, /anchor\.download/);
   assert.match(modal, /watchInboxPreferences/);
   assert.match(modal, /setInboxChatPreference/);
+});
+test('large group membership uses per-member records and a per-user inbox index instead of the participants array', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /async function ensureGroupMembershipDirectory/);
+  assert.match(server, /membershipSchemaVersion: 2/);
+  assert.match(server, /collection\('groupMemberships'\)/);
+  assert.match(server, /participants: \[String\(chatData\.ownerId/);
+  const directory = await readFile(new URL('../src/services/firebase/chatDirectoryService.ts', import.meta.url), 'utf8');
+  assert.match(directory, /collection\(db, 'users', uid, 'groupMemberships'\)/);
+  assert.match(directory, /mapInboxChatRecord\(chatDoc\.id,[\s\S]*?true\)/);
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /match \/groupMemberships\/{chatId}/);
+  assert.match(rules, /exists\(memberPath\)/);
+  const delivery = await readFile(new URL('../functions/src/messageNotificationDelivery.ts', import.meta.url), 'utf8');
+  assert.match(delivery, /chatRef\.collection\('members'\)/);
 });
