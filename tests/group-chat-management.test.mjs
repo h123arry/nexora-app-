@@ -46,7 +46,7 @@ test('group administrator changes remain owner-controlled and protect owner memb
   assert.match(route, /if \(ownerId !== uid\) return res\.status\(403\).*group_owner_required/s);
   assert.match(route, /targetId === ownerId/);
   assert.match(route, /latestAdmins\.includes\(targetId\) && latestOwner !== uid/);
-  assert.match(route, /if \(!isAdmin && action !== 'leave'\)/);
+  assert.match(route, /if \(!isAdmin && action !== 'leave' &&/);
 });
 
 test('group details modal exposes member, role, group information and leave controls', async () => {
@@ -182,7 +182,7 @@ test('ordinary group members can retrieve the active invite link while only admi
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   const getInvite = server.indexOf("if (action === 'get-invite')");
   const createInvite = server.indexOf("if (action === 'create-invite')");
-  const adminGate = server.indexOf("if (!isAdmin && action !== 'leave')");
+  const adminGate = server.indexOf("if (!isAdmin && action !== 'leave' &&");
   assert.ok(getInvite >= 0 && createInvite > getInvite && adminGate > createInvite);
   assert.match(server, /action === 'get-invite'[\s\S]*?activeInvite\.get\('token'\)/);
   assert.match(server, /if \(!isAdmin && permissions\.addMembers !== 'all'\)[\s\S]*?Only group admins can create invite links/);
