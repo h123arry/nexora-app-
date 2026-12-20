@@ -1261,7 +1261,15 @@ app.post('/api/chat/group-action', async (req, res) => {
         const nextAdmins = latestAdmins.filter(id => id !== targetId);
         const currentCount = Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1));
         const nextCount = Math.max(0, currentCount - 1);
-        transaction.update(chatRef, { participants: nextParticipants, membershipSchemaVersion: 2, membersCount: nextCount, admins: nextAdmins, adminsCount: nextAdmins.length, updatedAt: FieldValue.serverTimestamp() });
+        transaction.update(chatRef, {
+          participants: nextParticipants,
+          membershipSchemaVersion: 2,
+          membersCount: nextCount,
+          admins: nextAdmins,
+          adminsCount: nextAdmins.length,
+          [`unreadCounts.${targetId}`]: FieldValue.delete(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
         transaction.delete(targetRef);
         transaction.delete(serverDb.collection('users').doc(targetId).collection('groupMemberships').doc(chatId));
         return nextCount;
