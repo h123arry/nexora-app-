@@ -310,17 +310,21 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
       let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
       const pageSize = 500;
       const maxMessages = 20000;
-      while (messages.length < maxMessages) {
-        const base = query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'asc'), limit(pageSize));
+      while (messages.length <= maxMessages) {
+        // Read one extra record as a sentinel so an archive with exactly 20,000
+        // messages succeeds while larger archives fail with a clear limit message.
+        const pageLimit = Math.min(pageSize, maxMessages + 1 - messages.length);
+        const base = query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'asc'), limit(pageLimit));
         const pageQuery = cursor
-          ? query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'asc'), startAfter(cursor), limit(pageSize))
+          ? query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'asc'), startAfter(cursor), limit(pageLimit))
           : base;
         const page = await getDocs(pageQuery);
         page.docs.forEach(item => messages.push({ id: item.id, ...item.data() }));
-        if (page.size < pageSize) break;
+        if (page.size < pageLimit) break;
         cursor = page.docs[page.docs.length - 1] || null;
       }
-      if (messages.length >= maxMessages) throw new Error('This chat has more than 20,000 messages. Please contact support for a complete archive.');
+      if (messages.length > maxMessages) throw new Error('This chat has more than 20,000 messages. Please contact support for a complete archive.');
+      
       const lines = messages.map(message => {
         const rawTime = message.timestamp;
         const date = rawTime && typeof rawTime === 'object' && 'toDate' in rawTime && typeof (rawTime as { toDate?: unknown }).toDate === 'function'
@@ -341,7 +345,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chat export could not be completed.');
     } finally {
