@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, ChevronLeft, Camera, MoreVertical, Share2, ChevronRight, Bell, BellOff } from 'lucide-react';
+import { collection, getDocs, limit, orderBy, query, startAfter, type DocumentData, type QueryDocumentSnapshot } from 'firebase/firestore';
+import { db } from '../services/firebase/config';
+import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, ChevronLeft, Camera, MoreVertical, Share2, ChevronRight, Bell, BellOff, Download } from 'lucide-react';
 import type { Chat, User } from '../types';
 import qrcode from '../vendor/qrcode.js';
 import { uploadMediaFile } from '../services/firebase/storageService';
@@ -49,6 +51,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [permissionsBusy, setPermissionsBusy] = useState(false);
   const [groupPermissions, setGroupPermissions] = useState<GroupChatPermissions>({ editInfo: 'admins', addMembers: 'admins', sendMessages: 'all', approveMembers: false });
   const [isMuted, setIsMuted] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
@@ -239,6 +242,54 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     setShowAddMembers(false);
   });
 
+  const exportGroupChat = async () => {
+    setShowActionsMenu(false);
+    setExporting(true);
+    setError('');
+    try {
+      const messages: Array<Record<string, unknown> & { id: string }> = [];
+      let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+      const pageSize = 500;
+      const maxMessages = 20000;
+      while (messages.length < maxMessages) {
+        const base = query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'asc'), limit(pageSize));
+        const pageQuery = cursor
+          ? query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'asc'), startAfter(cursor), limit(pageSize))
+          : base;
+        const page = await getDocs(pageQuery);
+        page.docs.forEach(item => messages.push({ id: item.id, ...item.data() }));
+        if (page.size < pageSize) break;
+        cursor = page.docs[page.docs.length - 1] || null;
+      }
+      if (messages.length >= maxMessages) throw new Error('This chat has more than 20,000 messages. Please contact support for a complete archive.');
+      const lines = messages.map(message => {
+        const rawTime = message.timestamp;
+        const date = rawTime && typeof rawTime === 'object' && 'toDate' in rawTime && typeof (rawTime as { toDate?: unknown }).toDate === 'function'
+          ? (rawTime as { toDate: () => Date }).toDate().toISOString()
+          : typeof rawTime === 'string' ? rawTime : '';
+        const sender = typeof message.senderName === 'string' ? message.senderName : typeof message.senderId === 'string' ? message.senderId : 'Unknown sender';
+        const body = typeof message.content === 'string' ? message.content : '';
+        const attachment = message.mediaType === 'image' ? '[Image attachment]' : message.mediaType === 'video' ? '[Video attachment]' : message.voiceAudioUrl ? '[Voice note]' : message.fileName ? '[File: ' + String(message.fileName).slice(0, 160) + ']' : '';
+        const safeBody = body.replace(/\r?\n/g, '\n');
+        return '[' + date + '] ' + sender + ': ' + [safeBody, attachment].filter(Boolean).join(' ');
+      });
+      const content = (messages.length ? lines.join('\n') : 'No messages in this conversation.') + '\n';
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = (details?.name || chat.partnerName || 'nexora-group').replace(/[^a-z0-9-_]+/gi, '-').slice(0, 60) + '-chat.txt';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Chat export could not be completed.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const removeMember = (memberId: string) => {
     if (!window.confirm('Remove this member from the group?')) return;
     void run(() => removeGroupMember(chat.id, memberId));
@@ -272,6 +323,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
               {isAdmin && <><button type="button" onClick={() => { setEditing(true); setShowActionsMenu(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><Pencil className="h-4 w-4 text-violet-300" /> Edit group information</button>
               <button type="button" onClick={() => { setShowAddMembers(true); setShowActionsMenu(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><UserPlus className="h-4 w-4 text-violet-300" /> Add members</button>
               <button type="button" onClick={() => void openPermissions()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><ShieldCheck className="h-4 w-4 text-violet-300" /> Group permissions</button></>}
+              <button type="button" onClick={() => void exportGroupChat()} disabled={exporting} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06] disabled:opacity-50"><Download className="h-4 w-4 text-violet-300" /> {exporting ? 'Preparing export…' : 'Export chat'}</button>
               <button type="button" onClick={() => void openQrCode()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06] disabled:opacity-40"><QrCode className="h-4 w-4 text-violet-300" /> Group invite QR</button>
               {!isOwner && <button type="button" onClick={() => { setShowActionsMenu(false); exitGroup(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-300 hover:bg-rose-500/10"><LogOut className="h-4 w-4" /> Leave group</button>}
             </div>}
