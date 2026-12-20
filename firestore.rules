@@ -37,7 +37,7 @@ service cloud.firestore {
     function chatMember(chatId) {
       let chatPath = /databases/$(database)/documents/chats/$(chatId);
       let memberPath = /databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid);
-      let participants = get(chatPath).data.participants;
+      let participants = get(chatPath).data.get('participants', []);
       return signedIn()
         && exists(chatPath)
         && (exists(memberPath)
@@ -1562,8 +1562,8 @@ service cloud.firestore {
       }
       allow get, list: if signedIn() && (
         exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid))
-        || (resource.data.participants.size() > 0 && resource.data.participants[0] == request.auth.uid)
-        || (resource.data.participants.size() > 1 && resource.data.participants[1] == request.auth.uid)
+        || (resource.data.get('participants', []).size() > 0 && resource.data.get('participants', [])[0] == request.auth.uid)
+        || (resource.data.participants.size() > 1 && resource.data.get('participants', [])[1] == request.auth.uid)
       );
       // Clients may open direct conversations only. Group membership is created
       // by the trusted callable after validating every invited account's privacy.
