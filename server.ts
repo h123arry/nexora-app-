@@ -2488,7 +2488,7 @@ privateChatMediaRouter.post('/chat/:chatId/upload-intent', async (req, res) => {
   if (policy.kind === 'video' && size > 50 * 1024 * 1024) return res.status(413).json({ error: 'Chat videos must be 50 MiB or smaller.' });
   try {
     const chat = await serverDb.collection('chats').doc(chatId).get();
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)) {
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))) {
       return res.status(404).json({ error: 'Conversation not found.' });
     }
     if (!await allowChatMediaUpload(uid)) return res.status(429).json({ error: 'Attachment upload limit reached. Please try again shortly.' });
@@ -2520,7 +2520,7 @@ privateChatMediaRouter.post('/chat/:chatId/:mediaId/abort', async (req, res) => 
       Promise.resolve(serverDb.collection('privateChatMediaAssets').doc(mediaId)),
     ]);
     const asset = await assetRef.get();
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))
       || !asset.exists || asset.get('ownerId') !== uid || asset.get('chatId') !== chatId
       || asset.get('status') !== 'pending_upload') return res.status(404).end();
     const deleteUrl = createR2PresignedUrl(r2Config, 'DELETE', asset.get('storagePath'), 120);
@@ -2618,7 +2618,7 @@ privateChatMediaRouter.post('/chat/:chatId/audio', async (req, res) => {
   try {
     const chatRef = serverDb.collection('chats').doc(chatId);
     const chat = await chatRef.get();
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)) {
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))) {
       return res.status(403).json({ error: 'You are not a participant in this conversation.' });
     }
     if (!await allowChatMediaUpload(uid)) return res.status(429).json({ error: 'Voice upload limit reached. Please wait a minute and try again.' });
@@ -2642,7 +2642,7 @@ privateChatMediaRouter.get('/chat/:chatId/audio/:uploaderId/:mediaId', async (re
   try {
     const chatRef = serverDb.collection('chats').doc(chatId);
     const chat = await chatRef.get();
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)) return res.status(404).end();
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))) return res.status(404).end();
     const linkedMessage = await chatRef.collection('messages').where('voiceAudioUrl', '==', storagePath).limit(1).get();
     if (linkedMessage.empty) return res.status(404).end();
     let playbackAllowed: boolean;
