@@ -255,7 +255,7 @@ test('large group membership uses per-member records and a per-user inbox index 
   assert.match(server, /async function ensureGroupMembershipDirectory/);
   assert.match(server, /membershipSchemaVersion: 2/);
   assert.match(server, /collection\('groupMemberships'\)/);
-  assert.match(server, /participants: \[String\(chatData\.ownerId/);
+  assert.match(server, /participants: ownerId \? \[ownerId\] : \[\]/);
   const directory = await readFile(new URL('../src/services/firebase/chatDirectoryService.ts', import.meta.url), 'utf8');
   assert.match(directory, /collection\(db, 'users', uid, 'groupMemberships'\)/);
   assert.match(directory, /mapInboxChatRecord\(chatSnapshot\.id,[\s\S]*?true\)/);
