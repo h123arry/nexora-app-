@@ -335,3 +335,11 @@ test('callable group creation matches the 100-member initial invite batch limit'
   assert.match(callable, /rawParticipantIds\.length > MAX_INITIAL_INVITES/);
   assert.match(callable, /between 2 and 100 invited members/);
 });
+
+
+test('notification-trigger delivery increments unread counts atomically with notification creation', async () => {
+  const delivery = await readFile(new URL('../functions/src/messageNotificationDelivery.ts', import.meta.url), 'utf8');
+  assert.match(delivery, /FieldValue\.increment\(1\)/);
+  assert.match(delivery, /batch\.update\(chatRef, unreadUpdates\)/);
+  assert.match(delivery, /if \(writes\) \{[\s\S]*?batch\.update\(chatRef, unreadUpdates\)[\s\S]*?await batch\.commit\(\)/);
+});
