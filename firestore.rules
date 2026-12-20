@@ -1561,16 +1561,9 @@ service cloud.firestore {
           || request.auth.uid == chat.get('ownerId', '')
           || chat.get('admins', []).hasAny([request.auth.uid]);
       }
-      function legacyChatMember() {
-        let rawParticipants = resource.data.get('participants', []);
-        let participants = rawParticipants is list ? rawParticipants : [];
-        return (participants.size() > 0 && participants[0] == request.auth.uid)
-          || (participants.size() > 1 && participants[1] == request.auth.uid);
-      }
-      allow get, list: if signedIn() && (
-        exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid))
-        || legacyChatMember()
-      );
+      allow get: if chatMember(chatId);
+      // Direct chats retain their participant-array query; groups are discovered through the per-user index.
+      allow list: if signedIn() && request.auth.uid in resource.data.participants;
       // Clients may open direct conversations only. Group membership is created
       // by the trusted callable after validating every invited account's privacy.
       // Direct chats and message requests are created by the authenticated Render API,
