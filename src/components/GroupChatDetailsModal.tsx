@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, ChevronLeft, Camera, MoreVertical, Share2, ChevronRight } from 'lucide-react';
+import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, ChevronLeft, Camera, MoreVertical, Share2, ChevronRight, Bell, BellOff } from 'lucide-react';
 import type { Chat, User } from '../types';
 import qrcode from '../vendor/qrcode.js';
 import { uploadMediaFile } from '../services/firebase/storageService';
+import { setInboxChatPreference, watchInboxPreferences } from '../services/firebase/inboxPreferencesService';
 import {
   addGroupMembers, getGroupChatDetails, leaveGroupChat, removeGroupMember,
   setGroupAdmin, updateGroupChat, getGroupChatMembersPage, searchGroupChatMembers, createGroupInviteLink, getGroupInviteLink, revokeGroupInviteLinks, getGroupChatPermissions, updateGroupChatPermissions, type GroupChatDetails, type GroupChatPermissions,
@@ -47,6 +48,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [showPermissions, setShowPermissions] = useState(false);
   const [permissionsBusy, setPermissionsBusy] = useState(false);
   const [groupPermissions, setGroupPermissions] = useState<GroupChatPermissions>({ editInfo: 'admins', addMembers: 'admins', sendMessages: 'all', approveMembers: false });
+  const [isMuted, setIsMuted] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
@@ -78,6 +80,13 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
       setInviteQrDataUrl('');
     }
   }, [inviteUrl]);
+
+  useEffect(() => {
+    const unsubscribe = watchInboxPreferences(currentUserId, preferences => {
+      setIsMuted(preferences.find(preference => preference.chatId === chat.id)?.muted === true);
+    }, () => setIsMuted(false));
+    return unsubscribe;
+  }, [chat.id, currentUserId]);
 
   useEffect(() => { void refresh(); }, [chat.id]);
 
@@ -274,8 +283,8 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
 
         {!showAllMembers && !showQrCode && <section className="mb-4 grid grid-cols-3 gap-2">
           <button type="button" onClick={() => { const target = document.querySelector('[data-group-member-search]') as HTMLInputElement | null; target?.focus(); }} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08]"><Search className="h-5 w-5" />Search</button>
-          <button type="button" onClick={() => { if (inviteUrl) void navigator.clipboard.writeText(inviteUrl); }} disabled={!inviteUrl} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-40"><Share2 className="h-5 w-5" />Copy invite</button>
-          <button type="button" onClick={() => setShowQrCode(true)} disabled={!inviteUrl} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-40"><QrCode className="h-5 w-5" />QR code</button>
+          <button type="button" onClick={() => { if (inviteUrl && typeof navigator.share === 'function') void navigator.share({ title: details?.name || chat.partnerName, url: inviteUrl }).catch(() => undefined); else if (inviteUrl) void navigator.clipboard.writeText(inviteUrl); }} disabled={!inviteUrl} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-40"><Share2 className="h-5 w-5" />Share</button>
+          <button type="button" onClick={() => void setInboxChatPreference(currentUserId, chat.id, { muted: !isMuted }).then(() => setIsMuted(!isMuted)).catch(cause => setError(cause instanceof Error ? cause.message : 'Mute setting could not be updated.'))} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08]">{isMuted ? <BellOff className="h-5 w-5" /> : <Bell className="h-5 w-5" />}{isMuted ? 'Unmute' : 'Mute'}</button>
         </section>}
         {showQrCode && <section className="flex min-h-[55vh] flex-col items-center justify-center gap-4 text-center">
           <button type="button" onClick={() => setShowQrCode(false)} className="self-start inline-flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-zinc-300 hover:bg-white/[0.06]"><ChevronLeft className="h-4 w-4" /> Back to group information</button>
