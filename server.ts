@@ -1258,7 +1258,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         const currentAdmins = latest.get('admins');
         if (!latest.exists || (!actorMembership.exists && !(Array.isArray(current) && current.includes(uid))) || !targetMembership.exists) throw new Error('group_unavailable');
         if (latestOwner !== uid) throw new Error('group_owner_required');
-        if (!current.includes(memberId)) throw new Error('invalid_group_member');
+        if (!targetMembership.exists) throw new Error('invalid_group_member');
         const next = isNextAdmin
           ? [...new Set([...(Array.isArray(currentAdmins) ? currentAdmins.filter((id): id is string => typeof id === 'string') : [latestOwner]), memberId])]
           : (Array.isArray(currentAdmins) ? currentAdmins.filter((id): id is string => typeof id === 'string' && id !== memberId) : [latestOwner]);
@@ -1273,7 +1273,6 @@ app.post('/api/chat/group-action', async (req, res) => {
     const code = error instanceof Error ? error.message : '';
     if (code === 'group_unavailable') return res.status(404).json({ code, error: 'This group is no longer available.' });
     if (code === 'invite_unavailable') return res.status(410).json({ code, error: 'This invite link has expired or been revoked.' });
-    if (code === 'group_full') return res.status(409).json({ code, error: 'This group has reached its 1,024-member limit.' });
     if (code === 'group_admin_required' || code === 'group_owner_required') return res.status(403).json({ code, error: 'You do not have permission to make that group change.' });
     if (code === 'invalid_group_member') return res.status(400).json({ code, error: 'That member cannot be removed from this group.' });
     if (isResourceExhaustedError(error)) return res.status(503).json({ code: 'database_rate_limited', error: 'Group changes are temporarily busy. Please retry.' });
@@ -1298,8 +1297,7 @@ app.post('/api/chat/mark-read', async (req, res) => {
   try {
     const chatRef = serverDb.collection('chats').doc(chatId);
     const chat = await chatRef.get();
-    const participants = chat.get('participants');
-    if (!chat.exists || !Array.isArray(participants) || !participants.includes(uid)) {
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))) {
       return res.status(404).json({ code: 'chat_unavailable', error: 'This conversation is no longer available.' });
     }
     await chatRef.update({ [`unreadCounts.${uid}`]: 0 });
@@ -1324,14 +1322,27 @@ app.post('/api/chat/message-notification', async (req, res) => {
     if (!chatSnap.exists || !messageSnap.exists) return res.status(404).json({ code: 'message_unavailable', error: 'This message is no longer available.' });
     const participants = chatSnap.get('participants');
     const message = messageSnap.data() || {};
-    if (!Array.isArray(participants) || !participants.includes(uid) || message.senderId !== uid) {
+    if (!(await isChatMember(chatId, uid, chatSnap.data() as Record<string, unknown>)) || message.senderId !== uid) {
       return res.status(403).json({ code: 'not_message_sender', error: 'Only the message sender can deliver this activity.' });
     }
-    const recipients = [...new Set(participants.filter((id): id is string =>
-      typeof id === 'string' && id !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(id)))];
+    const isGroup = chatSnap.get('isGroup') === true;
+    let recipientIds: string[] = [];
+    if (isGroup) {
+      let memberCursor: QueryDocumentSnapshot | undefined;
+      while (true) {
+        let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
+        if (memberCursor) memberQuery = chatRef.collection('members').orderBy('sortKey').startAfter(memberCursor).limit(400);
+        const memberPage = await memberQuery.get();
+        recipientIds.push(...memberPage.docs.map(member => member.id));
+        if (memberPage.size < 400) break;
+        memberCursor = memberPage.docs[memberPage.docs.length - 1];
+      }
+    } else if (Array.isArray(participants)) {
+      recipientIds = participants.filter((id): id is string => typeof id === 'string');
+    }
+    const recipients = [...new Set(recipientIds.filter(id => id !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(id)))];
     const receipts = message.recipientReceipts && typeof message.recipientReceipts === 'object'
       ? message.recipientReceipts as Record<string, { status?: string }> : {};
-    const isGroup = chatSnap.get('isGroup') === true || participants.length > 2;
     if (chatSnap.get('requestStatus') === 'pending') {
       if (chatSnap.get('requesterId') !== uid) return res.status(403).json({ code: 'request_sender_only', error: 'Only the person who sent this request can add its introduction.' });
       const recipientId = recipients[0];
