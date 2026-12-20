@@ -21,6 +21,7 @@ export interface GroupChatDetails {
   membersCount?: number;
 }
 export interface GroupInviteLink { inviteUrl: string; expiresAt: string; }
+export interface GroupChatPermissions { editInfo: 'all' | 'admins'; addMembers: 'all' | 'admins'; sendMessages: 'all' | 'admins'; approveMembers: boolean; }
 export interface GroupChatMembersPage {
   members: GroupChatMember[];
   nextCursor: number | null;
@@ -55,6 +56,13 @@ export async function createGroupChat(name: string, description: string, partici
     throw new Error('NEXORA returned an incomplete group confirmation.');
   }
   return { chatId: result.chatId, participantCount: result.participantCount as number };
+}
+
+export async function getGroupChatPermissions(chatId: string): Promise<{ permissions: GroupChatPermissions; canManage: boolean }> {
+  return groupRequest({ chatId, action: 'permissions' });
+}
+export async function updateGroupChatPermissions(chatId: string, permissions: GroupChatPermissions): Promise<{ permissions: GroupChatPermissions }> {
+  return groupRequest({ chatId, action: 'update-permissions', permissions });
 }
 
 export async function getGroupChatDetails(chatId: string): Promise<GroupChatDetails> {
