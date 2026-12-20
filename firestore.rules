@@ -41,8 +41,8 @@ service cloud.firestore {
       return signedIn()
         && exists(chatPath)
         && (exists(memberPath)
-          || (participants.size() > 0 && participants[0] == request.auth.uid)
-          || (participants.size() > 1 && participants[1] == request.auth.uid));
+          || (participants is list && ((participants.size() > 0 && participants[0] == request.auth.uid)
+            || (participants.size() > 1 && participants[1] == request.auth.uid))));
     }
     function recipientAllowsDirectMessage(recipientId) {
       let recipientSettingsPath = /databases/$(database)/documents/users/$(recipientId)/settings/preferences;
