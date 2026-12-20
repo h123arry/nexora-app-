@@ -946,17 +946,19 @@ app.post('/api/chat/group-action', async (req, res) => {
         return res.status(403).json({ code: 'group_member_privacy', error: 'Your privacy settings prevent you from joining this group.' });
       }
       const joined = await serverDb.runTransaction(async transaction => {
-        const [latest, invite] = await Promise.all([transaction.get(chatRef), transaction.get(inviteRef)]);
+        const memberRef = chatRef.collection('members').doc(uid);
+        const [latest, invite, existingMembership] = await Promise.all([transaction.get(chatRef), transaction.get(inviteRef), transaction.get(memberRef)]);
         const current = latest.get('participants');
         const expiresAt = invite.get('expiresAt');
         if (!latest.exists || latest.get('isGroup') !== true || !invite.exists || invite.get('chatId') !== chatId || invite.get('revoked') === true || !expiresAt || typeof expiresAt.toDate !== 'function' || expiresAt.toDate().getTime() <= Date.now()) throw new Error('invite_unavailable');
-        if (!Array.isArray(current)) throw new Error('invite_unavailable');
-        if (current.includes(uid)) return { alreadyMember: true, membersCount: current.length };
-        if (current.length >= 1024) throw new Error('group_full');
-        const next = [...current, uid];
-        transaction.update(chatRef, { participants: next, membersCount: next.length, updatedAt: FieldValue.serverTimestamp() });
-        transaction.set(chatRef.collection('members').doc(uid), { userId: uid, role: 'member', joinedAt: new Date(), sortKey: Date.now() });
-        return { alreadyMember: false, membersCount: next.length };
+        if (existingMembership.exists || (Array.isArray(current) && current.includes(uid))) {
+          if (!existingMembership.exists) transaction.create(memberRef, { userId: uid, role: 'member', joinedAt: new Date(), sortKey: Date.now() });
+          return { alreadyMember: true, membersCount: Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1)) };
+        }
+        const nextCount = Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1)) + 1;
+        transaction.create(memberRef, { userId: uid, role: 'member', joinedAt: new Date(), sortKey: Date.now() });
+        transaction.update(chatRef, { membershipSchemaVersion: 2, membersCount: nextCount, updatedAt: FieldValue.serverTimestamp() });
+        return { alreadyMember: false, membersCount: nextCount };
       });
       return res.status(200).json({ chatId, ...joined });
     }
@@ -993,10 +995,14 @@ app.post('/api/chat/group-action', async (req, res) => {
     if (action === 'members-search') {
       const term = typeof req.body?.query === 'string' ? req.body.query.trim().toLowerCase().slice(0, 80) : '';
       if (term.length < 2) return res.status(400).json({ code: 'search_term_too_short', error: 'Enter at least two characters to search group members.' });
-      if (!Array.isArray(participants)) return res.status(409).json({ code: 'group_membership_unavailable', error: 'The group member directory is temporarily unavailable.' });
       const matches: Array<{ id: string; name: string; username: string; avatar: string; isAdmin: boolean; isOwner: boolean }> = [];
-      for (let offset = 0; offset < participants.length && matches.length < 40; offset += 200) {
-        const ids = participants.slice(offset, offset + 200).filter((id): id is string => typeof id === 'string' && validId(id));
+      let memberCursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+      while (matches.length < 40) {
+        let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
+        if (memberCursor) memberQuery = chatRef.collection('members').orderBy('sortKey').startAfter(memberCursor).limit(400);
+        const memberPage = await memberQuery.get();
+        if (memberPage.empty) break;
+        const ids = memberPage.docs.map(row => row.id).filter(validId);
         const profiles = await serverDb.getAll(...ids.map(id => serverDb.collection('users').doc(id)));
         for (let index = 0; index < profiles.length; index += 1) {
           const profile = profiles[index].data() || {};
@@ -1012,6 +1018,8 @@ app.post('/api/chat/group-action', async (req, res) => {
           });
           if (matches.length >= 40) break;
         }
+        memberCursor = memberPage.docs[memberPage.docs.length - 1];
+        if (memberPage.size < 400) break;
       }
       return res.status(200).json({ members: matches, nextCursor: null, totalMatches: matches.length });
     }
