@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, where, type Unsubscribe } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, orderBy, query, where, type Unsubscribe } from 'firebase/firestore';
 import type { Chat, User } from '../../types';
 import { auth, db } from './config';
 import { mapInboxChatRecord } from '../messaging/chatDirectory';
@@ -17,7 +17,7 @@ function sortAndEmit(
     .slice(0, MAX_INBOX_CHATS));
 }
 
-/** Direct chats retain their participant index; groups are discovered from per-member records. */
+/** Direct chats use their participant index; groups use per-user membership indexes and live chat listeners. */
 export function watchInboxChats(
   uid: string,
   creators: User[],
@@ -30,7 +30,7 @@ export function watchInboxChats(
 
   const directChats = new Map<string, Chat>();
   const groupChats = new Map<string, Chat>();
-  let membershipRequest = 0;
+  const groupUnsubscribes = new Map<string, Unsubscribe>();
   const emit = () => sortAndEmit(directChats, groupChats, onChats);
 
   const directQuery = query(
@@ -48,28 +48,37 @@ export function watchInboxChats(
     emit();
   }, error => onError?.(error));
 
-  const membershipQuery = query(
-    collection(db, 'users', uid, 'groupMemberships'),
-    limit(MAX_INBOX_CHATS),
-  );
+  const membershipQuery = query(collection(db, 'users', uid, 'groupMemberships'), limit(MAX_INBOX_CHATS));
   const membershipUnsubscribe = onSnapshot(membershipQuery, snapshot => {
-    const requestId = ++membershipRequest;
-    const refs = snapshot.docs.map(member => doc(db, 'chats', member.id));
-    void Promise.all(refs.map(ref => getDoc(ref))).then(documents => {
-      if (requestId !== membershipRequest) return;
-      groupChats.clear();
-      documents.forEach(chatDoc => {
-        if (!chatDoc.exists()) return;
-        const chat = mapInboxChatRecord(chatDoc.id, chatDoc.data() as Record<string, unknown>, uid, creators, true);
-        if (chat?.isGroup) groupChats.set(chatDoc.id, chat);
-      });
-      emit();
-    }).catch(error => onError?.(error instanceof Error ? error : new Error('Group conversations could not be loaded.')));
+    const activeIds = new Set(snapshot.docs.map(member => member.id));
+    for (const [chatId, unsubscribe] of groupUnsubscribes) {
+      if (activeIds.has(chatId)) continue;
+      unsubscribe();
+      groupUnsubscribes.delete(chatId);
+      groupChats.delete(chatId);
+    }
+    snapshot.docs.forEach(member => {
+      const chatId = member.id;
+      if (groupUnsubscribes.has(chatId)) return;
+      const unsubscribe = onSnapshot(doc(db, 'chats', chatId), chatSnapshot => {
+        if (!chatSnapshot.exists()) {
+          groupChats.delete(chatId);
+        } else {
+          const chat = mapInboxChatRecord(chatSnapshot.id, chatSnapshot.data() as Record<string, unknown>, uid, creators, true);
+          if (chat?.isGroup) groupChats.set(chatId, chat);
+          else groupChats.delete(chatId);
+        }
+        emit();
+      }, error => onError?.(error));
+      groupUnsubscribes.set(chatId, unsubscribe);
+    });
+    emit();
   }, error => onError?.(error));
 
   return () => {
-    membershipRequest += 1;
     directUnsubscribe();
     membershipUnsubscribe();
+    groupUnsubscribes.forEach(unsubscribe => unsubscribe());
+    groupUnsubscribes.clear();
   };
 }
