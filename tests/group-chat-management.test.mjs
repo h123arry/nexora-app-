@@ -11,7 +11,7 @@ test('group management endpoints are authenticated and participant-scoped', asyn
   assert.match(server, /app\.use\('\/api\/chat\/group-action', requireFirebaseUser, groupActionHttpLimiter\)/);
   assert.match(route, /chatSnap\.get\('isGroup'\) !== true/);
   assert.match(route, /!participants\.includes\(uid\)/);
-  assert.match(route, /if \(!isAdmin && action !== 'leave'\)/);
+  assert.match(route, /if \(!isAdmin && action !== 'leave' &&/);
   assert.match(route, /ownerId !== uid/);
 });
 
@@ -174,7 +174,7 @@ test('group invite links are hashed, expire, can be revoked, and accept members'
   assert.match(app, /joinGroupByInvite/);
   assert.match(app, /params\.get\('joinGroup'\)/);
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
-  assert.match(modal, /Invite link/);
+  assert.match(modal, /invite link/i);
   assert.match(modal, /revokeGroupInviteLinks/);
 });
 
@@ -185,7 +185,7 @@ test('ordinary group members can retrieve the active invite link while only admi
   const adminGate = server.indexOf("if (!isAdmin && action !== 'leave')");
   assert.ok(getInvite >= 0 && createInvite > getInvite && adminGate > createInvite);
   assert.match(server, /action === 'get-invite'[\s\S]*?activeInvite\.get\('token'\)/);
-  assert.match(server, /if \(!isAdmin\) return res\.status\(403\)[\s\S]*?Only group admins can create invite links/);
+  assert.match(server, /if \(!isAdmin && permissions\.addMembers !== 'all'\)[\s\S]*?Only group admins can create invite links/);
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /getGroupInviteLink\(chat\.id\)/);
   assert.match(modal, /isAdmin \? <button/);
@@ -221,4 +221,31 @@ test('group member directory uses real profile photos and a graceful initials fa
   assert.match(modal, /member\.avatar && <img/);
   assert.match(modal, /profile picture/);
   assert.match(modal, /onError=\{event => \{ event\.currentTarget\.style\.display = "none"/);
+});
+test('group permissions are server-managed and admin-only message restrictions are enforced by Firestore', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/group-action'"), server.indexOf('const chatNotificationHttpLimiter'));
+  assert.match(route, /action === 'permissions'/);
+  assert.match(route, /action === 'update-permissions'/);
+  assert.match(route, /permissions\.editInfo === 'all'/);
+  assert.match(route, /permissions\.addMembers === 'all'/);
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /function groupAllowsMessage\(\)/);
+  assert.match(rules, /groupAllowsMessage\(\)/);
+  const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
+  assert.match(service, /getGroupChatPermissions/);
+  assert.match(service, /updateGroupChatPermissions/);
+});
+
+test('group information uses progressive actions, a dedicated QR view and a real paginated text export', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /MoreVertical/);
+  assert.match(modal, /openQrCode/);
+  assert.match(modal, /showQrCode/);
+  assert.match(modal, /Group permissions/);
+  assert.match(modal, /exportGroupChat/);
+  assert.match(modal, /startAfter\(cursor\)/);
+  assert.match(modal, /anchor\.download/);
+  assert.match(modal, /watchInboxPreferences/);
+  assert.match(modal, /setInboxChatPreference/);
 });
