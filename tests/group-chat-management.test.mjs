@@ -284,3 +284,20 @@ test('joining a legacy group migrates existing members before enabling schema ve
   const joinTransaction = route.indexOf('const joined = await serverDb.runTransaction', join);
   assert.ok(join >= 0 && migration > join && joinTransaction > migration);
 });
+
+
+test('group chat export paginates with an extra sentinel and permits exactly 20,000 messages', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /while \(messages\.length <= maxMessages\)/);
+  assert.match(modal, /maxMessages \+ 1 - messages\.length/);
+  assert.match(modal, /messages\.length > maxMessages/);
+  assert.match(modal, /window\.setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 1000\)/);
+});
+
+test('group removal and leaving delete both membership records and user inbox indexes', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const removal = server.slice(server.indexOf("if (action === 'remove-member' || action === 'leave')"), server.indexOf("if (action === 'set-admin')"));
+  assert.match(removal, /transaction\.delete\(targetRef\)/);
+  assert.match(removal, /collection\('groupMemberships'\)\.doc\(chatId\)/);
+  assert.match(removal, /action === 'leave'/);
+});
