@@ -369,7 +369,19 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         <div className="absolute -right-12 -top-16 h-44 w-44 rounded-full bg-violet-500/10 blur-3xl" />
         <div className="relative flex items-center justify-between">
           <span className="flex items-center gap-2 text-xs font-semibold text-violet-200">{showAllMembers ? <><button type="button" onClick={() => setShowAllMembers(false)} className="mr-1 rounded-full p-2 hover:bg-white/10" aria-label="Back to group details"><ChevronLeft className="h-5 w-5" /></button><Users className="h-4 w-4" /> All members</> : <><Users className="h-4 w-4" /> Group details</>}</span>
-          <button type="button" onClick={onClose} className="rounded-full border border-white/10 bg-white/5 p-2 text-zinc-300 hover:bg-white/10" aria-label="Close group details"><X className="h-4 w-4" /></button>
+          <div className="relative flex items-center gap-2">
+            {!showAllMembers && (inviteUrl || canAddMembers) && <button type="button" onClick={() => void openQrCode()} className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-200 hover:bg-white/10" aria-label="Open group QR code"><QrCode className="h-4 w-4" /></button>}
+            {!showAllMembers && <button type="button" onClick={() => setShowActionsMenu(value => !value)} className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-200 hover:bg-white/10" aria-label="Group actions" aria-expanded={showActionsMenu}><MoreVertical className="h-4 w-4" /></button>}
+            {showActionsMenu && <div className="absolute right-10 top-12 z-30 w-64 overflow-hidden rounded-2xl border border-white/10 bg-[#111827] p-1.5 shadow-2xl">
+              {canEditInfo && <button type="button" onClick={() => { setEditing(true); setActiveTab('members'); setShowActionsMenu(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><Pencil className="h-4 w-4 text-violet-300" /> Edit group information</button>}
+              {canAddMembers && <button type="button" onClick={() => { setShowAddMembers(true); setActiveTab('members'); setShowActionsMenu(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><UserPlus className="h-4 w-4 text-violet-300" /> Add members</button>}
+              {isAdmin && <button type="button" onClick={() => void openPermissions()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><ShieldCheck className="h-4 w-4 text-violet-300" /> Group permissions</button>}
+              <button type="button" onClick={() => void exportGroupChat()} disabled={exporting} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06] disabled:opacity-50"><Download className="h-4 w-4 text-violet-300" /> {exporting ? 'Preparing export…' : 'Export chat'}</button>
+              {(inviteUrl || canAddMembers) && <button type="button" onClick={() => void openQrCode()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><QrCode className="h-4 w-4 text-violet-300" /> Group invite QR</button>}
+              {!isOwner && <button type="button" onClick={() => { setShowActionsMenu(false); exitGroup(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-300 hover:bg-rose-500/10"><LogOut className="h-4 w-4" /> Leave group</button>}
+            </div>}
+            <button type="button" onClick={onClose} className="rounded-full border border-white/10 bg-white/5 p-2 text-zinc-300 hover:bg-white/10" aria-label="Close group details"><X className="h-4 w-4" /></button>
+          </div>
         </div>
         {!showAllMembers && !showQrCode && <div className="relative mt-5 flex flex-col items-center gap-2 text-center">
           <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-violet-200/20 bg-violet-500/15 text-xl font-black text-violet-100">
@@ -379,18 +391,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
             <h2 id="group-details-title" className="truncate text-xl font-black text-white">{details?.name || chat.partnerName}</h2>
             <p className="mt-1 text-xs text-zinc-400">{details?.membersCount ?? chat.membersCount ?? details?.members.length ?? 0} members · {details?.adminIds.length ?? chat.adminsCount ?? 1} admins</p>
           </div>
-          <div className="absolute right-0 top-0 flex items-center gap-2">
-            <button type="button" onClick={() => void openQrCode()} className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-zinc-200 hover:bg-white/10" aria-label="Open group QR code"><QrCode className="h-4 w-4" /></button>
-            <button type="button" onClick={() => setShowActionsMenu(value => !value)} className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-zinc-200 hover:bg-white/10" aria-label="Group actions" aria-expanded={showActionsMenu}><MoreVertical className="h-4 w-4" /></button>
-            {showActionsMenu && <div className="absolute right-0 top-12 z-30 w-64 overflow-hidden rounded-2xl border border-white/10 bg-[#111827] p-1.5 shadow-2xl">
-              {canEditInfo && <button type="button" onClick={() => { setEditing(true); setActiveTab('members'); setShowActionsMenu(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><Pencil className="h-4 w-4 text-violet-300" /> Edit group information</button>}
-              {canAddMembers && <button type="button" onClick={() => { setShowAddMembers(true); setActiveTab('members'); setShowActionsMenu(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><UserPlus className="h-4 w-4 text-violet-300" /> Add members</button>}
-              {isAdmin && <button type="button" onClick={() => void openPermissions()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><ShieldCheck className="h-4 w-4 text-violet-300" /> Group permissions</button>}
-              <button type="button" onClick={() => void exportGroupChat()} disabled={exporting} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06] disabled:opacity-50"><Download className="h-4 w-4 text-violet-300" /> {exporting ? 'Preparing export…' : 'Export chat'}</button>
-              <button type="button" onClick={() => void openQrCode()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06] disabled:opacity-40"><QrCode className="h-4 w-4 text-violet-300" /> Group invite QR</button>
-              {!isOwner && <button type="button" onClick={() => { setShowActionsMenu(false); exitGroup(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-300 hover:bg-rose-500/10"><LogOut className="h-4 w-4" /> Leave group</button>}
-            </div>}
-          </div>
+
         </div>}
         {editing && !showAllMembers && !showQrCode && <div className="relative mt-4 space-y-2">
           <input value={name} onChange={event => setName(event.target.value)} maxLength={80} aria-label="Group name" className="nx-field w-full px-3 py-2 text-sm" placeholder="Group name" />
