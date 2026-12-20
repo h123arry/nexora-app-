@@ -1365,21 +1365,11 @@ app.post('/api/chat/message-notification', async (req, res) => {
     }
     const participants = chatData.participants;
     const isGroup = chatData.isGroup === true;
-    let recipientIds: string[] = [];
-    if (isGroup && chatData.membershipSchemaVersion === 2) {
-      let memberCursor: QueryDocumentSnapshot | undefined;
-      while (true) {
-        let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
-        if (memberCursor) memberQuery = chatRef.collection('members').orderBy('sortKey').startAfter(memberCursor).limit(400);
-        const memberPage = await memberQuery.get();
-        recipientIds.push(...memberPage.docs.map(member => member.id));
-        if (memberPage.size < 400) break;
-        memberCursor = memberPage.docs[memberPage.docs.length - 1];
-      }
-    } else if (Array.isArray(participants)) {
-      recipientIds = participants.filter((id): id is string => typeof id === 'string');
-    }
-    const recipients = [...new Set(recipientIds.filter(id => id !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(id)))];
+    const recipients = isGroup && chatData.membershipSchemaVersion === 2
+      ? []
+      : Array.isArray(participants)
+        ? [...new Set(participants.filter((id): id is string => typeof id === 'string' && id !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(id)))]
+        : [];
     const receipts = message.recipientReceipts && typeof message.recipientReceipts === 'object'
       ? message.recipientReceipts as Record<string, { status?: string }> : {};
     if (chatData.requestStatus === 'pending') {
@@ -1417,10 +1407,6 @@ app.post('/api/chat/message-notification', async (req, res) => {
       await batch.commit();
       return res.status(200).json({ delivered: 1, request: true });
     }
-    const unreadRecipients = recipients.filter(recipientId => isGroup
-      ? receipts[recipientId]?.status !== 'read'
-      : message.status !== 'read');
-    if (!unreadRecipients.length) return res.status(200).json({ delivered: 0 });
     const [publicProfile, privateProfile] = await Promise.all([
       serverDb.collection('publicProfiles').doc(uid).get(),
       serverDb.collection('users').doc(uid).get(),
@@ -1438,32 +1424,48 @@ app.post('/api/chat/message-notification', async (req, res) => {
     const timestamp = typeof message.timestamp === 'string' && Number.isFinite(Date.parse(message.timestamp))
       ? new Date(message.timestamp).toISOString() : new Date().toISOString();
     let delivered = 0;
-    // Idempotent recipient chunks: concurrent Cloud Function delivery and
-    // client retries can race, but only the transaction that creates a
-    // notification increments that recipient's unread count.
-    for (let offset = 0; offset < unreadRecipients.length; offset += 400) {
-      const recipientChunk = unreadRecipients.slice(offset, offset + 400);
-      const notificationRefs = recipientChunk.map(recipientId =>
-        serverDb.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`));
-      delivered += await serverDb.runTransaction(async transaction => {
-        const existing = await Promise.all(notificationRefs.map(ref => transaction.get(ref)));
-        const unreadUpdates: Record<string, unknown> = {};
-        let created = 0;
-        existing.forEach((snapshot, index) => {
-          if (snapshot.exists) return;
-          const notificationRef = notificationRefs[index];
-          transaction.create(notificationRef, {
-            id: notificationRef.id, type: 'message', category: 'messages', userId: uid,
-            username, actorName, avatar, targetId: chatId, content: preview,
-            timestamp, isRead: false, priority: 3,
-            actionText: 'Open conversation', actionType: 'open_chat',
+    // Keep memory and each transaction bounded by processing membership pages.
+    const deliverChunk = async (candidateIds: string[]) => {
+      const unreadRecipients = [...new Set(candidateIds.filter(recipientId =>
+        recipientId !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(recipientId)))].filter(recipientId =>
+          isGroup ? receipts[recipientId]?.status !== 'read' : message.status !== 'read');
+      for (let offset = 0; offset < unreadRecipients.length; offset += 400) {
+        const recipientChunk = unreadRecipients.slice(offset, offset + 400);
+        const notificationRefs = recipientChunk.map(recipientId =>
+          serverDb.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`));
+        delivered += await serverDb.runTransaction(async transaction => {
+          const existing = await Promise.all(notificationRefs.map(ref => transaction.get(ref)));
+          const unreadUpdates: Record<string, unknown> = {};
+          let created = 0;
+          existing.forEach((snapshot, index) => {
+            if (snapshot.exists) return;
+            const notificationRef = notificationRefs[index];
+            transaction.create(notificationRef, {
+              id: notificationRef.id, type: 'message', category: 'messages', userId: uid,
+              username, actorName, avatar, targetId: chatId, content: preview,
+              timestamp, isRead: false, priority: 3,
+              actionText: 'Open conversation', actionType: 'open_chat',
+            });
+            unreadUpdates[`unreadCounts.${recipientChunk[index]}`] = FieldValue.increment(1);
+            created += 1;
           });
-          unreadUpdates[`unreadCounts.${recipientChunk[index]}`] = FieldValue.increment(1);
-          created += 1;
+          if (created) transaction.update(chatRef, unreadUpdates);
+          return created;
         });
-        if (created) transaction.update(chatRef, unreadUpdates);
-        return created;
-      });
+      }
+    };
+    if (isGroup && chatData.membershipSchemaVersion === 2) {
+      let memberCursor: QueryDocumentSnapshot | undefined;
+      while (true) {
+        let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
+        if (memberCursor) memberQuery = chatRef.collection('members').orderBy('sortKey').startAfter(memberCursor).limit(400);
+        const memberPage = await memberQuery.get();
+        if (!memberPage.empty) await deliverChunk(memberPage.docs.map(member => member.id));
+        if (memberPage.size < 400) break;
+        memberCursor = memberPage.docs[memberPage.docs.length - 1];
+      }
+    } else {
+      await deliverChunk(recipients);
     }
     return res.status(200).json({ delivered });
   } catch (error) {
