@@ -37,13 +37,13 @@ service cloud.firestore {
     function chatMember(chatId) {
       let chatPath = /databases/$(database)/documents/chats/$(chatId);
       let memberPath = /databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid);
+      let rawParticipants = get(chatPath).data.get('participants', []);
+      let participants = rawParticipants is list ? rawParticipants : [];
       return signedIn()
         && exists(chatPath)
         && (exists(memberPath)
-          || (get(chatPath).data.keys().hasAny(['participants'])
-            && get(chatPath).data.participants is list
-            && ((get(chatPath).data.participants.size() > 0 && get(chatPath).data.participants[0] == request.auth.uid)
-              || (get(chatPath).data.participants.size() > 1 && get(chatPath).data.participants[1] == request.auth.uid))));
+          || (participants.size() > 0 && participants[0] == request.auth.uid)
+          || (participants.size() > 1 && participants[1] == request.auth.uid));
     }
     function recipientAllowsDirectMessage(recipientId) {
       let recipientSettingsPath = /databases/$(database)/documents/users/$(recipientId)/settings/preferences;
@@ -1561,12 +1561,15 @@ service cloud.firestore {
           || request.auth.uid == chat.get('ownerId', '')
           || chat.get('admins', []).hasAny([request.auth.uid]);
       }
+      function legacyChatMember() {
+        let rawParticipants = resource.data.get('participants', []);
+        let participants = rawParticipants is list ? rawParticipants : [];
+        return (participants.size() > 0 && participants[0] == request.auth.uid)
+          || (participants.size() > 1 && participants[1] == request.auth.uid);
+      }
       allow get, list: if signedIn() && (
         exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid))
-        || (resource.data.keys().hasAny(['participants'])
-          && resource.data.participants is list
-          && ((resource.data.participants.size() > 0 && resource.data.participants[0] == request.auth.uid)
-            || (resource.data.participants.size() > 1 && resource.data.participants[1] == request.auth.uid)))
+        || legacyChatMember()
       );
       // Clients may open direct conversations only. Group membership is created
       // by the trusted callable after validating every invited account's privacy.
@@ -1574,7 +1577,7 @@ service cloud.firestore {
       // which checks both users' current privacy and block preferences atomically.
       allow create: if false;
       allow update: if signedIn()
-        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || (resource.data.keys().hasAny(['participants']) && resource.data.participants is list && ((resource.data.participants.size() > 0 && resource.data.participants[0] == request.auth.uid) || (resource.data.participants.size() > 1 && resource.data.participants[1] == request.auth.uid))))
+        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || legacyChatMember())
         && request.resource.data.participants == resource.data.participants
         && recipientAllowsMessage(chatId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastTimestamp', 'unreadCount', 'updatedAt'])
@@ -1585,7 +1588,7 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['unreadCount'])
           || (request.resource.data.unreadCount is int && request.resource.data.unreadCount >= 0 && request.resource.data.unreadCount <= 10000));
       allow delete: if signedIn()
-        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || (resource.data.keys().hasAny(['participants']) && resource.data.participants is list && ((resource.data.participants.size() > 0 && resource.data.participants[0] == request.auth.uid) || (resource.data.participants.size() > 1 && resource.data.participants[1] == request.auth.uid))))
+        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || legacyChatMember())
         && (resource.data.get('isGroup', false) != true || resource.data.get('ownerId', '') == request.auth.uid);
 
       match /messages/{messageId} {
