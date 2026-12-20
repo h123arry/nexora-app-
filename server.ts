@@ -2565,7 +2565,7 @@ privateChatMediaRouter.post('/chat/:chatId/:mediaId/complete', async (req, res) 
     ]);
     const assetSnapshot = await assetRef.get();
     const asset = assetSnapshot.data();
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))
       || !assetSnapshot.exists || asset?.chatId !== chatId || asset?.ownerId !== uid
       || asset?.status !== 'pending_upload') return res.status(404).json({ error: 'Attachment upload not found.' });
     const headUrl = createR2PresignedUrl(r2Config, 'HEAD', asset.storagePath, 120);
