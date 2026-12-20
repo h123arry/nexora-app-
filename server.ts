@@ -1349,7 +1349,7 @@ app.post('/api/chat/message-notification', async (req, res) => {
     }
     const isGroup = chatSnap.get('isGroup') === true;
     let recipientIds: string[] = [];
-    if (isGroup) {
+    if (isGroup && chatSnap.get('membershipSchemaVersion') === 2) {
       let memberCursor: QueryDocumentSnapshot | undefined;
       while (true) {
         let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
