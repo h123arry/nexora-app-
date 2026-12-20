@@ -423,7 +423,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         {activeTab === 'members' && !showQrCode && <div className="mb-3 flex items-center justify-between gap-3">
           <div><h3 className="text-sm font-bold text-white">{showAllMembers ? "All members" : "Members"}</h3><p className="text-[10px] text-zinc-500">Showing {details?.members.length || 0} of {details?.membersCount ?? details?.members.length ?? 0} members</p></div>
           {!showAllMembers && isAdmin && <button type="button" onClick={() => setShowAddMembers(value => !value)} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-[11px] font-semibold text-violet-200"><UserPlus className="h-3.5 w-3.5" /> Add people</button>}
-        </div>
+        </div>}
         {activeTab === 'members' && !showAllMembers && showAddMembers && isAdmin && <div className="mb-4 rounded-2xl border border-violet-300/15 bg-violet-500/[0.05] p-3">
           <div className="relative mb-2"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" /><input value={search} onChange={event => setSearch(event.target.value)} className="nx-field w-full py-2 pl-9 pr-3 text-xs" placeholder="Find people to add" /></div>
           <div className="max-h-36 space-y-1 overflow-y-auto">
