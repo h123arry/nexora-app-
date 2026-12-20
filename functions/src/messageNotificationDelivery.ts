@@ -1,4 +1,4 @@
-import type { Firestore, QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import { FieldValue, type Firestore, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 
 export function buildDirectMessageNotification(input: {
@@ -79,15 +79,22 @@ export function createDirectMessageNotificationDelivery(db: Firestore) {
             db.collection('users').doc(recipientId).collection('notifications').doc(`message_${messageId}`));
           const existing = await db.getAll(...refs);
           const batch = db.batch();
+          const unreadUpdates: Record<string, unknown> = {};
           let writes = 0;
-          existing.forEach(snapshot => {
+          existing.forEach((snapshot, index) => {
             if (snapshot.exists) return;
             batch.create(snapshot.ref, buildDirectMessageNotification({
               messageId, chatId, senderId, username, actorName, avatar, preview, timestamp,
             }));
+            unreadUpdates[`unreadCounts.${recipientChunk[index]}`] = FieldValue.increment(1);
             writes++;
           });
-          if (writes) await batch.commit();
+          // Notification creation and unread-count increments commit atomically.
+          // This keeps the Cloud Function and authenticated API retry path idempotent.
+          if (writes) {
+            batch.update(chatRef, unreadUpdates);
+            await batch.commit();
+          }
         }
       };
 
