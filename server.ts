@@ -877,7 +877,7 @@ app.post('/api/chat/group-action', async (req, res) => {
   const action = req.body?.action;
   const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
   if (!validId(uid) || !validId(chatId)) return res.status(400).json({ code: 'invalid_group', error: 'A valid group is required.' });
-  if (!['details', 'members-page', 'members-search', 'update', 'add-members', 'remove-member', 'set-admin', 'leave', 'get-invite', 'create-invite', 'revoke-invite', 'join-by-invite'].includes(action)) {
+  if (!['details', 'members-page', 'members-search', 'permissions', 'update-permissions', 'update', 'add-members', 'remove-member', 'set-admin', 'leave', 'get-invite', 'create-invite', 'revoke-invite', 'join-by-invite'].includes(action)) {
     return res.status(400).json({ code: 'invalid_group_action', error: 'Choose a valid group action.' });
   }
   try {
@@ -932,6 +932,28 @@ app.post('/api/chat/group-action', async (req, res) => {
     const adminIds = Array.isArray(storedAdmins) ? storedAdmins.filter((id): id is string => typeof id === 'string') : [ownerId];
     if (ownerId && !adminIds.includes(ownerId)) adminIds.unshift(ownerId);
     const isAdmin = adminIds.includes(uid) || ownerId === uid;
+    const rawPermissions = chatSnap.get('groupPermissions');
+    const groupPermissions = rawPermissions && typeof rawPermissions === 'object' ? rawPermissions as Record<string, unknown> : {};
+    const permissions = {
+      editInfo: groupPermissions.editInfo === 'all' ? 'all' : 'admins',
+      addMembers: groupPermissions.addMembers === 'all' ? 'all' : 'admins',
+      sendMessages: groupPermissions.sendMessages === 'admins' ? 'admins' : 'all',
+      approveMembers: groupPermissions.approveMembers === true,
+    };
+    if (action === 'permissions') return res.status(200).json({ permissions, canManage: isAdmin });
+    if (action === 'update-permissions') {
+      if (!isAdmin) return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can change group permissions.' });
+      const next = req.body?.permissions;
+      if (!next || typeof next !== 'object'
+        || !['all', 'admins'].includes(next.editInfo)
+        || !['all', 'admins'].includes(next.addMembers)
+        || !['all', 'admins'].includes(next.sendMessages)
+        || typeof next.approveMembers !== 'boolean') {
+        return res.status(400).json({ code: 'invalid_group_permissions', error: 'Choose valid group permission settings.' });
+      }
+      await chatRef.update({ groupPermissions: { editInfo: next.editInfo, addMembers: next.addMembers, sendMessages: next.sendMessages, approveMembers: next.approveMembers }, updatedAt: FieldValue.serverTimestamp() });
+      return res.status(200).json({ permissions: next });
+    }
 
     if (action === 'members-search') {
       const term = typeof req.body?.query === 'string' ? req.body.query.trim().toLowerCase().slice(0, 80) : '';
@@ -1017,7 +1039,7 @@ app.post('/api/chat/group-action', async (req, res) => {
       return res.status(200).json({ inviteUrl: baseUrl + '/?joinGroup=' + encodeURIComponent(chatId) + '&invite=' + activeInvite.get('token'), expiresAt: activeInvite.get('expiresAt').toDate().toISOString() });
     }
     if (action === 'create-invite') {
-      if (!isAdmin) return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can create invite links.' });
+      if (!isAdmin && permissions.addMembers !== 'all') return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can create invite links.' });
       const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
       const inviteId = createHash('sha256').update(token).digest('hex');
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60_000);
@@ -1033,7 +1055,7 @@ app.post('/api/chat/group-action', async (req, res) => {
       await batch.commit();
       return res.status(200).json({ revoked: true });
     }
-    if (!isAdmin && action !== 'leave') return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can make this change.' });
+    if (!isAdmin && action !== 'leave' && !(action === 'update' && permissions.editInfo === 'all') && !(action === 'add-members' && permissions.addMembers === 'all')) return res.status(403).json({ code: 'group_admin_required', error: 'Only group admins can make this change.' });
 
     if (action === 'update') {
       const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
