@@ -175,6 +175,14 @@ const firebaseAdminApp = getApps().find(candidate => candidate.name === 'nexora-
 const serverDb = getFirestore(firebaseAdminApp, firestoreDatabaseId);
 const mediaBucket = firebaseStorageBucket ? getStorage(firebaseAdminApp).bucket(firebaseStorageBucket) : null;
 
+async function isChatMember(chatId: string, uid: string, chatData?: Record<string, unknown>): Promise<boolean> {
+  const membership = await serverDb.collection('chats').doc(chatId).collection('members').doc(uid).get();
+  if (membership.exists) return true;
+  const chat = chatData ? null : await serverDb.collection('chats').doc(chatId).get();
+  const participants = chatData?.participants ?? chat?.get('participants');
+  return Array.isArray(participants) && participants.includes(uid);
+}
+
 // Public, crawler-readable post previews. The /s route is intentionally separate
 // from the SPA route so social crawlers receive metadata before any JavaScript runs.
 app.get('/s/post/:postId', async (req, res) => {
@@ -823,7 +831,7 @@ app.post('/api/chat/create-group', async (req, res) => {
     const ownerAvatar = typeof owner.get('avatar') === 'string' ? String(owner.get('avatar')).slice(0, 2000) : '';
     const participants = [ownerUid, ...participantIds];
     const chat = {
-      id: chatId, participants, isGroup: true, isBroadcast: false,
+      id: chatId, participants: [ownerUid], isGroup: true, isBroadcast: false,
       ownerId: ownerUid, creatorId: ownerUid, admins: [ownerUid], partnerId: 'group-' + chatId,
       partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '', groupPhotoUrl: '',
       partnerBio: description, groupDescription: description, groupCategory: 'General',
