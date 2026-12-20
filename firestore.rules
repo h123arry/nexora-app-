@@ -52,9 +52,11 @@ service cloud.firestore {
         && !(recipientId in senderSettings.get('messaging', {}).get('blockedUserIds', []));
     }
     function recipientAllowsMessage(chatId) {
-      let participants = get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
-      let recipientId = participants[0] == request.auth.uid ? participants[1] : participants[0];
-      return participants.size() != 2 || recipientAllowsDirectMessage(recipientId);
+      let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
+      let participants = chat.get('participants', []);
+      return chat.get('isGroup', false) == true
+        || participants.size() != 2
+        || recipientAllowsDirectMessage(participants[0] == request.auth.uid ? participants[1] : participants[0]);
     }
     function chatAllowsMessageRequest(chatId, messageId) {
       let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
@@ -438,7 +440,7 @@ service cloud.firestore {
         allow create, update: if owner(userId)
           && chatId.size() > 0 && chatId.size() <= 150
           && exists(/databases/$(database)/documents/chats/$(chatId))
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && chatMember(chatId)
           && request.resource.data.keys().hasOnly(['chatId', 'pinned', 'archived', 'muted', 'updatedAt'])
           && request.resource.data.chatId == chatId
           && request.resource.data.pinned is bool
@@ -1557,7 +1559,7 @@ service cloud.firestore {
       // which checks both users' current privacy and block preferences atomically.
       allow create: if false;
       allow update: if signedIn()
-        && request.auth.uid in resource.data.participants
+        && chatMember(chatId)
         && request.resource.data.participants == resource.data.participants
         && recipientAllowsMessage(chatId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastTimestamp', 'unreadCount', 'updatedAt'])
@@ -1568,7 +1570,7 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['unreadCount'])
           || (request.resource.data.unreadCount is int && request.resource.data.unreadCount >= 0 && request.resource.data.unreadCount <= 10000));
       allow delete: if signedIn()
-        && request.auth.uid in resource.data.participants
+        && chatMember(chatId)
         && (resource.data.get('isGroup', false) != true || resource.data.get('ownerId', '') == request.auth.uid);
 
       match /messages/{messageId} {
