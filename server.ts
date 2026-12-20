@@ -1068,7 +1068,9 @@ app.post('/api/chat/group-action', async (req, res) => {
         const latestParticipants = latest.get('participants');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const latestAdmins = latest.get('admins');
-        const canManage = latestOwner === uid || (Array.isArray(latestAdmins) && latestAdmins.includes(uid));
+        const latestPermissionsRaw = latest.get('groupPermissions');
+        const latestPermissions = latestPermissionsRaw && typeof latestPermissionsRaw === 'object' ? latestPermissionsRaw as Record<string, unknown> : {};
+        const canManage = latestOwner === uid || (Array.isArray(latestAdmins) && latestAdmins.includes(uid)) || latestPermissions.editInfo === 'all';
         if (!latest.exists || !Array.isArray(latestParticipants) || !latestParticipants.includes(uid) || !canManage) throw new Error('group_admin_required');
         transaction.update(chatRef, { name, groupName: name, partnerName: name, groupDescription: description, partnerBio: description, ...(groupPhotoUrl ? { groupPhotoUrl, partnerAvatar: groupPhotoUrl } : {}), updatedAt: FieldValue.serverTimestamp() });
       });
@@ -1111,7 +1113,9 @@ app.post('/api/chat/group-action', async (req, res) => {
         const latestAdmins = latest.get('admins');
         const latestAdminIds = Array.isArray(latestAdmins) ? latestAdmins.filter((id): id is string => typeof id === 'string') : [latestOwner];
         if (latestOwner && !latestAdminIds.includes(latestOwner)) latestAdminIds.unshift(latestOwner);
-        const canManage = latestOwner === uid || latestAdminIds.includes(uid);
+        const latestPermissionsRaw = latest.get('groupPermissions');
+        const latestPermissions = latestPermissionsRaw && typeof latestPermissionsRaw === 'object' ? latestPermissionsRaw as Record<string, unknown> : {};
+        const canManage = latestOwner === uid || latestAdminIds.includes(uid) || latestPermissions.addMembers === 'all';
         if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
         if (!canManage) throw new Error('group_admin_required');
         const merged = [...new Set([...current, ...memberIds])];
