@@ -1149,8 +1149,13 @@ app.post('/api/chat/group-action', async (req, res) => {
           return res.status(403).json({ code: 'group_member_privacy', error: 'A selected member does not accept new message invitations.' });
         }
       }
-      const nextParticipants = await serverDb.runTransaction(async transaction => {
-        const latest = await transaction.get(chatRef);
+      const membershipResult = await serverDb.runTransaction(async transaction => {
+        const memberRefs = memberIds.map(id => chatRef.collection('members').doc(id));
+        const [latest, actorMembership, ...existingMemberships] = await Promise.all([
+          transaction.get(chatRef),
+          transaction.get(chatRef.collection('members').doc(uid)),
+          ...memberRefs.map(ref => transaction.get(ref)),
+        ]);
         const current = latest.get('participants');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const latestAdmins = latest.get('admins');
@@ -1159,14 +1164,18 @@ app.post('/api/chat/group-action', async (req, res) => {
         const latestPermissionsRaw = latest.get('groupPermissions');
         const latestPermissions = latestPermissionsRaw && typeof latestPermissionsRaw === 'object' ? latestPermissionsRaw as Record<string, unknown> : {};
         const canManage = latestOwner === uid || latestAdminIds.includes(uid) || latestPermissions.addMembers === 'all';
-        if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
+        if (!latest.exists || (!actorMembership.exists && !(Array.isArray(current) && current.includes(uid)))) throw new Error('group_unavailable');
         if (!canManage) throw new Error('group_admin_required');
-        const merged = [...new Set([...current, ...memberIds])];
-        if (merged.length > 1024) throw new Error('group_full');
-        transaction.update(chatRef, { participants: merged, membersCount: merged.length, adminsCount: latestAdminIds.length, updatedAt: FieldValue.serverTimestamp() });
-        return merged;
+        const newlyAdded = memberIds.filter((id, index) => !existingMemberships[index].exists && !(Array.isArray(current) && current.includes(id)));
+        newlyAdded.forEach((memberId, index) => transaction.create(chatRef.collection('members').doc(memberId), {
+          userId: memberId, role: 'member', joinedAt: new Date(), sortKey: Date.now() + index,
+        }));
+        const currentCount = Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1));
+        const membersCount = currentCount + newlyAdded.length;
+        transaction.update(chatRef, { membershipSchemaVersion: 2, membersCount, adminsCount: latestAdminIds.length, updatedAt: FieldValue.serverTimestamp() });
+        return { membersCount, newlyAdded };
       });
-      const newlyAdded = memberIds.filter(id => nextParticipants.includes(id) && !participants.includes(id));
+      const newlyAdded = membershipResult.newlyAdded;
       if (newlyAdded.length) {
         const ownerProfile = await serverDb.collection('users').doc(uid).get();
         const batch = serverDb.batch();
@@ -1188,7 +1197,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         }
         await batch.commit();
       }
-      return res.status(200).json({ membersCount: nextParticipants.length });
+      return res.status(200).json({ membersCount: membershipResult.membersCount });
     }
 
     if (action === 'remove-member' || action === 'leave') {
