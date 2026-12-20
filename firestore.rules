@@ -37,10 +37,12 @@ service cloud.firestore {
     function chatMember(chatId) {
       let chatPath = /databases/$(database)/documents/chats/$(chatId);
       let memberPath = /databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid);
+      let participants = get(chatPath).data.participants;
       return signedIn()
         && exists(chatPath)
         && (exists(memberPath)
-          || (request.auth.uid in get(chatPath).data.participants));
+          || (participants.size() > 0 && participants[0] == request.auth.uid)
+          || (participants.size() > 1 && participants[1] == request.auth.uid));
     }
     function recipientAllowsDirectMessage(recipientId) {
       let recipientSettingsPath = /databases/$(database)/documents/users/$(recipientId)/settings/preferences;
@@ -1556,11 +1558,12 @@ service cloud.firestore {
         return chat.get('isGroup', false) != true
           || permissions.get('sendMessages', 'all') != 'admins'
           || request.auth.uid == chat.get('ownerId', '')
-          || (request.auth.uid in chat.get('admins', []));
+          || chat.get('admins', []).hasAny([request.auth.uid]);
       }
       allow get, list: if signedIn() && (
         exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid))
-        || (request.auth.uid in resource.data.participants)
+        || (resource.data.participants.size() > 0 && resource.data.participants[0] == request.auth.uid)
+        || (resource.data.participants.size() > 1 && resource.data.participants[1] == request.auth.uid)
       );
       // Clients may open direct conversations only. Group membership is created
       // by the trusted callable after validating every invited account's privacy.
@@ -1579,7 +1582,7 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['unreadCount'])
           || (request.resource.data.unreadCount is int && request.resource.data.unreadCount >= 0 && request.resource.data.unreadCount <= 10000));
       allow delete: if signedIn()
-        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || (request.auth.uid in resource.data.get('participants', [])))
+        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || (resource.data.participants.size() > 0 && resource.data.participants[0] == request.auth.uid) || (resource.data.participants.size() > 1 && resource.data.participants[1] == request.auth.uid))
         && (resource.data.get('isGroup', false) != true || resource.data.get('ownerId', '') == request.auth.uid);
 
       match /messages/{messageId} {
