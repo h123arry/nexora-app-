@@ -183,6 +183,32 @@ async function isChatMember(chatId: string, uid: string, chatData?: Record<strin
   return Array.isArray(participants) && participants.includes(uid);
 }
 
+async function ensureGroupMembershipDirectory(
+  chatRef: FirebaseFirestore.DocumentReference,
+  chatData: Record<string, unknown>,
+): Promise<void> {
+  if (chatData.membershipSchemaVersion === 2) return;
+  const legacyParticipants = Array.isArray(chatData.participants)
+    ? [...new Set(chatData.participants.filter((id): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id)))]
+    : [];
+  for (let offset = 0; offset < legacyParticipants.length; offset += 400) {
+    const ids = legacyParticipants.slice(offset, offset + 400);
+    const refs = ids.map(id => chatRef.collection('members').doc(id));
+    const snapshots = await serverDb.getAll(...refs);
+    const batch = serverDb.batch();
+    snapshots.forEach((snapshot, index) => {
+      if (snapshot.exists) return;
+      batch.create(snapshot.ref, { userId: ids[index], role: ids[index] === chatData.ownerId ? 'owner' : 'member', joinedAt: new Date(), sortKey: offset + index + 1 });
+    });
+    if (snapshots.some(snapshot => !snapshot.exists)) await batch.commit();
+  }
+  await chatRef.update({
+    membershipSchemaVersion: 2,
+    membersCount: Math.max(Number(chatData.membersCount) || 0, legacyParticipants.length),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+}
+
 // Public, crawler-readable post previews. The /s route is intentionally separate
 // from the SPA route so social crawlers receive metadata before any JavaScript runs.
 app.get('/s/post/:postId', async (req, res) => {
