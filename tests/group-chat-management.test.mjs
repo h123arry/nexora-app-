@@ -301,3 +301,11 @@ test('group removal and leaving delete both membership records and user inbox in
   assert.match(removal, /collection\('groupMemberships'\)\.doc\(chatId\)/);
   assert.match(removal, /action === 'leave'/);
 });
+
+
+test('large-group message notifications stream membership pages instead of loading the entire group', async () => {
+  const delivery = await readFile(new URL('../functions/src/messageNotificationDelivery.ts', import.meta.url), 'utf8');
+  assert.match(delivery, /while \(true\)[\s\S]*?orderBy\('sortKey'\)\.limit\(400\)/);
+  assert.match(delivery, /await deliverRecipients\(page\.docs\.map\(member => member\.id\)\)/);
+  assert.match(delivery, /for \(let offset = 0; offset < recipients\.length; offset \+= 400\)/);
+});
