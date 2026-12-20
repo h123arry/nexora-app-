@@ -1281,6 +1281,10 @@ app.post('/api/chat/group-action', async (req, res) => {
           : (Array.isArray(currentAdmins) ? currentAdmins.filter((id): id is string => typeof id === 'string' && id !== memberId) : [latestOwner]);
         if (!next.includes(latestOwner)) next.unshift(latestOwner);
         transaction.update(chatRef, { admins: next, adminsCount: next.length, updatedAt: FieldValue.serverTimestamp() });
+        transaction.update(targetMembership.ref, { role: isNextAdmin ? 'admin' : 'member', updatedAt: FieldValue.serverTimestamp() });
+        transaction.set(serverDb.collection('users').doc(memberId).collection('groupMemberships').doc(chatId), {
+          chatId, role: isNextAdmin ? 'admin' : 'member', updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
         return next;
       });
       return res.status(200).json({ adminIds: nextAdmins });
