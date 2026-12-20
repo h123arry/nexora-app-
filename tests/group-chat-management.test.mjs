@@ -265,3 +265,22 @@ test('large group membership uses per-member records and a per-user inbox index 
   const delivery = await readFile(new URL('../functions/src/messageNotificationDelivery.ts', import.meta.url), 'utf8');
   assert.match(delivery, /chatRef\.collection\('members'\)/);
 });
+
+
+test('legacy group migration preserves owner and administrator roles and creates every member index idempotently', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const migration = server.slice(server.indexOf('async function ensureGroupMembershipDirectory'), server.indexOf('// Public, crawler-readable post previews'));
+  assert.match(migration, /adminIds\.has\(memberId\) \? 'admin' : 'member'/);
+  assert.match(migration, /batch\.set\(snapshot\.ref,[\s\S]*?\{ merge: true \}\)/);
+  assert.match(migration, /users'\)\.doc\(memberId\)\.collection\('groupMemberships'\)/);
+  assert.match(migration, /participants: ownerId \? \[ownerId\] : \[\]/);
+});
+
+test('joining a legacy group migrates existing members before enabling schema version two', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/group-action'"), server.indexOf('const chatNotificationHttpLimiter'));
+  const migration = route.indexOf('await ensureGroupMembershipDirectory(chatRef, chatSnap.data() as Record<string, unknown>);');
+  const join = route.indexOf("if (action === 'join-by-invite')");
+  const joinTransaction = route.indexOf('const joined = await serverDb.runTransaction', join);
+  assert.ok(join >= 0 && migration > join && joinTransaction > migration);
+});
