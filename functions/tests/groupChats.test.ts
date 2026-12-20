@@ -43,7 +43,14 @@ describe('trusted group conversations', () => {
     assert.equal(result.participantCount, 3);
     assert.equal(chat.get('isGroup'), true);
     assert.equal(chat.get('ownerId'), 'group-owner');
-    assert.deepEqual(chat.get('participants'), ['group-owner', ...members.slice(0, 2)]);
+    assert.deepEqual(chat.get('participants'), ['group-owner']);
+    for (const [memberId, role] of [['group-owner', 'owner'], ...members.slice(0, 2).map(id => [id, 'member'])] as Array<[string, string]>) {
+      const membership = await db.collection('chats').doc(result.chatId).collection('members').doc(memberId).get();
+      const inboxIndex = await db.collection('users').doc(memberId).collection('groupMemberships').doc(result.chatId).get();
+      assert.equal(membership.get('role'), role);
+      assert.equal(inboxIndex.get('role'), role);
+      assert.equal(inboxIndex.get('chatId'), result.chatId);
+    }
     const notification = await db.collection('users').doc(members[0]).collection('notifications').doc('group_' + result.chatId).get();
     assert.equal(notification.get('targetId'), result.chatId);
     assert.equal(notification.get('isRead'), false);
