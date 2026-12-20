@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, RefreshCw, ChevronLeft, Camera, MoreVertical, Share2, Bell, ChevronRight } from 'lucide-react';
+import { Loader2, Search, ShieldCheck, UserMinus, UserPlus, Users, X, Crown, Pencil, LogOut, Check, ImagePlus, Link2, Copy, QrCode, ChevronLeft, Camera, MoreVertical, Share2, ChevronRight } from 'lucide-react';
 import type { Chat, User } from '../types';
 import qrcode from '../vendor/qrcode.js';
 import { uploadMediaFile } from '../services/firebase/storageService';
@@ -236,6 +236,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-white/5">{(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar) ? <img src={details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar} alt="" className="h-full w-full object-cover" /> : <Users className="h-7 w-7 text-violet-200" />}</div>
           <h3 className="text-lg font-bold text-white">{details?.name || chat.partnerName}</h3>
           <p className="text-xs text-zinc-400">Scan this code to join the group</p>
+          {inviteExpiry && <p className="text-[10px] text-zinc-500">Invite expires {new Date(inviteExpiry).toLocaleDateString()}</p>}
           <div className="rounded-2xl bg-white p-4">{inviteQrDataUrl ? <img src={inviteQrDataUrl} alt="Group invitation QR code" className="h-56 w-56 max-w-full object-contain" /> : <div className="flex h-56 w-56 items-center justify-center text-xs text-zinc-500">Preparing QR code…</div>}</div>
           <div className="flex flex-wrap items-center justify-center gap-2"><button type="button" onClick={() => void navigator.clipboard.writeText(inviteUrl)} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white"><Copy className="h-4 w-4" /> Copy group link</button><button type="button" onClick={() => scanInputRef.current?.click()} disabled={scanBusy} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-200"><Camera className="h-4 w-4" /> {scanBusy ? "Scanning…" : "Scan QR"}</button></div>
           <input ref={scanInputRef} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Choose a group invitation QR code" onChange={event => void scanInviteQr(event.target.files?.[0])} />
@@ -273,10 +274,9 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
               {(!member.isAdmin || isOwner) && <button type="button" disabled={busy} onClick={() => removeMember(member.id)} className="rounded-lg p-2 text-zinc-500 hover:bg-rose-500/10 hover:text-rose-300" title="Remove member" aria-label="Remove group member"><UserMinus className="h-4 w-4" /></button>}
             </div>}
           </div>)}
-        </div>}
+        </div>)}
         {!showQrCode && !showAllMembers && (details?.membersCount || 0) > (details?.members.length || 0) && <button type="button" onClick={() => setShowAllMembers(true)} className="mt-3 w-full rounded-xl border border-violet-300/15 bg-violet-500/[0.07] px-3 py-3 text-xs font-semibold text-violet-100 hover:bg-violet-500/[0.12]">View all {details?.membersCount || ''} members <span className="ml-1 text-violet-300">→</span></button>}
         {!showQrCode && showAllMembers && nextMemberCursor !== null && <button type="button" onClick={loadMoreMembers} disabled={loadingMoreMembers} className="mt-3 w-full rounded-xl border border-violet-300/15 bg-violet-500/[0.07] px-3 py-3 text-xs font-semibold text-violet-100 disabled:opacity-50">{loadingMoreMembers ? 'Loading…' : `Load next 15 · ${Math.max(0, (details?.membersCount || 0) - (details?.members.length || 0))} remaining`}</button>}
-        )}
         {error && <p role="alert" className="mt-3 rounded-xl border border-rose-400/15 bg-rose-500/[0.06] p-3 text-xs text-rose-200">{error}</p>}
       </div>
       {!showAllMembers && !showQrCode && <footer className="flex items-center justify-between border-t border-white/10 bg-black/20 px-4 py-3">
