@@ -440,7 +440,7 @@ service cloud.firestore {
           && request.resource.data.chatId == chatId
           && request.resource.data.pinned is bool
           && request.resource.data.archived is bool
-          && request.resource.data.muted is bool
+          && (!('muted' in request.resource.data) || request.resource.data.muted is bool)
           && request.resource.data.updatedAt == request.time;
         allow delete: if owner(userId);
       }
