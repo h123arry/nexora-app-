@@ -174,6 +174,24 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     finally { setBusy(false); }
   };
 
+  const openQrCode = async () => {
+    setShowActionsMenu(false);
+    if (!inviteUrl && isAdmin) {
+      setInviteBusy(true);
+      try {
+        const invite = await createGroupInviteLink(chat.id);
+        setInviteUrl(invite.inviteUrl);
+        setInviteExpiry(invite.expiresAt);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'The group QR code could not be prepared.');
+        return;
+      } finally {
+        setInviteBusy(false);
+      }
+    }
+    setShowQrCode(true);
+  };
+
   const openPermissions = async () => {
     setShowActionsMenu(false);
     setPermissionsBusy(true);
@@ -248,13 +266,13 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
             <p className="mt-1 text-xs text-zinc-400">{details?.membersCount ?? chat.membersCount ?? details?.members.length ?? 0} members · {details?.adminIds.length ?? chat.adminsCount ?? 1} admins</p>
           </div>
           <div className="absolute right-0 top-0 flex items-center gap-2">
-            <button type="button" onClick={() => setShowQrCode(true)} className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-zinc-200 hover:bg-white/10" aria-label="Open group QR code"><QrCode className="h-4 w-4" /></button>
+            <button type="button" onClick={() => void openQrCode()} className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-zinc-200 hover:bg-white/10" aria-label="Open group QR code"><QrCode className="h-4 w-4" /></button>
             <button type="button" onClick={() => setShowActionsMenu(value => !value)} className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-zinc-200 hover:bg-white/10" aria-label="Group actions" aria-expanded={showActionsMenu}><MoreVertical className="h-4 w-4" /></button>
             {showActionsMenu && <div className="absolute right-0 top-12 z-30 w-64 overflow-hidden rounded-2xl border border-white/10 bg-[#111827] p-1.5 shadow-2xl">
               {isAdmin && <><button type="button" onClick={() => { setEditing(true); setShowActionsMenu(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><Pencil className="h-4 w-4 text-violet-300" /> Edit group information</button>
               <button type="button" onClick={() => { setShowAddMembers(true); setShowActionsMenu(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><UserPlus className="h-4 w-4 text-violet-300" /> Add members</button>
               <button type="button" onClick={() => void openPermissions()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><ShieldCheck className="h-4 w-4 text-violet-300" /> Group permissions</button></>}
-              <button type="button" onClick={() => { setShowQrCode(true); setShowActionsMenu(false); }} disabled={!inviteUrl} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06] disabled:opacity-40"><QrCode className="h-4 w-4 text-violet-300" /> Group invite QR</button>
+              <button type="button" onClick={() => void openQrCode()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06] disabled:opacity-40"><QrCode className="h-4 w-4 text-violet-300" /> Group invite QR</button>
               {!isOwner && <button type="button" onClick={() => { setShowActionsMenu(false); exitGroup(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-300 hover:bg-rose-500/10"><LogOut className="h-4 w-4" /> Leave group</button>}
             </div>}
           </div>
@@ -292,9 +310,10 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           <h3 className="text-lg font-bold text-white">{details?.name || chat.partnerName}</h3>
           <p className="text-xs text-zinc-400">Scan this code to join the group</p>
           {inviteExpiry && <p className="text-[10px] text-zinc-500">Invite expires {new Date(inviteExpiry).toLocaleDateString()}</p>}
-          <div className="rounded-2xl bg-white p-4">{inviteQrDataUrl ? <img src={inviteQrDataUrl} alt="Group invitation QR code" className="h-56 w-56 max-w-full object-contain" /> : <div className="flex h-56 w-56 items-center justify-center text-xs text-zinc-500">Preparing QR code…</div>}</div>
-          <div className="flex flex-wrap items-center justify-center gap-2"><button type="button" onClick={() => void navigator.clipboard.writeText(inviteUrl)} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white"><Copy className="h-4 w-4" /> Copy group link</button><button type="button" onClick={() => scanInputRef.current?.click()} disabled={scanBusy} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-200"><Camera className="h-4 w-4" /> {scanBusy ? "Scanning…" : "Scan QR"}</button></div>
-          <input ref={scanInputRef} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Choose a group invitation QR code" onChange={event => void scanInviteQr(event.target.files?.[0])} />
+          {inviteUrl ? <div className="rounded-2xl bg-white p-4">{inviteQrDataUrl ? <img src={inviteQrDataUrl} alt="Group invitation QR code" className="h-56 w-56 max-w-full object-contain" /> : <div className="flex h-56 w-56 items-center justify-center text-xs text-zinc-500">Preparing QR code…</div>}</div> : <p className="rounded-xl border border-white/10 px-4 py-6 text-xs text-zinc-400">There is no active group invitation link yet.</p>}
+          {inviteUrl && <div className="flex flex-wrap items-center justify-center gap-2"><button type="button" onClick={() => void navigator.clipboard.writeText(inviteUrl)} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white"><Copy className="h-4 w-4" /> Copy group link</button><button type="button" onClick={() => scanInputRef.current?.click()} disabled={scanBusy} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-200"><Camera className="h-4 w-4" /> {scanBusy ? "Scanning…" : "Scan QR"}</button></div>
+          {inviteUrl && <input ref={scanInputRef} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Choose a group invitation QR code" onChange={event => void scanInviteQr(event.target.files?.[0])} />}
+          {!inviteUrl && isAdmin && <button type="button" disabled={inviteBusy} onClick={() => void openQrCode()} className="rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white">{inviteBusy ? "Preparing…" : "Create invite link"}</button>}
           {isAdmin && <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { await revokeGroupInviteLinks(chat.id); setInviteUrl(''); setInviteExpiry(''); setShowQrCode(false); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not revoke invite link.'); } finally { setInviteBusy(false); } }} className="text-xs font-semibold text-rose-300">Reset invite link</button>}
         </section>}
         {!showAllMembers && !showQrCode && !inviteUrl && isAdmin && <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { const invite = await createGroupInviteLink(chat.id); setInviteUrl(invite.inviteUrl); setInviteExpiry(invite.expiresAt); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create invite link.'); } finally { setInviteBusy(false); } }} className="mb-4 flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-4 py-3 text-sm font-semibold text-zinc-200"><span className="flex items-center gap-3"><Link2 className="h-4 w-4 text-violet-300" /> Create group invite link</span><ChevronRight className="h-4 w-4 text-zinc-500" /></button>}
