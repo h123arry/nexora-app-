@@ -1107,14 +1107,17 @@ app.post('/api/chat/group-action', async (req, res) => {
       const groupPhotoUrl = typeof req.body?.groupPhotoUrl === 'string' ? req.body.groupPhotoUrl.trim().slice(0, 2000) : '';
       if (groupPhotoUrl && !/^https:\/\//i.test(groupPhotoUrl)) return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid group photo.' });
       await serverDb.runTransaction(async transaction => {
-        const latest = await transaction.get(chatRef);
+        const [latest, actorMembership] = await Promise.all([
+          transaction.get(chatRef),
+          transaction.get(chatRef.collection('members').doc(uid)),
+        ]);
         const latestParticipants = latest.get('participants');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const latestAdmins = latest.get('admins');
         const latestPermissionsRaw = latest.get('groupPermissions');
         const latestPermissions = latestPermissionsRaw && typeof latestPermissionsRaw === 'object' ? latestPermissionsRaw as Record<string, unknown> : {};
         const canManage = latestOwner === uid || (Array.isArray(latestAdmins) && latestAdmins.includes(uid)) || latestPermissions.editInfo === 'all';
-        if (!latest.exists || !Array.isArray(latestParticipants) || !latestParticipants.includes(uid) || !canManage) throw new Error('group_admin_required');
+        if (!latest.exists || (!actorMembership.exists && !(Array.isArray(latestParticipants) && latestParticipants.includes(uid))) || !canManage) throw new Error('group_admin_required');
         transaction.update(chatRef, { name, groupName: name, partnerName: name, groupDescription: description, partnerBio: description, ...(groupPhotoUrl ? { groupPhotoUrl, partnerAvatar: groupPhotoUrl } : {}), updatedAt: FieldValue.serverTimestamp() });
       });
       return res.status(200).json({ name, description, groupPhotoUrl });
