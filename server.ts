@@ -960,7 +960,8 @@ app.post('/api/chat/group-action', async (req, res) => {
       });
       return res.status(200).json({ chatId, ...joined });
     }
-    if (!Array.isArray(participants) || !participants.includes(uid)) return res.status(403).json({ code: 'not_group_member', error: 'Only group members can view or manage this conversation.' });
+    if (!(await isChatMember(chatId, uid, chatSnap.data() as Record<string, unknown>))) return res.status(403).json({ code: 'not_group_member', error: 'Only group members can view or manage this conversation.' });
+    await ensureGroupMembershipDirectory(chatRef, chatSnap.data() as Record<string, unknown>);
     const ownerId = String(chatSnap.get('ownerId') || chatSnap.get('creatorId') || '');
     const storedAdmins = chatSnap.get('admins');
     const adminIds = Array.isArray(storedAdmins) ? storedAdmins.filter((id): id is string => typeof id === 'string') : [ownerId];
