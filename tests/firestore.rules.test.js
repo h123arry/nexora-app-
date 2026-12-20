@@ -775,6 +775,29 @@ const publicProfile = (uid) => ({
     }));
   });
 
+  it('authorizes scalable group membership records and enforces admin-only group messaging', async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'chats', 'membership-group'), {
+        id: 'membership-group', participants: ['owner'], isGroup: true, ownerId: 'owner',
+        admins: ['owner'], membershipSchemaVersion: 2, membersCount: 2,
+        groupPermissions: { editInfo: 'admins', addMembers: 'admins', sendMessages: 'admins' },
+        lastMessage: ''
+      });
+      await setDoc(doc(db, 'chats', 'membership-group', 'members', 'owner'), { userId: 'owner', role: 'owner', sortKey: 1 });
+      await setDoc(doc(db, 'chats', 'membership-group', 'members', 'alice'), { userId: 'alice', role: 'member', sortKey: 2 });
+      await setDoc(doc(db, 'users', 'alice', 'groupMemberships', 'membership-group'), { chatId: 'membership-group', role: 'member' });
+    });
+    await assertSucceeds(getDoc(doc(dbFor('alice'), 'chats', 'membership-group')));
+    await assertSucceeds(getDocs(collection(dbFor('alice'), 'users', 'alice', 'groupMemberships')));
+    await assertFails(getDoc(doc(dbFor('mallory'), 'chats', 'membership-group')));
+    await assertFails(setDoc(doc(dbFor('alice'), 'chats', 'membership-group', 'messages', 'member-message'), {
+      id: 'member-message', chatId: 'membership-group', senderId: 'alice', content: 'not allowed', status: 'sent', timestamp: new Date().toISOString()
+    }));
+    await assertSucceeds(setDoc(doc(dbFor('owner'), 'chats', 'membership-group', 'messages', 'admin-message'), {
+      id: 'admin-message', chatId: 'membership-group', senderId: 'owner', content: 'admin announcement', status: 'sent', timestamp: new Date().toISOString()
+    }));
+  });
+
   it('allows group members to message but reserves group deletion for its owner', async () => {
     await seed(async (db) => {
       await setDoc(doc(db, 'chats', 'server-group-chat'), {
