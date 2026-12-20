@@ -191,16 +191,22 @@ async function ensureGroupMembershipDirectory(
   const legacyParticipants = Array.isArray(chatData.participants)
     ? [...new Set(chatData.participants.filter((id): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id)))]
     : [];
-  for (let offset = 0; offset < legacyParticipants.length; offset += 400) {
-    const ids = legacyParticipants.slice(offset, offset + 400);
+  for (let offset = 0; offset < legacyParticipants.length; offset += 200) {
+    const ids = legacyParticipants.slice(offset, offset + 200);
     const refs = ids.map(id => chatRef.collection('members').doc(id));
     const snapshots = await serverDb.getAll(...refs);
     const batch = serverDb.batch();
     snapshots.forEach((snapshot, index) => {
-      if (snapshot.exists) return;
-      batch.create(snapshot.ref, { userId: ids[index], role: ids[index] === chatData.ownerId ? 'owner' : 'member', joinedAt: new Date(), sortKey: offset + index + 1 });
+      if (!snapshot.exists) batch.create(snapshot.ref, {
+        userId: ids[index], role: ids[index] === chatData.ownerId ? 'owner' : 'member',
+        joinedAt: new Date(), sortKey: offset + index + 1,
+      });
+      batch.set(serverDb.collection('users').doc(ids[index]).collection('groupMemberships').doc(chatRef.id), {
+        chatId: chatRef.id, role: ids[index] === chatData.ownerId ? 'owner' : 'member',
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
     });
-    if (snapshots.some(snapshot => !snapshot.exists)) await batch.commit();
+    if (ids.length) await batch.commit();
   }
   await chatRef.update({
     membershipSchemaVersion: 2,
@@ -208,7 +214,6 @@ async function ensureGroupMembershipDirectory(
     updatedAt: FieldValue.serverTimestamp(),
   });
 }
-
 // Public, crawler-readable post previews. The /s route is intentionally separate
 // from the SPA route so social crawlers receive metadata before any JavaScript runs.
 app.get('/s/post/:postId', async (req, res) => {
