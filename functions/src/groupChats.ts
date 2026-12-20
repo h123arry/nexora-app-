@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,150}$/;
-const MAX_GROUP_MEMBERS = 50;
+const MAX_INITIAL_INVITES = 100;
 
 function text(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -18,8 +18,8 @@ export async function createGroupChat(
   const name = text(rawName, 80);
   const description = text(rawDescription, 500);
   if (!ownerUid || !name || name.length < 2 || !Array.isArray(rawParticipantIds)
-    || rawParticipantIds.length < 2 || rawParticipantIds.length >= MAX_GROUP_MEMBERS) {
-    throw new Error('A group needs a name and between 2 and 49 invited members.');
+    || rawParticipantIds.length < 2 || rawParticipantIds.length > MAX_INITIAL_INVITES) {
+    throw new Error('A group needs a name and between 2 and 100 invited members.');
   }
   const participantIds = rawParticipantIds;
   if (participantIds.some((id: unknown) => typeof id !== 'string' || !ID_PATTERN.test(id) || id === ownerUid)
