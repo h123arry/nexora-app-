@@ -1202,29 +1202,36 @@ app.post('/api/chat/group-action', async (req, res) => {
 
     if (action === 'remove-member' || action === 'leave') {
       const targetId = action === 'leave' ? uid : req.body?.memberId;
-      if (!validId(targetId) || targetId === ownerId || !participants.includes(targetId)) {
+      const targetMembership = validId(targetId) ? await chatRef.collection('members').doc(targetId).get() : null;
+      if (!validId(targetId) || targetId === ownerId || !targetMembership?.exists) {
         return res.status(400).json({ code: 'invalid_group_member', error: 'That member cannot be removed from this group.' });
       }
       if (action === 'remove-member' && (!isAdmin || (adminIds.includes(targetId) && ownerId !== uid))) {
         return res.status(403).json({ code: 'group_admin_required', error: 'Only the group owner can remove another administrator.' });
       }
       const outcome = await serverDb.runTransaction(async transaction => {
-        const latest = await transaction.get(chatRef);
+        const actorRef = chatRef.collection('members').doc(uid);
+        const targetRef = chatRef.collection('members').doc(targetId);
+        const [latest, actorMembership, targetMembershipSnapshot] = await Promise.all([
+          transaction.get(chatRef), transaction.get(actorRef), transaction.get(targetRef),
+        ]);
         const current = latest.get('participants');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const latestAdminsRaw = latest.get('admins');
         const latestAdmins = Array.isArray(latestAdminsRaw) ? latestAdminsRaw.filter((id): id is string => typeof id === 'string') : [latestOwner];
-        if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
+        if (!latest.exists || (!actorMembership.exists && !(Array.isArray(current) && current.includes(uid)))) throw new Error('group_unavailable');
         if (action === 'leave' && targetId !== uid) throw new Error('invalid_group_member');
-        if (targetId === latestOwner || !current.includes(targetId)) throw new Error('invalid_group_member');
+        if (targetId === latestOwner || !targetMembershipSnapshot.exists) throw new Error('invalid_group_member');
         if (action === 'remove-member' && (!(latestOwner === uid || latestAdmins.includes(uid)) || (latestAdmins.includes(targetId) && latestOwner !== uid))) {
           throw new Error('group_admin_required');
         }
-        const next = current.filter(id => id !== targetId);
+        const nextParticipants = Array.isArray(current) ? current.filter(id => id !== targetId) : [];
         const nextAdmins = latestAdmins.filter(id => id !== targetId);
-        transaction.update(chatRef, { participants: next, membersCount: next.length, admins: nextAdmins, adminsCount: nextAdmins.length, updatedAt: FieldValue.serverTimestamp() });
-        transaction.delete(chatRef.collection('members').doc(targetId));
-        return next.length;
+        const currentCount = Number(latest.get('membersCount') || (Array.isArray(current) ? current.length : 1));
+        const nextCount = Math.max(0, currentCount - 1);
+        transaction.update(chatRef, { participants: nextParticipants, membershipSchemaVersion: 2, membersCount: nextCount, admins: nextAdmins, adminsCount: nextAdmins.length, updatedAt: FieldValue.serverTimestamp() });
+        transaction.delete(targetRef);
+        return nextCount;
       });
       return res.status(200).json({ membersCount: outcome, left: action === 'leave' });
     }
@@ -1233,15 +1240,20 @@ app.post('/api/chat/group-action', async (req, res) => {
       if (ownerId !== uid) return res.status(403).json({ code: 'group_owner_required', error: 'Only the group owner can change administrator roles.' });
       const memberId = req.body?.memberId;
       const isNextAdmin = req.body?.isAdmin;
-      if (!validId(memberId) || memberId === ownerId || !participants.includes(memberId) || typeof isNextAdmin !== 'boolean') {
+      const adminTargetMembership = validId(memberId) ? await chatRef.collection('members').doc(memberId).get() : null;
+      if (!validId(memberId) || memberId === ownerId || !adminTargetMembership?.exists || typeof isNextAdmin !== 'boolean') {
         return res.status(400).json({ code: 'invalid_admin_change', error: 'Choose a valid group member and role.' });
       }
       const nextAdmins = await serverDb.runTransaction(async transaction => {
-        const latest = await transaction.get(chatRef);
+        const [latest, actorMembership, targetMembership] = await Promise.all([
+          transaction.get(chatRef),
+          transaction.get(chatRef.collection('members').doc(uid)),
+          transaction.get(chatRef.collection('members').doc(memberId)),
+        ]);
         const current = latest.get('participants');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const currentAdmins = latest.get('admins');
-        if (!latest.exists || !Array.isArray(current) || !current.includes(uid)) throw new Error('group_unavailable');
+        if (!latest.exists || (!actorMembership.exists && !(Array.isArray(current) && current.includes(uid))) || !targetMembership.exists) throw new Error('group_unavailable');
         if (latestOwner !== uid) throw new Error('group_owner_required');
         if (!current.includes(memberId)) throw new Error('invalid_group_member');
         const next = isNextAdmin
