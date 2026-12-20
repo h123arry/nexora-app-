@@ -2605,7 +2605,7 @@ privateChatMediaRouter.get('/chat/:chatId/media/:uploaderId/:mediaId', async (re
       serverDb.collection('privateChatMediaAssets').doc(mediaId).get(),
     ]);
     const storagePath = `chats/${chatId}/media/${uploaderId}/${mediaId}`;
-    if (!chat.exists || !Array.isArray(chat.get('participants')) || !chat.get('participants').includes(uid)
+    if (!chat.exists || !(await isChatMember(chatId, uid, chat.data() as Record<string, unknown>))
       || !asset.exists || asset.get('chatId') !== chatId || asset.get('ownerId') !== uploaderId
       || asset.get('storagePath') !== storagePath || asset.get('status') !== 'uploaded') return res.status(404).end();
     const linkedMessage = await chatRef.collection('messages').where('mediaStoragePath', '==', storagePath).limit(1).get();
