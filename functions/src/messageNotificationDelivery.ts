@@ -55,7 +55,7 @@ export function createDirectMessageNotificationDelivery(db: Firestore) {
       if (!chatSnapshot.exists) return;
       const chat = chatSnapshot.data() || {};
       let recipientIds: string[] = [];
-      if (chat.isGroup === true) {
+      if (chat.isGroup === true && chat.membershipSchemaVersion === 2) {
         let cursor: QueryDocumentSnapshot | undefined;
         while (true) {
           let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
