@@ -343,3 +343,10 @@ test('notification-trigger delivery increments unread counts atomically with not
   assert.match(delivery, /batch\.update\(chatRef, unreadUpdates\)/);
   assert.match(delivery, /if \(writes\) \{[\s\S]*?batch\.update\(chatRef, unreadUpdates\)[\s\S]*?await batch\.commit\(\)/);
 });
+
+
+test('removing or leaving a group clears the member unread counter', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const removal = server.slice(server.indexOf("if (action === 'remove-member' || action === 'leave')"), server.indexOf("if (action === 'set-admin')"));
+  assert.match(removal, /unreadCounts\.\$\{targetId\}.*FieldValue\.delete\(\)/);
+});
