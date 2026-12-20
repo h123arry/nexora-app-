@@ -1354,14 +1354,19 @@ app.post('/api/chat/message-notification', async (req, res) => {
     const messageRef = chatRef.collection('messages').doc(messageId);
     const [chatSnap, messageSnap] = await Promise.all([chatRef.get(), messageRef.get()]);
     if (!chatSnap.exists || !messageSnap.exists) return res.status(404).json({ code: 'message_unavailable', error: 'This message is no longer available.' });
-    const participants = chatSnap.get('participants');
     const message = messageSnap.data() || {};
-    if (!(await isChatMember(chatId, uid, chatSnap.data() as Record<string, unknown>)) || message.senderId !== uid) {
+    let chatData = chatSnap.data() as Record<string, unknown>;
+    if (!(await isChatMember(chatId, uid, chatData)) || message.senderId !== uid) {
       return res.status(403).json({ code: 'not_message_sender', error: 'Only the message sender can deliver this activity.' });
     }
-    const isGroup = chatSnap.get('isGroup') === true;
+    if (chatData.isGroup === true && chatData.membershipSchemaVersion !== 2) {
+      await ensureGroupMembershipDirectory(chatRef, chatData);
+      chatData = (await chatRef.get()).data() as Record<string, unknown>;
+    }
+    const participants = chatData.participants;
+    const isGroup = chatData.isGroup === true;
     let recipientIds: string[] = [];
-    if (isGroup && chatSnap.get('membershipSchemaVersion') === 2) {
+    if (isGroup && chatData.membershipSchemaVersion === 2) {
       let memberCursor: QueryDocumentSnapshot | undefined;
       while (true) {
         let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
@@ -1377,8 +1382,8 @@ app.post('/api/chat/message-notification', async (req, res) => {
     const recipients = [...new Set(recipientIds.filter(id => id !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(id)))];
     const receipts = message.recipientReceipts && typeof message.recipientReceipts === 'object'
       ? message.recipientReceipts as Record<string, { status?: string }> : {};
-    if (chatSnap.get('requestStatus') === 'pending') {
-      if (chatSnap.get('requesterId') !== uid) return res.status(403).json({ code: 'request_sender_only', error: 'Only the person who sent this request can add its introduction.' });
+    if (chatData.requestStatus === 'pending') {
+      if (chatData.requesterId !== uid) return res.status(403).json({ code: 'request_sender_only', error: 'Only the person who sent this request can add its introduction.' });
       const recipientId = recipients[0];
       if (!recipientId) return res.status(400).json({ code: 'invalid_request_recipient', error: 'This message request has no recipient.' });
       const [publicProfile, privateProfile] = await Promise.all([
