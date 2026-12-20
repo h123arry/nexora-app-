@@ -21,10 +21,32 @@ test('group administration protects ownership and validates member invitations',
   assert.match(route, /action === 'add-members'/);
   assert.match(route, /group_member_restricted/);
   assert.match(route, /group_member_privacy/);
-  assert.match(route, /merged\.length > 50/);
+  assert.match(route, /merged\.length > 1024/);
   assert.match(route, /targetId === ownerId/);
   assert.match(route, /if \(ownerId !== uid\).*group_owner_required/s);
+  assert.match(route, /rawIds.length > 100/);
   assert.match(server, /ownerId: ownerUid, creatorId: ownerUid, admins: \[ownerUid\]/);
+});
+
+test('invite joins enforce account eligibility and both sides of group privacy', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/group-action'"), server.indexOf('const chatNotificationHttpLimiter'));
+  const join = route.slice(route.indexOf("if (action === 'join-by-invite')"), route.indexOf("if (!Array.isArray(participants)"));
+  assert.match(join, /joiningUser\.get\('isBanned'\)/);
+  assert.match(join, /joiningUser\.get\('isSuspended'\)/);
+  assert.match(join, /joiningUser\.get\('isSeedProfile'\)/);
+  assert.match(join, /joiningBlocked\.includes\(inviteOwnerId\)/);
+  assert.match(join, /ownerBlocked\.includes\(uid\)/);
+  assert.match(join, /allowDms/);
+});
+
+test('group administrator changes remain owner-controlled and protect owner membership', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/chat/group-action'"), server.indexOf('const chatNotificationHttpLimiter'));
+  assert.match(route, /if \(ownerId !== uid\) return res\.status\(403\).*group_owner_required/s);
+  assert.match(route, /targetId === ownerId/);
+  assert.match(route, /latestAdmins\.includes\(targetId\) && latestOwner !== uid/);
+  assert.match(route, /if \(!isAdmin && action !== 'leave'\)/);
 });
 
 test('group details modal exposes member, role, group information and leave controls', async () => {
@@ -36,6 +58,9 @@ test('group details modal exposes member, role, group information and leave cont
   assert.match(modal, /updateGroupChat/);
   assert.match(modal, /leaveGroupChat/);
   assert.match(modal, /Group details/);
+  assert.match(modal, /groupPhotoFile/);
+  assert.match(modal, /onViewProfile/);
+  assert.match(modal, /old.length < 100/);
 });
 
 test('inbox prioritizes pinned and unread conversations and opens group details', async () => {
@@ -62,4 +87,138 @@ test('voice note uploads report progress and keep retryable recorded audio', asy
   assert.match(inbox, /uploadProgress: progress/);
   assert.match(recorder, /recordedBlob/);
   assert.match(recorder, /sendError \? 'Retry' : 'Send'/);
+});
+
+test('group membership directory supports bounded cursor pages', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /chatRef\.collection\('members'\)/);
+  assert.match(server, /action === 'details' \|\| action === 'members-page'/);
+  assert.match(server, /\.limit\(pageSize \+ 1\)/);
+  assert.match(server, /nextCursor/);
+  const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
+  assert.match(service, /getGroupChatMembersPage/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /Load next 15/);
+  assert.match(modal, /loadingMoreMembers/);
+});
+
+test('group invitations generate QR codes locally and validate scanned NEXORA invite links', async () => {
+  const qrLibrary = await readFile(new URL('../src/vendor/qrcode.js', import.meta.url), 'utf8');
+  assert.match(qrLibrary, /Licensed under the MIT license/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /qrcode\(0, 'M'\)/);
+  assert.match(modal, /createDataURL\(5, 2\)/);
+  assert.match(modal, /BarcodeDetector/);
+  assert.match(modal, /joinGroup/);
+  assert.match(modal, /invite\.hostname === 'nexoraapp\.com\.ng'/);
+});
+
+test('group member search is authenticated and searches the complete server-side membership', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /'members-search'/);
+  assert.match(server, /action === 'members-search'/);
+  assert.match(server, /for \(let offset = 0; offset < participants\.length/);
+  assert.match(server, /serverDb\.getAll\(\.\.\.ids\.map/);
+  const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
+  assert.match(service, /searchGroupChatMembers/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /searchGroupChatMembers\(chat\.id, term\)/);
+  assert.match(modal, /Search all group members/);
+});
+
+test('conversation mute preferences sync across devices and suppress matching push alerts', async () => {
+  const preferences = await readFile(new URL('../src/services/firebase/inboxPreferencesService.ts', import.meta.url), 'utf8');
+  assert.match(preferences, /muted: boolean/);
+  assert.match(preferences, /muted: item\.data\(\)\.muted === true/);
+  assert.match(preferences, /item\.pinned \|\| item\.archived \|\| item\.muted/);
+  assert.match(preferences, /muted: typeof patch\.muted === 'boolean'/);
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /'chatId', 'pinned', 'archived', 'muted', 'updatedAt'/);
+  assert.match(rules, /request\.resource\.data\.muted is bool/);
+  const push = await readFile(new URL('../functions/src/pushDelivery.ts', import.meta.url), 'utf8');
+  assert.match(push, /collection\('inboxPreferences'\)\.doc\(targetId\)/);
+  assert.match(push, /shouldSendChatNotificationPush/);
+});
+
+test('HTTP message activity retries do not duplicate unread counts or exceed batch limits', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const start = server.indexOf("app.post('/api/chat/message-notification'");
+  const end = server.indexOf("app.use('/api/social/post-view'", start);
+  const route = server.slice(start, end);
+  assert.match(route, /for \(let offset = 0; offset < unreadRecipients\.length; offset \+= 400\)/);
+  assert.match(route, /serverDb\.runTransaction\(async transaction/);
+  assert.match(route, /if \(snapshot\.exists\) return/);
+  assert.match(route, /transaction\.create\(notificationRef/);
+  assert.match(route, /FieldValue\.increment\(1\)/);
+  assert.match(route, /return res\.status\(200\)\.json\(\{ delivered \}\)/);
+});
+
+test('group message notification fan-out is retryable, idempotent and stays below Firestore batch limits', async () => {
+  const delivery = await readFile(new URL('../functions/src/messageNotificationDelivery.ts', import.meta.url), 'utf8');
+  assert.match(delivery, /retry: true/);
+  assert.match(delivery, /offset \+= 400/);
+  assert.match(delivery, /db\.getAll\(\.\.\.refs\)/);
+  assert.match(delivery, /batch\.create\(snapshot\.ref/);
+  assert.match(delivery, /message_\$\{messageId\}/);
+});
+
+test('group invite links are hashed, expire, can be revoked, and accept members', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /action === 'create-invite'/);
+  assert.match(server, /createHash\('sha256'\)\.update\(token\)/);
+  assert.match(server, /7 \* 24 \* 60 \* 60_000/);
+  assert.match(server, /action === 'revoke-invite'/);
+  assert.match(server, /action === 'join-by-invite'/);
+  assert.match(server, /invite_unavailable/);
+  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /joinGroupByInvite/);
+  assert.match(app, /params\.get\('joinGroup'\)/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /Invite link/);
+  assert.match(modal, /revokeGroupInviteLinks/);
+});
+
+test('ordinary group members can retrieve the active invite link while only admins create or revoke it', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const getInvite = server.indexOf("if (action === 'get-invite')");
+  const createInvite = server.indexOf("if (action === 'create-invite')");
+  const adminGate = server.indexOf("if (!isAdmin && action !== 'leave')");
+  assert.ok(getInvite >= 0 && createInvite > getInvite && adminGate > createInvite);
+  assert.match(server, /action === 'get-invite'[\s\S]*?activeInvite\.get\('token'\)/);
+  assert.match(server, /if \(!isAdmin\) return res\.status\(403\)[\s\S]*?Only group admins can create invite links/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /getGroupInviteLink\(chat\.id\)/);
+  assert.match(modal, /isAdmin \? <button/);
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /match \/groupInvites\/{inviteId}/);
+});
+
+test('group details starts with a compact 15-member preview and progressively reveals more', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /const pageSize = 15/);
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /Showing \\{details\\?\\.members\\.length \\|\\| 0\\} of/);
+  assert.match(modal, /View all \{details\?\.membersCount/);
+  assert.match(modal, /Search all group members/);
+  assert.match(modal, /const visibleMembers = useMemo/);
+});
+
+test('view all members opens a dedicated full-screen directory with incremental loading', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /showAllMembers/);
+  assert.match(modal, /fixed inset-0 z-\[95\]/);
+  assert.match(modal, /View all \{details\?\.membersCount/);
+  assert.match(modal, /Load next 15/);
+  assert.match(modal, /Back to group details/);
+});
+
+test('group member directory uses real profile photos and a graceful initials fallback', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  for (const field of ['avatarUrl', 'photoURL', 'photoUrl', 'profilePicture', 'profileImage', 'profilePhoto']) {
+    assert.ok(server.includes(field), 'supports profile photo field ' + field);
+  }
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /member\.avatar && <img/);
+  assert.match(modal, /profile picture/);
+  assert.match(modal, /onError=\{event => \{ event\.currentTarget\.style\.display = "none"/);
 });

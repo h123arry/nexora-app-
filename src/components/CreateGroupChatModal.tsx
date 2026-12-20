@@ -24,13 +24,13 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
   const candidates = useMemo(() => creators
     .filter(user => user.id !== currentUserId)
     .filter(user => !search.trim() || user.name.toLowerCase().includes(search.toLowerCase()) || user.username.toLowerCase().includes(search.toLowerCase()))
-    .slice(0, 60), [creators, currentUserId, search]);
+    .slice(0, 100), [creators, currentUserId, search]);
 
   if (!isOpen) return null;
 
   const toggleMember = (id: string) => setSelected(current => current.includes(id)
     ? current.filter(item => item !== id)
-    : current.length < 49 ? [...current, id] : current);
+    : current.length < 100 ? [...current, id] : current);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -58,7 +58,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
       </div>
       <label className="mb-3 block text-xs text-zinc-300">{copy.inboxGroupName}<input value={name} onChange={event => setName(event.target.value)} minLength={2} maxLength={80} required className="nx-field mt-1 w-full px-3 py-2" placeholder="e.g. NEXORA Creators" /></label>
       <label className="mb-4 block text-xs text-zinc-300">{copy.inboxGroupDescription}<textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={500} rows={2} className="nx-field mt-1 w-full px-3 py-2" placeholder="What is this group for?" /></label>
-      <div className="mb-2 flex items-center justify-between"><label htmlFor="group-member-search" className="text-xs font-semibold text-zinc-300">{copy.inboxInviteMembers} ({selected.length}/49)</label><span className="text-[10px] text-zinc-500">{copy.inboxSelectAtLeastTwo}</span></div>
+      <div className="mb-2 flex items-center justify-between"><label htmlFor="group-member-search" className="text-xs font-semibold text-zinc-300">{copy.inboxInviteMembers} ({selected.length}/100)</label><span className="text-[10px] text-zinc-500">{copy.inboxSelectAtLeastTwo}</span></div>
       <div className="relative mb-3"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" /><input id="group-member-search" value={search} onChange={event => setSearch(event.target.value)} className="nx-field w-full pl-9 pr-3 py-2 text-xs" placeholder={copy.inboxSearchPeople} /></div>
       <div className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-white/10 p-1">
         {candidates.length === 0 ? <p className="p-4 text-center text-xs text-zinc-500">{copy.inboxNoAccounts}</p> : candidates.map(user => {

@@ -305,6 +305,7 @@ export interface Chat {
   ownerId?: string;
   groupDescription?: string;
   groupBanner?: string;
+  groupPhotoUrl?: string;
   groupCategory?: string;
   groupPrivacy?: 'public' | 'private' | 'invite';
   groupTheme?: string; // Hex or tailwind class

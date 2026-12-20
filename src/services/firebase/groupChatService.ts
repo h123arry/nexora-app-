@@ -13,9 +13,17 @@ export interface GroupChatDetails {
   id: string;
   name: string;
   description: string;
+  groupPhotoUrl?: string;
   ownerId: string;
   adminIds: string[];
   members: GroupChatMember[];
+  nextCursor?: number | null;
+  membersCount?: number;
+}
+export interface GroupInviteLink { inviteUrl: string; expiresAt: string; }
+export interface GroupChatMembersPage {
+  members: GroupChatMember[];
+  nextCursor: number | null;
 }
 
 async function groupRequest<T>(body: Record<string, unknown>): Promise<T> {
@@ -52,8 +60,18 @@ export async function createGroupChat(name: string, description: string, partici
 export async function getGroupChatDetails(chatId: string): Promise<GroupChatDetails> {
   return groupRequest<GroupChatDetails>({ chatId, action: 'details' });
 }
-export async function updateGroupChat(chatId: string, name: string, description: string): Promise<{ name: string; description: string }> {
-  return groupRequest({ chatId, action: 'update', name, description });
+export async function getGroupChatMembersPage(chatId: string, cursor = 0): Promise<GroupChatMembersPage> {
+  return groupRequest<GroupChatMembersPage>({ chatId, action: 'members-page', cursor });
+}
+export async function searchGroupChatMembers(chatId: string, query: string): Promise<GroupChatMember[]> {
+  const term = query.trim();
+  if (term.length < 2) return [];
+  const result = await groupRequest<{ members: GroupChatMember[] }>({ chatId, action: 'members-search', query: term });
+  return Array.isArray(result.members) ? result.members : [];
+}
+
+export async function updateGroupChat(chatId: string, name: string, description: string, groupPhotoUrl = ''): Promise<{ name: string; description: string; groupPhotoUrl: string }> {
+  return groupRequest({ chatId, action: 'update', name, description, groupPhotoUrl });
 }
 export async function addGroupMembers(chatId: string, memberIds: string[]): Promise<{ membersCount: number }> {
   return groupRequest({ chatId, action: 'add-members', memberIds });
@@ -66,4 +84,18 @@ export async function setGroupAdmin(chatId: string, memberId: string, isAdmin: b
 }
 export async function leaveGroupChat(chatId: string): Promise<{ left: boolean }> {
   return groupRequest({ chatId, action: 'leave' });
+}
+
+export async function createGroupInviteLink(chatId: string): Promise<GroupInviteLink> {
+  return groupRequest<GroupInviteLink>({ chatId, action: 'create-invite' });
+}
+export async function revokeGroupInviteLinks(chatId: string): Promise<{ revoked: boolean }> {
+  return groupRequest({ chatId, action: 'revoke-invite' });
+}
+export async function joinGroupByInvite(chatId: string, token: string): Promise<{ chatId: string; alreadyMember: boolean; membersCount: number }> {
+  return groupRequest({ chatId, action: 'join-by-invite', token });
+}
+
+export async function getGroupInviteLink(chatId: string): Promise<GroupInviteLink> {
+  return groupRequest<GroupInviteLink>({ chatId, action: 'get-invite' });
 }

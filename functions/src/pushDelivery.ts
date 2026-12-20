@@ -76,6 +76,11 @@ export function notificationPreferenceKey(type: string): NotificationPreferenceK
   return null;
 }
 
+export function shouldSendChatNotificationPush(chatPreference: unknown): boolean {
+  return !(chatPreference && typeof chatPreference === 'object'
+    && (chatPreference as Record<string, unknown>).muted === true);
+}
+
 export function shouldSendNotificationPush(preferences: unknown, type: string): boolean {
   if (!preferences || typeof preferences !== 'object') return true;
   const settings = preferences as Record<string, unknown>;
@@ -138,14 +143,19 @@ export function createNotificationPushDelivery(db: Firestore, app: App) {
         typeof notification.actorName !== 'string' || !notification.actorName.trim()
         || typeof notification.avatar !== 'string' || !notification.avatar.trim()
       );
-      const [tokensSnapshot, preferencesSnapshot, actorProfileSnapshot, verifiedIdentitySnapshot] = await Promise.all([
+      const targetId = typeof notification.targetId === 'string' ? notification.targetId : '';
+      const [tokensSnapshot, preferencesSnapshot, actorProfileSnapshot, verifiedIdentitySnapshot, chatPreferenceSnapshot] = await Promise.all([
         db.collection('users').doc(userId).collection('pushTokens').get(),
         db.collection('users').doc(userId).collection('settings').doc('preferences').get(),
         needsActorProfile && actorId ? db.collection('publicProfiles').doc(actorId).get() : Promise.resolve(null),
         actorId ? db.collection('verifiedIdentities').doc(actorId).get() : Promise.resolve(null),
+        targetId ? db.collection('users').doc(userId).collection('inboxPreferences').doc(targetId).get() : Promise.resolve(null),
       ]);
       if (tokensSnapshot.empty) return;
 
+      // Per-conversation mute is account-owned and applies across all devices.
+      // It suppresses push delivery without deleting the in-app notification.
+      if (!shouldSendChatNotificationPush(chatPreferenceSnapshot?.data())) return;
       const preferences = preferencesSnapshot.data()?.notifications;
       const type = typeof notification.type === 'string' ? notification.type : 'system';
       if (!shouldSendNotificationPush(preferences, type)) return;
