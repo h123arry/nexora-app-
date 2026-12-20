@@ -42,8 +42,7 @@ service cloud.firestore {
       return signedIn()
         && exists(chatPath)
         && (exists(memberPath)
-          || (participants.size() > 0 && participants[0] == request.auth.uid)
-          || (participants.size() > 1 && participants[1] == request.auth.uid));
+          || participants.hasAny([request.auth.uid]));
     }
     function recipientAllowsDirectMessage(recipientId) {
       let recipientSettingsPath = /databases/$(database)/documents/users/$(recipientId)/settings/preferences;
@@ -1581,7 +1580,7 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['unreadCount'])
           || (request.resource.data.unreadCount is int && request.resource.data.unreadCount >= 0 && request.resource.data.unreadCount <= 10000));
       allow delete: if signedIn()
-        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || legacyChatMember())
+        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || chatMember(chatId))
         && (resource.data.get('isGroup', false) != true || resource.data.get('ownerId', '') == request.auth.uid);
 
       match /messages/{messageId} {
