@@ -1579,7 +1579,7 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['unreadCount'])
           || (request.resource.data.unreadCount is int && request.resource.data.unreadCount >= 0 && request.resource.data.unreadCount <= 10000));
       allow delete: if signedIn()
-        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || request.auth.uid in resource.data.get('participants', []))
+        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || (request.auth.uid in resource.data.get('participants', [])))
         && (resource.data.get('isGroup', false) != true || resource.data.get('ownerId', '') == request.auth.uid);
 
       match /messages/{messageId} {
