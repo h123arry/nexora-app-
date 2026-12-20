@@ -862,7 +862,7 @@ app.post('/api/chat/create-group', async (req, res) => {
     const ownerAvatar = typeof owner.get('avatar') === 'string' ? String(owner.get('avatar')).slice(0, 2000) : '';
     const participants = [ownerUid, ...participantIds];
     const chat = {
-      id: chatId, participants: [ownerUid], isGroup: true, isBroadcast: false,
+      id: chatId, participants: [ownerUid], membershipSchemaVersion: 2, isGroup: true, isBroadcast: false,
       ownerId: ownerUid, creatorId: ownerUid, admins: [ownerUid], partnerId: 'group-' + chatId,
       partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '', groupPhotoUrl: '',
       partnerBio: description, groupDescription: description, groupCategory: 'General',
@@ -879,6 +879,9 @@ app.post('/api/chat/create-group', async (req, res) => {
       batch.create(chatRef.collection('members').doc(memberId), {
         userId: memberId, role: memberId === ownerUid ? 'owner' : 'member',
         joinedAt: now, sortKey: now.getTime() + index,
+      });
+      batch.create(serverDb.collection('users').doc(memberId).collection('groupMemberships').doc(chatId), {
+        chatId, role: memberId === ownerUid ? 'owner' : 'member', updatedAt: now,
       });
     }
     for (const memberId of participantIds) {
