@@ -57,7 +57,7 @@ export function watchInboxChats(
     const requestId = ++membershipRequest;
     const refs = snapshot.docs
       .map(member => member.ref.parent.parent)
-      .filter((ref): ref is NonNullable<typeof ref> => ref !== null);
+      .filter((ref): ref is DocumentReference<DocumentData> => ref !== null);
     void Promise.all(refs.map(ref => getDoc(ref))).then(documents => {
       if (requestId !== membershipRequest) return;
       groupChats.clear();
