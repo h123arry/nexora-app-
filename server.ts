@@ -7,7 +7,7 @@ import { replaceTerminology } from './src/data/copyDictionary';
 import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { parseFirebaseServiceAccountJson } from './server/firebaseAdminCredentials';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore, type DocumentReference, type DocumentSnapshot } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type DocumentReference, type DocumentSnapshot, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
@@ -996,7 +996,7 @@ app.post('/api/chat/group-action', async (req, res) => {
       const term = typeof req.body?.query === 'string' ? req.body.query.trim().toLowerCase().slice(0, 80) : '';
       if (term.length < 2) return res.status(400).json({ code: 'search_term_too_short', error: 'Enter at least two characters to search group members.' });
       const matches: Array<{ id: string; name: string; username: string; avatar: string; isAdmin: boolean; isOwner: boolean }> = [];
-      let memberCursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+      let memberCursor: QueryDocumentSnapshot | undefined;
       while (matches.length < 40) {
         let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
         if (memberCursor) memberQuery = chatRef.collection('members').orderBy('sortKey').startAfter(memberCursor).limit(400);
