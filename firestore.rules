@@ -1558,14 +1558,17 @@ service cloud.firestore {
           || request.auth.uid == chat.get('ownerId', '')
           || request.auth.uid in chat.get('admins', []);
       }
-      allow get, list: if chatMember(chatId);
+      allow get, list: if signedIn() && (
+        exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid))
+        || request.auth.uid in resource.data.get('participants', [])
+      );
       // Clients may open direct conversations only. Group membership is created
       // by the trusted callable after validating every invited account's privacy.
       // Direct chats and message requests are created by the authenticated Render API,
       // which checks both users' current privacy and block preferences atomically.
       allow create: if false;
       allow update: if signedIn()
-        && chatMember(chatId)
+        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || request.auth.uid in resource.data.get('participants', []))
         && request.resource.data.participants == resource.data.participants
         && recipientAllowsMessage(chatId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastTimestamp', 'unreadCount', 'updatedAt'])
@@ -1576,7 +1579,7 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['unreadCount'])
           || (request.resource.data.unreadCount is int && request.resource.data.unreadCount >= 0 && request.resource.data.unreadCount <= 10000));
       allow delete: if signedIn()
-        && chatMember(chatId)
+        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || request.auth.uid in resource.data.get('participants', []))
         && (resource.data.get('isGroup', false) != true || resource.data.get('ownerId', '') == request.auth.uid);
 
       match /messages/{messageId} {
