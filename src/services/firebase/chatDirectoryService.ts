@@ -1,4 +1,4 @@
-import { collection, collectionGroup, doc, getDoc, limit, onSnapshot, orderBy, query, where, type Unsubscribe } from 'firebase/firestore';
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, where, type Unsubscribe } from 'firebase/firestore';
 import type { Chat, User } from '../../types';
 import { auth, db } from './config';
 import { mapInboxChatRecord } from '../messaging/chatDirectory';
@@ -49,15 +49,12 @@ export function watchInboxChats(
   }, error => onError?.(error));
 
   const membershipQuery = query(
-    collectionGroup(db, 'members'),
-    where('userId', '==', uid),
+    collection(db, 'users', uid, 'groupMemberships'),
     limit(MAX_INBOX_CHATS),
   );
   const membershipUnsubscribe = onSnapshot(membershipQuery, snapshot => {
     const requestId = ++membershipRequest;
-    const refs = snapshot.docs
-      .map(member => member.ref.parent.parent)
-      .filter((ref): ref is DocumentReference<DocumentData> => ref !== null);
+    const refs = snapshot.docs.map(member => doc(db, 'chats', member.id));
     void Promise.all(refs.map(ref => getDoc(ref))).then(documents => {
       if (requestId !== membershipRequest) return;
       groupChats.clear();
