@@ -41,7 +41,9 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [inviteQrDataUrl, setInviteQrDataUrl] = useState('');
   const [scanBusy, setScanBusy] = useState(false);
   const scanInputRef = React.useRef<HTMLInputElement | null>(null);
-  const [inviteBusy, setInviteBusy] = useState(false);\n  const [showActionsMenu, setShowActionsMenu] = useState(false);\n  const [showQrCode, setShowQrCode] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const [showQrCode, setShowQrCode] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
@@ -274,7 +276,8 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         </div>}
         {!showQrCode && !showAllMembers && (details?.membersCount || 0) > (details?.members.length || 0) && <button type="button" onClick={() => setShowAllMembers(true)} className="mt-3 w-full rounded-xl border border-violet-300/15 bg-violet-500/[0.07] px-3 py-3 text-xs font-semibold text-violet-100 hover:bg-violet-500/[0.12]">View all {details?.membersCount || ''} members <span className="ml-1 text-violet-300">→</span></button>}
         {!showQrCode && showAllMembers && nextMemberCursor !== null && <button type="button" onClick={loadMoreMembers} disabled={loadingMoreMembers} className="mt-3 w-full rounded-xl border border-violet-300/15 bg-violet-500/[0.07] px-3 py-3 text-xs font-semibold text-violet-100 disabled:opacity-50">{loadingMoreMembers ? 'Loading…' : `Load next 15 · ${Math.max(0, (details?.membersCount || 0) - (details?.members.length || 0))} remaining`}</button>}
-        )}\n        {error && <p role="alert" className="mt-3 rounded-xl border border-rose-400/15 bg-rose-500/[0.06] p-3 text-xs text-rose-200">{error}</p>}
+        )}
+        {error && <p role="alert" className="mt-3 rounded-xl border border-rose-400/15 bg-rose-500/[0.06] p-3 text-xs text-rose-200">{error}</p>}
       </div>
       {!showAllMembers && !showQrCode && <footer className="flex items-center justify-between border-t border-white/10 bg-black/20 px-4 py-3">
         <span className="text-[10px] text-zinc-500">{isOwner ? 'You own this group' : isAdmin ? 'Group administrator' : 'Group member'}</span>
