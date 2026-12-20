@@ -40,7 +40,7 @@ service cloud.firestore {
       return signedIn()
         && exists(chatPath)
         && (exists(memberPath)
-          || (request.auth.uid in get(chatPath).data.get('participants', [])));
+          || get(chatPath).data.get('participants', []).hasAny([request.auth.uid]));
     }
     function recipientAllowsDirectMessage(recipientId) {
       let recipientSettingsPath = /databases/$(database)/documents/users/$(recipientId)/settings/preferences;
@@ -1556,11 +1556,11 @@ service cloud.firestore {
         return chat.get('isGroup', false) != true
           || permissions.get('sendMessages', 'all') != 'admins'
           || request.auth.uid == chat.get('ownerId', '')
-          || request.auth.uid in chat.get('admins', []);
+          || chat.get('admins', []).hasAny([request.auth.uid]);
       }
       allow get, list: if signedIn() && (
         exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid))
-        || (request.auth.uid in resource.data.get('participants', []))
+        || resource.data.get('participants', []).hasAny([request.auth.uid])
       );
       // Clients may open direct conversations only. Group membership is created
       // by the trusted callable after validating every invited account's privacy.
@@ -1568,7 +1568,7 @@ service cloud.firestore {
       // which checks both users' current privacy and block preferences atomically.
       allow create: if false;
       allow update: if signedIn()
-        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || request.auth.uid in resource.data.get('participants', []))
+        && (exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid)) || resource.data.get('participants', []).hasAny([request.auth.uid]))
         && request.resource.data.participants == resource.data.participants
         && recipientAllowsMessage(chatId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastTimestamp', 'unreadCount', 'updatedAt'])
