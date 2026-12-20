@@ -188,29 +188,38 @@ async function ensureGroupMembershipDirectory(
   chatData: Record<string, unknown>,
 ): Promise<void> {
   if (chatData.membershipSchemaVersion === 2) return;
+  const ownerId = String(chatData.ownerId || chatData.creatorId || '');
+  const adminIds = new Set(Array.isArray(chatData.admins)
+    ? chatData.admins.filter((id): id is string => typeof id === 'string')
+    : []);
+  if (ownerId) adminIds.add(ownerId);
   const legacyParticipants = Array.isArray(chatData.participants)
     ? [...new Set(chatData.participants.filter((id): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id)))]
     : [];
+  if (ownerId && !legacyParticipants.includes(ownerId)) legacyParticipants.unshift(ownerId);
   for (let offset = 0; offset < legacyParticipants.length; offset += 200) {
     const ids = legacyParticipants.slice(offset, offset + 200);
     const refs = ids.map(id => chatRef.collection('members').doc(id));
     const snapshots = await serverDb.getAll(...refs);
     const batch = serverDb.batch();
     snapshots.forEach((snapshot, index) => {
-      if (!snapshot.exists) batch.create(snapshot.ref, {
-        userId: ids[index], role: ids[index] === (chatData.ownerId || chatData.creatorId) ? 'owner' : 'member',
-        joinedAt: new Date(), sortKey: offset + index + 1,
-      });
-      batch.set(serverDb.collection('users').doc(ids[index]).collection('groupMemberships').doc(chatRef.id), {
-        chatId: chatRef.id, role: ids[index] === (chatData.ownerId || chatData.creatorId) ? 'owner' : 'member',
-        updatedAt: FieldValue.serverTimestamp(),
+      const memberId = ids[index];
+      const role = memberId === ownerId ? 'owner' : adminIds.has(memberId) ? 'admin' : 'member';
+      batch.set(snapshot.ref, {
+        userId: memberId,
+        role,
+        joinedAt: snapshot.get('joinedAt') || new Date(),
+        sortKey: snapshot.get('sortKey') ?? offset + index + 1,
+      }, { merge: true });
+      batch.set(serverDb.collection('users').doc(memberId).collection('groupMemberships').doc(chatRef.id), {
+        chatId: chatRef.id, role, updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     });
     if (ids.length) await batch.commit();
   }
   await chatRef.update({
     membershipSchemaVersion: 2,
-    participants: [String(chatData.ownerId || chatData.creatorId || legacyParticipants[0] || '')].filter(Boolean),
+    participants: ownerId ? [ownerId] : [],
     membersCount: Math.max(Number(chatData.membersCount) || 0, legacyParticipants.length),
     updatedAt: FieldValue.serverTimestamp(),
   });
@@ -929,6 +938,9 @@ app.post('/api/chat/group-action', async (req, res) => {
     if (!chatSnap.exists || chatSnap.get('isGroup') !== true) return res.status(404).json({ code: 'group_unavailable', error: 'This group is no longer available.' });
     const participants = chatSnap.get('participants');
     if (action === 'join-by-invite') {
+      // Convert legacy participant arrays before marking a group as schema v2;
+      // otherwise existing members would lose their membership records/indexes.
+      await ensureGroupMembershipDirectory(chatRef, chatSnap.data() as Record<string, unknown>);
       const token = typeof req.body?.token === 'string' ? req.body.token : '';
       if (!/^[A-Za-z0-9_-]{32,100}$/.test(token)) return res.status(400).json({ code: 'invalid_invite', error: 'This invite link is not valid.' });
       const inviteId = createHash('sha256').update(token).digest('hex');
