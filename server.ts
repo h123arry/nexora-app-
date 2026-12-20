@@ -198,11 +198,11 @@ async function ensureGroupMembershipDirectory(
     const batch = serverDb.batch();
     snapshots.forEach((snapshot, index) => {
       if (!snapshot.exists) batch.create(snapshot.ref, {
-        userId: ids[index], role: ids[index] === chatData.ownerId ? 'owner' : 'member',
+        userId: ids[index], role: ids[index] === (chatData.ownerId || chatData.creatorId) ? 'owner' : 'member',
         joinedAt: new Date(), sortKey: offset + index + 1,
       });
       batch.set(serverDb.collection('users').doc(ids[index]).collection('groupMemberships').doc(chatRef.id), {
-        chatId: chatRef.id, role: ids[index] === chatData.ownerId ? 'owner' : 'member',
+        chatId: chatRef.id, role: ids[index] === (chatData.ownerId || chatData.creatorId) ? 'owner' : 'member',
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     });
@@ -210,6 +210,7 @@ async function ensureGroupMembershipDirectory(
   }
   await chatRef.update({
     membershipSchemaVersion: 2,
+    participants: [String(chatData.ownerId || chatData.creatorId || legacyParticipants[0] || '')].filter(Boolean),
     membersCount: Math.max(Number(chatData.membersCount) || 0, legacyParticipants.length),
     updatedAt: FieldValue.serverTimestamp(),
   });
