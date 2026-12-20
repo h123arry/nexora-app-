@@ -7,7 +7,7 @@ import { replaceTerminology } from './src/data/copyDictionary';
 import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { parseFirebaseServiceAccountJson } from './server/firebaseAdminCredentials';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore, type DocumentSnapshot } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type DocumentReference, type DocumentSnapshot } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
@@ -184,7 +184,7 @@ async function isChatMember(chatId: string, uid: string, chatData?: Record<strin
 }
 
 async function ensureGroupMembershipDirectory(
-  chatRef: FirebaseFirestore.DocumentReference,
+  chatRef: DocumentReference,
   chatData: Record<string, unknown>,
 ): Promise<void> {
   if (chatData.membershipSchemaVersion === 2) return;
