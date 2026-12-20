@@ -450,6 +450,12 @@ service cloud.firestore {
         allow delete: if owner(userId);
       }
 
+      // Server-maintained index for discovering groups without a giant participants array.
+      match /groupMemberships/{chatId} {
+        allow get, list: if owner(userId);
+        allow create, update, delete: if false;
+      }
+
       match /memoryEvents/{eventId} { allow read, write: if owner(userId); }
       match /memoryState/{stateId} { allow read, write: if owner(userId); }
       match /settings/{settingId} {
