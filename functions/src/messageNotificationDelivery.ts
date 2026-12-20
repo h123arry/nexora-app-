@@ -1,4 +1,4 @@
-import type { Firestore } from 'firebase-admin/firestore';
+import type { Firestore, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 
 export function buildDirectMessageNotification(input: {
@@ -56,7 +56,7 @@ export function createDirectMessageNotificationDelivery(db: Firestore) {
       const chat = chatSnapshot.data() || {};
       let recipientIds: string[] = [];
       if (chat.isGroup === true) {
-        let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+        let cursor: QueryDocumentSnapshot | undefined;
         while (true) {
           let memberQuery = chatRef.collection('members').orderBy('sortKey').limit(400);
           if (cursor) memberQuery = chatRef.collection('members').orderBy('sortKey').startAfter(cursor).limit(400);
