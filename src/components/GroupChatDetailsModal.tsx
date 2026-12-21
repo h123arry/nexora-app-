@@ -62,6 +62,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [photoOffsetY, setPhotoOffsetY] = useState(0);
   const [showPhotoEditor, setShowPhotoEditor] = useState(false);
   const photoInputRef = React.useRef<HTMLInputElement | null>(null);
+  const onCloseRef = React.useRef(onClose);
   const [inviteUrl, setInviteUrl] = useState('');
   const [inviteExpiry, setInviteExpiry] = useState('');
   const [inviteQrDataUrl, setInviteQrDataUrl] = useState('');
@@ -170,6 +171,19 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   }, [activeTab, chat.id]);
 
   useEffect(() => { void refresh(); }, [chat.id]);
+
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+
+  useEffect(() => {
+    const marker = 'nexoraGroupDetails';
+    window.history.pushState({ ...(window.history.state || {}), [marker]: chat.id }, '');
+    const handlePopState = () => onCloseRef.current();
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      if ((window.history.state as Record<string, unknown> | null)?.[marker] === chat.id) window.history.back();
+    };
+  }, [chat.id]);
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
