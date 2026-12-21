@@ -59,7 +59,7 @@ import { resolveMediaUrl } from './utils/indexedDbStorage';
 import { recordRecommendationEvent } from './utils/recommendations';
 import { globalVideoPlaybackManager } from './utils/VideoPlaybackManager';
 import { isUserCacheReady, readUserScopedJson, writeUserScopedJson } from './utils/userScopedStorage';
-import { migrateLegacyPostBookmarks, setPostBookmark } from './services/firebase/bookmarkService';
+import { getPostBookmarks, migrateLegacyPostBookmarks, setPostBookmark } from './services/firebase/bookmarkService';
 import { createPostRepost } from './services/firebase/postRepostService';
 import { addPostCommentReply } from './services/firebase/postReplyService';
 import { setPostCommentLike } from './services/firebase/postCommentReactionService';
@@ -821,31 +821,63 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     bookmarkStateReadyRef.current = false;
-    setUserBookmarks([]);
-    if (!isLoggedIn || !firebaseUser) return () => { cancelled = true; };
+    if (!isLoggedIn || !firebaseUser) {
+      setUserBookmarks([]);
+      return () => { cancelled = true; };
+    }
 
     const uid = firebaseUser.uid;
+    const cacheKey = `nexora_bookmarks_${uid}`;
+    const migrationKey = `nexora_bookmarks_migrated_${uid}`;
     let legacyIds: string[] = [];
     try {
-      const cached = JSON.parse(localStorage.getItem(`nexora_bookmarks_${uid}`) || '[]');
-      if (Array.isArray(cached)) legacyIds = cached;
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+      if (Array.isArray(cached)) legacyIds = cached.filter((id): id is string => typeof id === 'string');
     } catch {
       legacyIds = [];
     }
 
-    migrateLegacyPostBookmarks(uid, legacyIds).then(ids => {
-      if (cancelled) return;
-      setUserBookmarks(ids);
-      localStorage.setItem(`nexora_bookmarks_${uid}`, JSON.stringify(ids));
-      bookmarkStateReadyRef.current = true;
-    }).catch(() => {
-      if (!cancelled) {
-        window.dispatchEvent(new CustomEvent('toast', {
-          detail: 'Could not sync your saved posts. Please retry before bookmarking.'
-        }));
-      }
+    // Keep this account's last local snapshot visible while the canonical
+    // Firestore list is loading. Mutations remain disabled until hydration
+    // succeeds, so stale cache can never overwrite the server state.
+    setUserBookmarks(legacyIds);
+
+    const wait = (ms: number) => new Promise<void>(resolve => {
+      window.setTimeout(resolve, ms);
     });
 
+    const restoreBookmarks = async () => {
+      let attempt = 0;
+      let announcedFailure = false;
+      while (!cancelled && auth.currentUser?.uid === uid) {
+        try {
+          const migrationComplete = localStorage.getItem(migrationKey) === 'true';
+          const ids = migrationComplete
+            ? await getPostBookmarks(uid)
+            : await migrateLegacyPostBookmarks(uid, legacyIds);
+          if (cancelled || auth.currentUser?.uid !== uid) return;
+          if (!migrationComplete) localStorage.setItem(migrationKey, 'true');
+          setUserBookmarks(ids);
+          localStorage.setItem(cacheKey, JSON.stringify(ids));
+          bookmarkStateReadyRef.current = true;
+          return;
+        } catch (error) {
+          attempt += 1;
+          if (attempt >= 3 && !announcedFailure) {
+            announcedFailure = true;
+            window.dispatchEvent(new CustomEvent('toast', {
+              detail: 'Your saved posts are still on this device. NEXORA is retrying account sync in the background.'
+            }));
+          }
+          // Keep retrying with capped backoff while this account remains
+          // active. A temporary network or Firestore outage must not strand
+          // saved-post restoration until the user signs out and back in.
+          await wait(Math.min(15000, 1000 * (2 ** Math.min(attempt - 1, 4))));
+        }
+      }
+    };
+
+    void restoreBookmarks();
     return () => { cancelled = true; };
   }, [firebaseUser?.uid, isLoggedIn]);
 
