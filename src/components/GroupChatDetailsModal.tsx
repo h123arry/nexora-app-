@@ -170,6 +170,18 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   useEffect(() => { void refresh(); }, [chat.id]);
 
   useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (showActionsMenu) setShowActionsMenu(false);
+      else if (showPhotoEditor) setShowPhotoEditor(false);
+      else if (showQrCode || showPermissions || showAllMembers) { setShowQrCode(false); setShowPermissions(false); setShowAllMembers(false); }
+      else onClose();
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [showActionsMenu, showPhotoEditor, showQrCode, showPermissions, showAllMembers, onClose]);
+
+  useEffect(() => {
     if (!groupPhotoFile) { setGroupPhotoPreview(''); return; }
     const preview = URL.createObjectURL(groupPhotoFile);
     setGroupPhotoPreview(preview);
