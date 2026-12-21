@@ -466,7 +466,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     void run(async () => { await leaveGroupChat(chat.id); onLeft(); onClose(); });
   };
 
-  return <div className="fixed inset-0 z-[90] flex h-[100dvh] w-full flex-col overflow-hidden bg-[#070b14]" role="dialog" aria-modal="true" aria-labelledby="group-details-title">
+  return <div className="fixed inset-0 z-[95] flex h-[100dvh] w-full flex-col overflow-hidden bg-[#070b14]" role="dialog" aria-modal="true" aria-labelledby="group-details-title">
     <section className="relative flex h-full w-full flex-col overflow-hidden bg-[#070b14]">
       <header className="sticky top-0 z-40 shrink-0 border-b border-white/[0.08] bg-[#090e19] px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
         
