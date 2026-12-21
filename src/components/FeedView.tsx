@@ -838,6 +838,15 @@ export default function FeedView({
           setSavedCollectionsReady(true);
           return;
         } catch (error) {
+          const rawCode = (error as { code?: string } | null)?.code || '';
+          const code = String(rawCode).toLowerCase().split('/').pop() || '';
+          const retryable = ['resource-exhausted', 'unavailable', 'deadline-exceeded', 'aborted', 'network-request-failed'].includes(code);
+          if (!retryable) {
+            window.dispatchEvent(new CustomEvent('toast', {
+              detail: 'Saved collections could not be restored. Your device copy is unchanged; check your account access and retry.'
+            }));
+            return;
+          }
           attempt += 1;
           if (attempt === 3) {
             window.dispatchEvent(new CustomEvent('toast', {
