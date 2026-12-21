@@ -367,10 +367,13 @@ test('removing or leaving a group clears the member unread counter', async () =>
   assert.match(removal, /unreadCounts\.\$\{targetId\}.*FieldValue\.delete\(\)/);
 });
 
-test('regular group members never see an empty admin-only settings section', async () => {
+test('group settings keep member preferences available while admin permissions remain protected', async () => {
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
-  assert.match(modal, /\(\['members', 'media', \.\.\.\(isAdmin \? \['settings' as const\] : \[\]\)\] as const\)/);
-  assert.match(modal, /if \(tab === 'settings'\) void openPermissions\(\)/);
+  assert.match(modal, /\(\['members', 'media', 'settings'\] as const\)/);
+  assert.match(modal, /if \(tab === 'settings' && isAdmin\) void openPermissions\(\)/);
+  assert.match(modal, /activeTab === 'settings' && !isAdmin/);
+  assert.match(modal, /Your group settings/);
+  assert.match(modal, /activeTab === 'settings' && !isAdmin[\s\S]*?Mute notifications/);
 });
 
 test('legacy group member pagination returns the same composite cursor shape as schema-v2 pages', async () => {
