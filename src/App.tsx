@@ -59,7 +59,7 @@ import { resolveMediaUrl } from './utils/indexedDbStorage';
 import { recordRecommendationEvent } from './utils/recommendations';
 import { globalVideoPlaybackManager } from './utils/VideoPlaybackManager';
 import { isUserCacheReady, readUserScopedJson, writeUserScopedJson } from './utils/userScopedStorage';
-import { getPostBookmarks, migrateLegacyPostBookmarks, setPostBookmark } from './services/firebase/bookmarkService';
+import { getPostBookmarks, migrateLegacyPostBookmarks, setPostBookmark, subscribeToPostBookmarks } from './services/firebase/bookmarkService';
 import { createPostRepost } from './services/firebase/postRepostService';
 import { addPostCommentReply } from './services/firebase/postReplyService';
 import { setPostCommentLike } from './services/firebase/postCommentReactionService';
@@ -842,9 +842,33 @@ export default function App() {
     // succeeds, so stale cache can never overwrite the server state.
     setUserBookmarks(legacyIds);
 
+    let unsubscribeBookmarks: (() => void) | null = null;
+    let retryTimer: number | null = null;
+    let announcedFailure = false;
     const wait = (ms: number) => new Promise<void>(resolve => {
       window.setTimeout(resolve, ms);
     });
+
+    const attachBookmarksListener = () => {
+      if (cancelled || auth.currentUser?.uid !== uid) return;
+      unsubscribeBookmarks = subscribeToPostBookmarks(uid, ids => {
+        if (cancelled || auth.currentUser?.uid !== uid) return;
+        setUserBookmarks(ids);
+        localStorage.setItem(cacheKey, JSON.stringify(ids));
+        bookmarkStateReadyRef.current = true;
+      }, error => {
+        bookmarkStateReadyRef.current = false;
+        unsubscribeBookmarks?.();
+        unsubscribeBookmarks = null;
+        if (!announcedFailure) {
+          announcedFailure = true;
+          window.dispatchEvent(new CustomEvent('toast', {
+            detail: 'Saved-post sync paused. NEXORA will reconnect automatically.'
+          }));
+        }
+        if (!cancelled) retryTimer = window.setTimeout(attachBookmarksListener, 15000);
+      });
+    };
 
     const restoreBookmarks = async () => {
       let attempt = 0;
@@ -859,7 +883,7 @@ export default function App() {
           if (!migrationComplete) localStorage.setItem(migrationKey, 'true');
           setUserBookmarks(ids);
           localStorage.setItem(cacheKey, JSON.stringify(ids));
-          bookmarkStateReadyRef.current = true;
+          attachBookmarksListener();
           return;
         } catch (error) {
           attempt += 1;
@@ -878,7 +902,11 @@ export default function App() {
     };
 
     void restoreBookmarks();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      unsubscribeBookmarks?.();
+    };
   }, [firebaseUser?.uid, isLoggedIn]);
 
   useEffect(() => {
