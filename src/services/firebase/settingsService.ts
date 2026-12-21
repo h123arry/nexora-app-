@@ -215,6 +215,13 @@ export class SettingsService {
         }, { merge: true });
       }
     });
+    const cached = this.readCachedSettings(uid) || DEFAULT_SETTINGS;
+    const nextPrivacy = {
+      ...cached.privacy,
+      ...privacyUpdates,
+      profileVisibility: { ...cached.privacy.profileVisibility, ...(privacyUpdates.profileVisibility || {}) },
+    };
+    this.cacheSettings(uid, mergeSettings({ ...cached, privacy: nextPrivacy }));
   }
 
   static async updateNotifications(uid: string, updates: Partial<NexoraSettings['notifications']>): Promise<void> {
@@ -235,6 +242,7 @@ export class SettingsService {
   static async updateFeed(uid: string, updates: Partial<FeedPreferences>): Promise<void> {
     if (!uid || auth.currentUser?.uid !== uid) throw new Error('Only the signed-in owner can update settings.');
     const settingsRef = doc(db, 'users', uid, 'settings', 'preferences');
+    let nextFeed: FeedPreferences | null = null;
     await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(settingsRef);
       const current = snapshot.exists()
@@ -252,14 +260,20 @@ export class SettingsService {
       };
       // Merge only the feed namespace. Writing DEFAULT_SETTINGS here would silently
       // reset existing privacy, notification, appearance, content, and security choices.
+      nextFeed = next;
       transaction.set(settingsRef, buildFeedSettingsPatch(next, serverTimestamp()), { merge: true });
     });
+    if (nextFeed) {
+      const cached = this.readCachedSettings(uid) || DEFAULT_SETTINGS;
+      this.cacheSettings(uid, mergeSettings({ ...cached, feed: nextFeed }));
+    }
   }
 
 
   static async updateMessagingPreferences(uid: string, updates: Partial<ChatPreferences>): Promise<void> {
     if (!uid || auth.currentUser?.uid !== uid) throw new Error('Only the signed-in owner can update messaging preferences.');
     const settingsRef = doc(db, 'users', uid, 'settings', 'preferences');
+    let nextMessaging: ChatPreferences | null = null;
     await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(settingsRef);
       const current = snapshot.exists()
@@ -269,10 +283,15 @@ export class SettingsService {
         mutedChatIds: updates.mutedChatIds ?? current.messaging.mutedChatIds,
         blockedUserIds: updates.blockedUserIds ?? current.messaging.blockedUserIds,
       });
+      nextMessaging = next;
       transaction.set(settingsRef, snapshot.exists()
         ? { messaging: next, updatedAt: serverTimestamp() }
         : { ...DEFAULT_SETTINGS, messaging: next, updatedAt: serverTimestamp() }, { merge: true });
     });
+    if (nextMessaging) {
+      const cached = this.readCachedSettings(uid) || DEFAULT_SETTINGS;
+      this.cacheSettings(uid, mergeSettings({ ...cached, messaging: nextMessaging }));
+    }
   }
 
   static async toggleBlockedUser(uid: string, targetId: string) {
