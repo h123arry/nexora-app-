@@ -134,9 +134,9 @@ export default function SettingsView({
         setSettingsReady(false);
       }
     });
-    setLinkedProviders(AuthServic  }, [currentUser.id, settingsRetryKey]);;
+    setLinkedProviders(AuthService.getLinkedProviders());
     return () => { active = false; };
-  }, [currentUser.id]);
+  }, [currentUser.id, settingsRetryKey]);
 
   useEffect(() => {
     let active = true;
