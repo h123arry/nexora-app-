@@ -225,7 +225,7 @@ test('group member pagination uses a stable composite cursor when sort keys coll
 test('group photo editor preview is generated from the same crop used for upload', async () => {
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /cropGroupPhoto\(groupPhotoFile, photoZoom, photoOffsetX, photoOffsetY\)/);
-  assert.match(modal, /src=\{cropPreviewUrl \|\| groupPhotoPreview\}/);
+  assert.match(modal, /src=\{safeGroupImageSource\(cropPreviewUrl \|\| groupPhotoPreview\)\}/);
   assert.match(modal, /image\/jpeg,image\/png,image\/webp,image\/gif,image\/avif/);
 });
 
