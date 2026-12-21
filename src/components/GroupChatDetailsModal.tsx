@@ -63,6 +63,8 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [showPhotoEditor, setShowPhotoEditor] = useState(false);
   const photoInputRef = React.useRef<HTMLInputElement | null>(null);
   const onCloseRef = React.useRef(onClose);
+  const navigationStateRef = React.useRef({ showActionsMenu, showPhotoEditor, showQrCode, showPermissions, showAllMembers });
+  navigationStateRef.current = { showActionsMenu, showPhotoEditor, showQrCode, showPermissions, showAllMembers };
   const [inviteUrl, setInviteUrl] = useState('');
   const [inviteExpiry, setInviteExpiry] = useState('');
   const [inviteQrDataUrl, setInviteQrDataUrl] = useState('');
@@ -177,7 +179,16 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   useEffect(() => {
     const marker = 'nexoraGroupDetails';
     window.history.pushState({ ...(window.history.state || {}), [marker]: chat.id }, '');
-    const handlePopState = () => onCloseRef.current();
+    const handlePopState = () => {
+      const current = navigationStateRef.current;
+      if (current.showActionsMenu) setShowActionsMenu(false);
+      else if (current.showPhotoEditor) setShowPhotoEditor(false);
+      else if (current.showQrCode) setShowQrCode(false);
+      else if (current.showPermissions) setShowPermissions(false);
+      else if (current.showAllMembers) setShowAllMembers(false);
+      else { onCloseRef.current(); return; }
+      window.history.pushState({ ...(window.history.state || {}), [marker]: chat.id }, '');
+    };
     window.addEventListener('popstate', handlePopState);
     return () => {
       window.removeEventListener('popstate', handlePopState);
