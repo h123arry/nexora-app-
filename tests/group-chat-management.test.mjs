@@ -213,6 +213,22 @@ test('view all members opens a dedicated full-screen directory with incremental 
   assert.match(modal, /Back to group details/);
 });
 
+test('group member pagination uses a stable composite cursor when sort keys collide', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /orderBy\('sortKey'\)\.orderBy\(FieldPath\.documentId\(\)\)/);
+  assert.match(server, /startAfter\(cursor\.sortKey, cursor\.id\)/);
+  const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
+  assert.match(service, /interface GroupChatMembersCursor \{ sortKey: number; id: string; \}/);
+  assert.match(service, /getGroupChatMembersPage\(chatId: string, cursor: GroupChatMembersCursor\)/);
+});
+
+test('group photo editor preview is generated from the same crop used for upload', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /cropGroupPhoto\(groupPhotoFile, photoZoom, photoOffsetX, photoOffsetY\)/);
+  assert.match(modal, /src=\{cropPreviewUrl \|\| groupPhotoPreview\}/);
+  assert.match(modal, /image\/jpeg,image\/png,image\/webp,image\/gif,image\/avif/);
+});
+
 test('group member directory uses real profile photos and a graceful initials fallback', async () => {
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   for (const field of ['avatarUrl', 'photoURL', 'photoUrl', 'profilePicture', 'profileImage', 'profilePhoto']) {
