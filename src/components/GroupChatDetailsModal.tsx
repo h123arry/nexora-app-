@@ -21,6 +21,23 @@ interface Props {
   onViewProfile?: (userId: string) => void;
 }
 
+async function cropGroupPhoto(file: File, zoom: number): Promise<File> {
+  if (!file.type.startsWith('image/')) throw new Error('Choose a valid image for your group photo.');
+  if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const side = Math.min(bitmap.width, bitmap.height) / Math.max(1, Math.min(3, zoom));
+    const sx = (bitmap.width - side) / 2;
+    const sy = (bitmap.height - side) / 2;
+    const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 640;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('The photo editor could not prepare this image.');
+    context.drawImage(bitmap, sx, sy, side, side, 0, 0, 640, 640);
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('The cropped image could not be created.')), 'image/jpeg', 0.9));
+    return new File([blob], 'group-photo.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+  } finally { bitmap.close(); }
+}
+
 export default function GroupChatDetailsModal({ chat, currentUserId, creators, onClose, onLeft, onUpdated, onViewProfile }: Props) {
   const [details, setDetails] = useState<GroupChatDetails | null>(null);
   const [nextMemberCursor, setNextMemberCursor] = useState<number | null>(null);
@@ -39,6 +56,10 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [selected, setSelected] = useState<string[]>([]);
   const [showAddMembers, setShowAddMembers] = useState(false);
   const [groupPhotoFile, setGroupPhotoFile] = useState<File | null>(null);
+  const [groupPhotoPreview, setGroupPhotoPreview] = useState('');
+  const [photoZoom, setPhotoZoom] = useState(1);
+  const [showPhotoEditor, setShowPhotoEditor] = useState(false);
+  const photoInputRef = React.useRef<HTMLInputElement | null>(null);
   const [inviteUrl, setInviteUrl] = useState('');
   const [inviteExpiry, setInviteExpiry] = useState('');
   const [inviteQrDataUrl, setInviteQrDataUrl] = useState('');
@@ -147,6 +168,25 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   }, [activeTab, chat.id]);
 
   useEffect(() => { void refresh(); }, [chat.id]);
+
+  useEffect(() => {
+    if (!groupPhotoFile) { setGroupPhotoPreview(''); return; }
+    const preview = URL.createObjectURL(groupPhotoFile);
+    setGroupPhotoPreview(preview);
+    return () => URL.revokeObjectURL(preview);
+  }, [groupPhotoFile]);
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (showActionsMenu) setShowActionsMenu(false);
+      else if (showPhotoEditor) setShowPhotoEditor(false);
+      else if (showQrCode || showPermissions || showAllMembers) { setShowQrCode(false); setShowPermissions(false); setShowAllMembers(false); }
+      else onClose();
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [showActionsMenu, showPhotoEditor, showQrCode, showPermissions, showAllMembers, onClose]);
 
   const loadMoreMembers = async () => {
     if (nextMemberCursor === null || loadingMoreMembers) return;
@@ -286,11 +326,14 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const saveDetails = () => void run(async () => {
     let groupPhotoUrl = details?.groupPhotoUrl || chat.groupPhotoUrl || '';
     if (groupPhotoFile) {
-      const uploaded = await uploadMediaFile({ file: groupPhotoFile, userId: currentUserId, fileName: `group-${chat.id}-photo` });
+      const croppedPhoto = await cropGroupPhoto(groupPhotoFile, photoZoom);
+      const uploaded = await uploadMediaFile({ file: croppedPhoto, userId: currentUserId, fileName: `group-${chat.id}-photo.jpg` });
+      if (!uploaded.downloadUrl) throw new Error('NEXORA did not return a saved group photo. Please try again.');
       groupPhotoUrl = uploaded.downloadUrl;
     }
     const next = await updateGroupChat(chat.id, name.trim(), description.trim(), groupPhotoUrl);
     setGroupPhotoFile(null);
+    setPhotoZoom(1);
     onUpdated({ partnerName: next.name, partnerBio: next.description, groupPhotoUrl: next.groupPhotoUrl, partnerAvatar: next.groupPhotoUrl || chat.partnerAvatar });
     setEditing(false);
   });
@@ -396,7 +439,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         {editing && !showAllMembers && !showQrCode && <div className="relative mt-4 space-y-2">
           <input value={name} onChange={event => setName(event.target.value)} maxLength={80} aria-label="Group name" className="nx-field w-full px-3 py-2 text-sm" placeholder="Group name" />
           <textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={500} rows={2} aria-label="Group description" className="nx-field w-full px-3 py-2 text-xs" placeholder="Group description" />
-          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-zinc-300"><ImagePlus className="h-4 w-4 text-violet-300" />{groupPhotoFile ? groupPhotoFile.name : 'Choose group photo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="sr-only" onChange={event => setGroupPhotoFile(event.target.files?.[0] || null)} /></label>
+          <input ref={photoInputRef} type="file" accept="image/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) { setGroupPhotoFile(file); setPhotoZoom(1); setShowPhotoEditor(true); } event.currentTarget.value = ''; }} /><button type="button" onClick={() => photoInputRef.current?.click()} className="flex w-full items-center gap-3 border-y border-white/[0.08] py-3 text-left text-xs text-zinc-200"><ImagePlus className="h-4 w-4 text-violet-300" /><span className="flex-1">Choose group photo</span><ChevronRight className="h-4 w-4 text-zinc-500" /></button>{groupPhotoPreview && <div className="flex items-center gap-3 py-2"><img src={groupPhotoPreview} alt="Selected group photo" className="h-12 w-12 rounded-full object-cover" /><span className="flex-1 text-[11px] text-zinc-400">Photo preview ready</span><button type="button" onClick={() => { setGroupPhotoFile(null); setPhotoZoom(1); }} className="text-[11px] text-zinc-400">Remove</button></div>}
           <button type="button" disabled={busy || name.trim().length < 2} onClick={saveDetails} className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save changes'}</button>
         </div>}
       </header>
@@ -486,5 +529,6 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         {!isOwner && <button type="button" disabled={busy} onClick={exitGroup} className="inline-flex items-center gap-2 rounded-xl border border-rose-400/15 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/10 disabled:opacity-50"><LogOut className="h-3.5 w-3.5" /> Leave group</button>}
       </footer>}
     </section>
+    {showPhotoEditor && groupPhotoPreview && <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/85 p-5" role="dialog" aria-modal="true" aria-label="Crop group photo"><div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#101725] p-4 shadow-2xl"><div className="mb-4 flex items-center justify-between"><div><h3 className="text-sm font-bold text-white">Adjust group photo</h3><p className="mt-1 text-[11px] text-zinc-400">Preview your square crop before saving.</p></div><button type="button" onClick={() => setShowPhotoEditor(false)} className="rounded-full p-2 text-zinc-400 hover:bg-white/10" aria-label="Close photo editor"><X className="h-4 w-4" /></button></div><div className="mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-2xl border border-white/15 bg-black"><img src={groupPhotoPreview} alt="Group photo crop preview" className="h-full w-full object-cover" style={{ transform: `scale(${photoZoom})` }} /></div><label className="mt-4 block text-xs text-zinc-300">Zoom<input type="range" min="1" max="3" step="0.05" value={photoZoom} onChange={event => setPhotoZoom(Number(event.target.value))} className="mt-2 w-full accent-violet-500" /></label><div className="mt-4 flex gap-2"><button type="button" onClick={() => { setShowPhotoEditor(false); setGroupPhotoFile(null); setPhotoZoom(1); }} className="flex-1 rounded-xl border border-white/10 px-3 py-2.5 text-xs font-semibold text-zinc-300">Cancel</button><button type="button" onClick={() => setShowPhotoEditor(false)} className="flex-1 rounded-xl bg-violet-600 px-3 py-2.5 text-xs font-bold text-white">Use photo</button></div></div></div>}
   </div>;
 }
