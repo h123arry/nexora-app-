@@ -213,6 +213,22 @@ test('view all members opens a dedicated full-screen directory with incremental 
   assert.match(modal, /Back to group details/);
 });
 
+test('group member pagination uses a stable composite cursor when sort keys collide', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /orderBy\('sortKey'\)\.orderBy\(FieldPath\.documentId\(\)\)/);
+  assert.match(server, /startAfter\(cursor\.sortKey, cursor\.id\)/);
+  const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
+  assert.match(service, /interface GroupChatMembersCursor \{ sortKey: number; id: string; \}/);
+  assert.match(service, /getGroupChatMembersPage\(chatId: string, cursor: GroupChatMembersCursor\)/);
+});
+
+test('group photo editor preview is generated from the same crop used for upload', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /cropGroupPhoto\(groupPhotoFile, photoZoom, photoOffsetX, photoOffsetY\)/);
+  assert.match(modal, /src=\{safeGroupImageSource\(cropPreviewUrl \|\| groupPhotoPreview\)\}/);
+  assert.match(modal, /image\/jpeg,image\/png,image\/webp,image\/gif,image\/avif/);
+});
+
 test('group member directory uses real profile photos and a graceful initials fallback', async () => {
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   for (const field of ['avatarUrl', 'photoURL', 'photoUrl', 'profilePicture', 'profileImage', 'profilePhoto']) {
@@ -220,6 +236,8 @@ test('group member directory uses real profile photos and a graceful initials fa
   }
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /member\.avatar && <img/);
+  assert.match(modal, /function safeGroupImageSource\(value: unknown\)/);
+  assert.match(modal, /parsed\.protocol === 'https:'/);
   assert.match(modal, /profile picture/);
   assert.match(modal, /onError=\{event => \{ event\.currentTarget\.style\.display = "none"/);
 });
@@ -349,4 +367,20 @@ test('removing or leaving a group clears the member unread counter', async () =>
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   const removal = server.slice(server.indexOf("if (action === 'remove-member' || action === 'leave')"), server.indexOf("if (action === 'set-admin')"));
   assert.match(removal, /unreadCounts\.\$\{targetId\}.*FieldValue\.delete\(\)/);
+});
+
+test('group settings keep member preferences available while admin permissions remain protected', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /\(\['members', 'media', 'settings'\] as const\)/);
+  assert.match(modal, /if \(tab === 'settings' && isAdmin\) void openPermissions\(\)/);
+  assert.match(modal, /activeTab === 'settings' && !isAdmin/);
+  assert.match(modal, /Your group settings/);
+  assert.match(modal, /activeTab === 'settings' && !isAdmin[\s\S]*?Mute notifications/);
+});
+
+test('legacy group member pagination returns the same composite cursor shape as schema-v2 pages', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const legacyFallback = server.slice(server.indexOf('const legacyIds = participants;'), server.indexOf('const hasMore = memberRows.length > pageSize;'));
+  assert.match(legacyFallback, /nextCursor: hasMore \? \{ sortKey: legacyOffset \+ pageRows\.length, id: pageRows\[pageRows\.length - 1\]\?\.id \|\| '' \} : null/);
+  assert.doesNotMatch(legacyFallback, /nextCursor: hasMore \? pageRows\[pageRows\.length - 1\]\?\.sortKey/);
 });

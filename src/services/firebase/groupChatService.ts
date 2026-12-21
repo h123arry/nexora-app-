@@ -17,14 +17,15 @@ export interface GroupChatDetails {
   ownerId: string;
   adminIds: string[];
   members: GroupChatMember[];
-  nextCursor?: number | null;
+  nextCursor?: GroupChatMembersCursor | null;
   membersCount?: number;
 }
 export interface GroupInviteLink { inviteUrl: string; expiresAt: string; }
 export interface GroupChatPermissions { editInfo: 'all' | 'admins'; addMembers: 'all' | 'admins'; sendMessages: 'all' | 'admins'; approveMembers: boolean; }
+export interface GroupChatMembersCursor { sortKey: number; id: string; }
 export interface GroupChatMembersPage {
   members: GroupChatMember[];
-  nextCursor: number | null;
+  nextCursor: GroupChatMembersCursor | null;
 }
 
 async function groupRequest<T>(body: Record<string, unknown>): Promise<T> {
@@ -68,7 +69,7 @@ export async function updateGroupChatPermissions(chatId: string, permissions: Gr
 export async function getGroupChatDetails(chatId: string): Promise<GroupChatDetails> {
   return groupRequest<GroupChatDetails>({ chatId, action: 'details' });
 }
-export async function getGroupChatMembersPage(chatId: string, cursor = 0): Promise<GroupChatMembersPage> {
+export async function getGroupChatMembersPage(chatId: string, cursor: GroupChatMembersCursor): Promise<GroupChatMembersPage> {
   return groupRequest<GroupChatMembersPage>({ chatId, action: 'members-page', cursor });
 }
 export async function searchGroupChatMembers(chatId: string, query: string): Promise<GroupChatMember[]> {

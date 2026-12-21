@@ -7,7 +7,7 @@ import { replaceTerminology } from './src/data/copyDictionary';
 import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { parseFirebaseServiceAccountJson } from './server/firebaseAdminCredentials';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore, type DocumentReference, type DocumentSnapshot, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue, getFirestore, type DocumentReference, type DocumentSnapshot, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
@@ -1050,16 +1050,24 @@ app.post('/api/chat/group-action', async (req, res) => {
 
     if (action === 'details' || action === 'members-page') {
       const rawCursor = req.body?.cursor;
-      const cursor = typeof rawCursor === 'number' && Number.isFinite(rawCursor) ? rawCursor : 0;
+      const cursor = rawCursor && typeof rawCursor === 'object'
+        && typeof (rawCursor as { sortKey?: unknown }).sortKey === 'number'
+        && Number.isFinite((rawCursor as { sortKey: number }).sortKey)
+        && validId((rawCursor as { id?: unknown }).id)
+        ? { sortKey: (rawCursor as { sortKey: number }).sortKey, id: (rawCursor as { id: string }).id }
+        : null;
+      const legacyOffset = cursor?.sortKey ?? 0;
       const pageSize = 15;
       const memberDirectory = chatRef.collection('members');
-      let memberDocs = await memberDirectory.orderBy('sortKey').startAfter(cursor).limit(pageSize + 1).get();
+      let memberQuery = memberDirectory.orderBy('sortKey').orderBy(FieldPath.documentId());
+      if (cursor) memberQuery = memberQuery.startAfter(cursor.sortKey, cursor.id);
+      const memberDocs = await memberQuery.limit(pageSize + 1).get();
       let memberRows = memberDocs.docs;
       if (memberRows.length < Math.min(pageSize + 1, Number(chatSnap.get('membersCount') || participants.length || 0)) && Array.isArray(participants)) {
         const legacyIds = participants;
-        const legacyRows = await Promise.all(legacyIds.slice(cursor, cursor + pageSize + 1).map(async (memberId, index) => {
+        const legacyRows = await Promise.all(legacyIds.slice(legacyOffset, legacyOffset + pageSize + 1).map(async (memberId, index) => {
           const profile = await serverDb.collection('users').doc(memberId).get();
-          return { id: memberId, sortKey: cursor + index + 1, profile: profile.data() || {} };
+          return { id: memberId, sortKey: legacyOffset + index + 1, profile: profile.data() || {} };
         }));
         const hasMore = legacyRows.length > pageSize;
         const pageRows = legacyRows.slice(0, pageSize);
@@ -1073,8 +1081,8 @@ app.post('/api/chat/group-action', async (req, res) => {
           id: chatId, name: String(chatSnap.get('groupName') || chatSnap.get('name') || chatSnap.get('partnerName') || 'Group').slice(0, 80),
           description: String(chatSnap.get('groupDescription') || chatSnap.get('partnerBio') || '').slice(0, 500),
           groupPhotoUrl: typeof chatSnap.get('groupPhotoUrl') === 'string' ? String(chatSnap.get('groupPhotoUrl')).slice(0, 2000) : '',
-          ownerId, adminIds, members, membersCount: Number(chatSnap.get('membersCount') || legacyIds.length), nextCursor: hasMore ? cursor + pageRows.length : null,
-        } : { members, nextCursor: hasMore ? pageRows[pageRows.length - 1]?.sortKey : null });
+          ownerId, adminIds, members, membersCount: Number(chatSnap.get('membersCount') || legacyIds.length), nextCursor: hasMore ? { sortKey: legacyOffset + pageRows.length, id: pageRows[pageRows.length - 1]?.id || '' } : null,
+        } : { members, nextCursor: hasMore ? { sortKey: legacyOffset + pageRows.length, id: pageRows[pageRows.length - 1]?.id || '' } : null });
       }
       const hasMore = memberRows.length > pageSize;
       if (hasMore) memberRows = memberRows.slice(0, pageSize);
@@ -1088,7 +1096,8 @@ app.post('/api/chat/group-action', async (req, res) => {
           isAdmin: adminIds.includes(row.id) || row.id === ownerId, isOwner: row.id === ownerId,
         };
       }));
-      const nextCursor = hasMore ? memberRows[memberRows.length - 1].get('sortKey') : null;
+      const lastMember = hasMore ? memberRows[memberRows.length - 1] : null;
+      const nextCursor = lastMember ? { sortKey: Number(lastMember.get('sortKey')), id: lastMember.id } : null;
       if (action === 'members-page') return res.status(200).json({ members, nextCursor });
       return res.status(200).json({
         id: chatId, name: String(chatSnap.get('groupName') || chatSnap.get('name') || chatSnap.get('partnerName') || 'Group').slice(0, 80),
