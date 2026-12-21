@@ -4002,7 +4002,7 @@ export default function App() {
         >
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-white">Your sign-in is active</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-300">NEXORA is restoring your profile and saved account data. Your account has not been deleted.</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-300">NEXORA is restoring your profile. Your account has not been deleted, and saved content is restored separately.</p>
           </div>
           <button
             type="button"
