@@ -427,9 +427,9 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           </div>
         </div>
         {!showAllMembers && !showQrCode && <div className="relative mt-5 flex flex-col items-center gap-2 text-center">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-violet-200/20 bg-violet-500/15 text-xl font-black text-violet-100">
+          <button type="button" onClick={() => canEditInfo && setEditing(true)} aria-label="Change group photo" className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-violet-500/10 text-xl font-black text-violet-100">
             {(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar || chat.groupBanner) ? <img src={details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar || chat.groupBanner} alt="Group photo" className="h-full w-full object-cover" /> : (details?.name || chat.partnerName).trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()}
-          </div>
+          </button>
           <div className="min-w-0 w-full">
             <h2 id="group-details-title" className="truncate text-xl font-black text-white">{details?.name || chat.partnerName}</h2>
             <p className="mt-1 text-xs text-zinc-400">{details?.membersCount ?? chat.membersCount ?? details?.members.length ?? 0} members · {details?.adminIds.length ?? chat.adminsCount ?? 1} admins</p>
