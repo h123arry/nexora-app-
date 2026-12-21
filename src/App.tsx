@@ -48,7 +48,7 @@ import {
   readAnonymousAccountPromptState,
   shouldShowAnonymousAccountReminder,
 } from './services/firebase/anonymousOnboardingPolicy';
-import { db } from './lib/firebase';
+import { auth, db } from './lib/firebase';
 import { functions } from './lib/firebase';
 import { mergeRealtimePosts } from './services/posts/postCollection';
 import { httpsCallable } from 'firebase/functions';
