@@ -145,7 +145,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     void getDocs(mediaQuery).then(async snapshot => {
       const links = snapshot.docs.flatMap(item => {
         const body = item.data().content;
-        const matches = typeof body === 'string' ? body.match(/https?:\\/\\/[^\\s<>\"']+/g) || [] : [];
+        const matches = typeof body === 'string' ? body.match(/https?:\/\/[^\s<>"']+/g) || [] : [];
         return matches.map((url, index) => ({ id: item.id + '-' + index, url: url.replace(/[),.!?]+$/, '') }));
       });
       if (!cancelled) setSharedLinks(links);
