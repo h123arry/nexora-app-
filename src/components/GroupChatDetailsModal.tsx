@@ -188,17 +188,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     return () => URL.revokeObjectURL(preview);
   }, [groupPhotoFile]);
 
-  useEffect(() => {
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      if (showActionsMenu) setShowActionsMenu(false);
-      else if (showPhotoEditor) setShowPhotoEditor(false);
-      else if (showQrCode || showPermissions || showAllMembers) { setShowQrCode(false); setShowPermissions(false); setShowAllMembers(false); }
-      else onClose();
-    };
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [showActionsMenu, showPhotoEditor, showQrCode, showPermissions, showAllMembers, onClose]);
+
 
   const loadMoreMembers = async () => {
     if (nextMemberCursor === null || loadingMoreMembers) return;
@@ -434,8 +424,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
               <button type="button" onClick={() => void exportGroupChat()} disabled={exporting} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06] disabled:opacity-50"><Download className="h-4 w-4 text-violet-300" /> {exporting ? 'Preparing export…' : 'Export chat'}</button>
               {(inviteUrl || canAddMembers) && <button type="button" onClick={() => void openQrCode()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white hover:bg-white/[0.06]"><QrCode className="h-4 w-4 text-violet-300" /> Group invite QR</button>}
               {!isOwner && <button type="button" onClick={() => { setShowActionsMenu(false); exitGroup(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-300 hover:bg-rose-500/10"><LogOut className="h-4 w-4" /> Leave group</button>}
-            </div>}
-
+            </div></>}
           </div>
         </div>
         {!showAllMembers && !showQrCode && <div className="relative mt-5 flex flex-col items-center gap-2 text-center">
