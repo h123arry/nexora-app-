@@ -238,10 +238,10 @@ test('auth profile hydration repairs public projections without overwriting serv
   assert.match(hydration, /getProfile/);
   assert.match(hydration, /ensurePublicProfileProjection/);
   assert.match(hydration, /Public profile projection is still awaiting sync/);
-  assert.match(repair, /auth\\.currentUser/);
-  assert.match(repair, /delete projection\\.followers/);
-  assert.match(repair, /delete projection\\.following/);
-  assert.match(repair, /delete projection\\.sparks/);
+  assert.ok(repair.includes('auth.currentUser'), 'projection repair must verify the active Firebase user');
+  assert.ok(repair.includes('delete projection.followers'), 'projection repair must preserve follower totals');
+  assert.ok(repair.includes('delete projection.following'), 'projection repair must preserve following totals');
+  assert.ok(repair.includes('delete projection.sparks'), 'projection repair must preserve Spark totals');
   assert.match(repair, /interestDNA: deleteField/);
   assert.match(repair, /dateOfBirth: deleteField/);
 });
