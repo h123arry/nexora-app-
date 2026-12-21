@@ -305,12 +305,12 @@ export class SettingsService {
   private static async writeBlockedUser(uid: string, targetId: string, blocked?: boolean) {
     if (!uid || auth.currentUser?.uid !== uid) throw new Error('Only the signed-in owner can update blocked accounts.');
     const settingsRef = doc(db, 'users', uid, 'settings', 'preferences');
-    return runTransaction(db, async transaction => {
+    const lists = await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(settingsRef);
       const current = snapshot.exists()
         ? mergeSettings(snapshot.data() as Partial<NexoraSettings>)
         : DEFAULT_SETTINGS;
-      const lists = updateBlockedUserLists({
+      const nextLists = updateBlockedUserLists({
         ownerId: uid,
         targetId,
         blockedUserIds: current.messaging.blockedUserIds,
@@ -319,37 +319,51 @@ export class SettingsService {
       });
       const messaging = normalizeChatPreferences({
         ...current.messaging,
-        blockedUserIds: lists.blockedUserIds,
+        blockedUserIds: nextLists.blockedUserIds,
       });
-      const feed = { ...current.feed, blockedCreatorIds: lists.blockedCreatorIds };
+      const feed = { ...current.feed, blockedCreatorIds: nextLists.blockedCreatorIds };
       const feedPatch = buildFeedSettingsPatch(feed, serverTimestamp());
       transaction.set(settingsRef, snapshot.exists()
         ? { messaging, ...feedPatch }
         : { ...DEFAULT_SETTINGS, messaging, ...feedPatch }, { merge: true });
-      return lists;
+      return nextLists;
     });
+    const cached = this.readCachedSettings(uid) || DEFAULT_SETTINGS;
+    this.cacheSettings(uid, mergeSettings({
+      ...cached,
+      messaging: { ...cached.messaging, blockedUserIds: lists.blockedUserIds },
+      feed: { ...cached.feed, blockedCreatorIds: lists.blockedCreatorIds },
+    }));
+    return lists;
   }
 
   static async clearBlockedUsers(uid: string) {
     if (!uid || auth.currentUser?.uid !== uid) throw new Error('Only the signed-in owner can update blocked accounts.');
     const settingsRef = doc(db, 'users', uid, 'settings', 'preferences');
-    return runTransaction(db, async transaction => {
+    const lists = await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(settingsRef);
       const current = snapshot.exists()
         ? mergeSettings(snapshot.data() as Partial<NexoraSettings>)
         : DEFAULT_SETTINGS;
-      const lists = clearBlockedUserLists();
+      const nextLists = clearBlockedUserLists();
       const messaging = normalizeChatPreferences({
         ...current.messaging,
-        blockedUserIds: lists.blockedUserIds,
+        blockedUserIds: nextLists.blockedUserIds,
       });
-      const feed = { ...current.feed, blockedCreatorIds: lists.blockedCreatorIds };
+      const feed = { ...current.feed, blockedCreatorIds: nextLists.blockedCreatorIds };
       const feedPatch = buildFeedSettingsPatch(feed, serverTimestamp());
       transaction.set(settingsRef, snapshot.exists()
         ? { messaging, ...feedPatch }
         : { ...DEFAULT_SETTINGS, messaging, ...feedPatch }, { merge: true });
-      return lists;
+      return nextLists;
     });
+    const cached = this.readCachedSettings(uid) || DEFAULT_SETTINGS;
+    this.cacheSettings(uid, mergeSettings({
+      ...cached,
+      messaging: { ...cached.messaging, blockedUserIds: lists.blockedUserIds },
+      feed: { ...cached.feed, blockedCreatorIds: lists.blockedCreatorIds },
+    }));
+    return lists;
   }
 
   static async updateSecurity(uid: string, updates: Partial<NexoraSettings['security']>): Promise<void> {
