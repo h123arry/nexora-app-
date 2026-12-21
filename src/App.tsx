@@ -3994,6 +3994,26 @@ export default function App() {
         </div>
       )}
 
+      {authError && firebaseUser && !authInitializing && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed left-1/2 top-3 z-[95] flex w-[min(94vw,440px)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-violet-400/25 bg-[#0B1424]/95 px-4 py-3 shadow-xl shadow-black/40 backdrop-blur-xl"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-white">Your sign-in is active</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-300">NEXORA is restoring your profile and saved account data. Your account has not been deleted.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { void retryProfileLoad().catch(() => undefined); }}
+            className="shrink-0 rounded-xl border border-violet-400/30 bg-violet-500/15 px-3 py-2 text-[11px] font-semibold text-violet-200 transition hover:bg-violet-500/25"
+          >
+            Retry sync
+          </button>
+        </div>
+      )}
+
       {securityReminderStep > 0 && firebaseUser && (
         <div className="fixed bottom-4 right-4 z-[70] w-[min(92vw,390px)] rounded-2xl border border-violet-400/30 bg-[#100b24] p-4 shadow-2xl shadow-black/50">
           <div className="flex items-start gap-3">
