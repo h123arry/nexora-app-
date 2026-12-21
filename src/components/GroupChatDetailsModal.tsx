@@ -8,7 +8,7 @@ import { uploadMediaFile, resolvePrivateChatMedia } from '../services/firebase/s
 import { setInboxChatPreference, watchInboxPreferences } from '../services/firebase/inboxPreferencesService';
 import {
   addGroupMembers, getGroupChatDetails, leaveGroupChat, removeGroupMember,
-  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, searchGroupChatMembers, createGroupInviteLink, getGroupInviteLink, revokeGroupInviteLinks, getGroupChatPermissions, updateGroupChatPermissions, type GroupChatDetails, type GroupChatPermissions,
+  setGroupAdmin, updateGroupChat, getGroupChatMembersPage, searchGroupChatMembers, createGroupInviteLink, getGroupInviteLink, revokeGroupInviteLinks, getGroupChatPermissions, updateGroupChatPermissions, type GroupChatDetails, type GroupChatMembersCursor, type GroupChatPermissions,
 } from '../services/firebase/groupChatService';
 
 interface Props {
@@ -40,7 +40,7 @@ async function cropGroupPhoto(file: File, zoom: number, offsetX: number, offsetY
 
 export default function GroupChatDetailsModal({ chat, currentUserId, creators, onClose, onLeft, onUpdated, onViewProfile }: Props) {
   const [details, setDetails] = useState<GroupChatDetails | null>(null);
-  const [nextMemberCursor, setNextMemberCursor] = useState<number | null>(null);
+  const [nextMemberCursor, setNextMemberCursor] = useState<GroupChatMembersCursor | null>(null);
   const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
