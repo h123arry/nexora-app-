@@ -41,7 +41,7 @@ export default function SavedView({
     try {
       const next = await listSavedCollections(currentUser.id);
       setCollections(next);
-      setSelectedCollectionId(previous => next.some(item => item.id === previous) ? previous : next[0]?.id || '');
+      setSelectedCollectionId(previous => next.some(item => item.id === previous) ? previous : '');
     } catch (error) {
       setCollectionMessage(error instanceof Error ? error.message : 'Could not load saved collections.');
     }
