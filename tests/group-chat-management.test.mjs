@@ -366,3 +366,9 @@ test('removing or leaving a group clears the member unread counter', async () =>
   const removal = server.slice(server.indexOf("if (action === 'remove-member' || action === 'leave')"), server.indexOf("if (action === 'set-admin')"));
   assert.match(removal, /unreadCounts\.\$\{targetId\}.*FieldValue\.delete\(\)/);
 });
+
+test('regular group members never see an empty admin-only settings section', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /\(\['members', 'media', \.\.\.\(isAdmin \? \['settings' as const\] : \[\]\)\] as const\)/);
+  assert.match(modal, /if \(tab === 'settings'\) void openPermissions\(\)/);
+});
