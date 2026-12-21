@@ -226,6 +226,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
 
   useEffect(() => {
     if (!groupPhotoFile) { setCropPreviewUrl(''); return; }
+    setCropPreviewUrl('');
     let cancelled = false;
     let previewUrl = '';
     void cropGroupPhoto(groupPhotoFile, photoZoom, photoOffsetX, photoOffsetY)
