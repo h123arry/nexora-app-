@@ -21,6 +21,18 @@ interface Props {
   onViewProfile?: (userId: string) => void;
 }
 
+function safeGroupImageSource(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  const source = value.trim();
+  if (source.startsWith('blob:')) return source;
+  try {
+    const parsed = new URL(source, window.location.origin);
+    return parsed.protocol === 'https:' ? parsed.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
 async function cropGroupPhoto(file: File, zoom: number, offsetX: number, offsetY: number): Promise<File> {
   if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'].includes(file.type)) throw new Error('Choose a JPG, PNG, WebP, GIF or AVIF image for your group photo.');
   if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image smaller than 12 MB.');
@@ -487,7 +499,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         </div>
         {!showAllMembers && !showQrCode && <div className="relative mt-5 flex flex-col items-center gap-2 text-center">
           <button type="button" onClick={() => canEditInfo && setEditing(true)} aria-label="Change group photo" className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-violet-500/10 text-xl font-black text-violet-100">
-            {(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar || chat.groupBanner) ? <img src={details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar || chat.groupBanner} alt="Group photo" className="h-full w-full object-cover" /> : (details?.name || chat.partnerName).trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()}
+            {(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar || chat.groupBanner) ? <img src={safeGroupImageSource(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar || chat.groupBanner)} alt="Group photo" className="h-full w-full object-cover" /> : (details?.name || chat.partnerName).trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()}
           </button>
           <div className="min-w-0 w-full">
             <h2 id="group-details-title" className="truncate text-xl font-black text-white">{details?.name || chat.partnerName}</h2>
@@ -536,7 +548,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         </section>}
         {showQrCode && <section className="flex min-h-[55vh] flex-col items-center justify-center gap-4 text-center">
           <button type="button" onClick={() => setShowQrCode(false)} className="self-start inline-flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-zinc-300 hover:bg-white/[0.06]"><ChevronLeft className="h-4 w-4" /> Back to group information</button>
-          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-white/5">{(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar) ? <img src={details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar} alt="" className="h-full w-full object-cover" /> : <Users className="h-7 w-7 text-violet-200" />}</div>
+          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-white/5">{(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar) ? <img src={safeGroupImageSource(details?.groupPhotoUrl || chat.groupPhotoUrl || chat.partnerAvatar)} alt="" className="h-full w-full object-cover" /> : <Users className="h-7 w-7 text-violet-200" />}</div>
           <h3 className="text-lg font-bold text-white">{details?.name || chat.partnerName}</h3>
           <p className="text-xs text-zinc-400">Scan this code to join the group</p>
           {inviteExpiry && <p className="text-[10px] text-zinc-500">Invite expires {new Date(inviteExpiry).toLocaleDateString()}</p>}
@@ -559,7 +571,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           <div className="relative mb-2"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" /><input value={search} onChange={event => setSearch(event.target.value)} className="nx-field w-full py-2 pl-9 pr-3 text-xs" placeholder="Find people to add" /></div>
           <div className="max-h-36 space-y-1 overflow-y-auto">
             {candidates.map(user => <button type="button" key={user.id} onClick={() => setSelected(old => old.includes(user.id) ? old.filter(id => id !== user.id) : old.length < 100 ? [...old, user.id] : old)} className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-white/5">
-              <img src={user.avatar || ''} alt="" className="h-8 w-8 rounded-full bg-white/10 object-cover" />
+              <img src={safeGroupImageSource(user.avatar)} alt="" className="h-8 w-8 rounded-full bg-white/10 object-cover" />
               <span className="min-w-0 flex-1"><span className="block truncate text-xs text-white">{user.name}</span><span className="block truncate text-[10px] text-zinc-500">@{user.username}</span></span>
               <span className={selected.includes(user.id) ? 'text-violet-300' : 'text-zinc-600'}><Check className="h-4 w-4" /></span>
             </button>)}
@@ -571,7 +583,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         {activeTab === 'members' && !showQrCode && searchingMembers && <p className="py-2 text-center text-[10px] text-violet-200">Searching all members…</p>}
         {activeTab === 'members' && !showQrCode && (loading ? <div className="flex items-center justify-center gap-2 py-10 text-xs text-zinc-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading members…</div> : <div className="space-y-1">
           {visibleMembers.map(member => <div key={member.id} className="flex items-center gap-3 border-b border-white/[0.045] px-1 py-2.5 hover:bg-white/[0.025]">
-            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/10 bg-gradient-to-br from-violet-500/25 to-slate-700/60 text-[11px] font-bold text-white"><span className="flex h-full w-full items-center justify-center">{member.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "N"}</span>{member.avatar && <img src={member.avatar} alt={member.name + " profile picture"} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover" />}</div>
+            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/10 bg-gradient-to-br from-violet-500/25 to-slate-700/60 text-[11px] font-bold text-white"><span className="flex h-full w-full items-center justify-center">{member.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "N"}</span>{member.avatar && <img src={safeGroupImageSource(member.avatar)} alt={member.name + " profile picture"} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover" />}</div>
             <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><button type="button" onClick={() => { onClose(); onViewProfile?.(member.id); }} className="truncate text-left text-xs font-semibold text-white hover:text-violet-200 focus-visible:outline-none focus-visible:underline">{member.name}</button>{member.isOwner && <Crown className="h-3 w-3 text-amber-300" />}{member.isAdmin && !member.isOwner && <ShieldCheck className="h-3 w-3 text-violet-300" />}{member.id === currentUserId && <span className="text-[9px] text-zinc-500">(you)</span>}</div><span className="text-[10px] text-zinc-500">@{member.username}</span></div>
             {isAdmin && member.id !== currentUserId && !member.isOwner && <div className="flex items-center gap-1">
               {isOwner && <button type="button" disabled={busy} onClick={() => void run(() => setGroupAdmin(chat.id, member.id, !member.isAdmin))} className="rounded-lg p-2 text-zinc-400 hover:bg-violet-500/10 hover:text-violet-200" title={member.isAdmin ? 'Remove admin' : 'Make admin'} aria-label={member.isAdmin ? 'Remove group admin' : 'Make group admin'}><ShieldCheck className="h-4 w-4" /></button>}
