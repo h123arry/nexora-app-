@@ -236,6 +236,8 @@ test('group member directory uses real profile photos and a graceful initials fa
   }
   const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /member\.avatar && <img/);
+  assert.match(modal, /function safeGroupImageSource\(value: unknown\)/);
+  assert.match(modal, /parsed\.protocol === 'https:'/);
   assert.match(modal, /profile picture/);
   assert.match(modal, /onError=\{event => \{ event\.currentTarget\.style\.display = "none"/);
 });
