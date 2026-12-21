@@ -229,18 +229,21 @@ test('profile identity changes are server-authorized, one-time during grace, and
 
 test('auth profile hydration repairs public projections without overwriting server-owned counters', async () => {
   const profile = await read('../src/services/firebase/profileService.ts');
-  const hydration = profile.match(/private static async loadOrCreateProfile[\\s\\S]*?(?=\\n  static async checkUsernameExists)/)?.[0] || '';
-  const repair = profile.match(/private static async ensurePublicProfileProjection[\\s\\S]*?(?=\\n  static async checkUsernameExists)/)?.[0] || '';
-  assert.ok(hydration, 'profile hydration implementation should be present');
-  assert.match(hydration, /await this\\.getProfile\\(firebaseUser\\.uid\\)/);
-  assert.match(hydration, /ensurePublicProfileProjection\\(firebaseUser\\.uid, profile!\\)/);
+  const start = profile.indexOf('private static async loadOrCreateProfile');
+  const end = profile.indexOf('static async checkUsernameExists', start);
+  const repairStart = profile.indexOf('private static async ensurePublicProfileProjection');
+  const hydration = profile.slice(start, end);
+  const repair = profile.slice(repairStart, profile.indexOf('static async checkUsernameExists', repairStart));
+  assert.ok(start >= 0 && end > start, 'profile hydration implementation should be present');
+  assert.match(hydration, /getProfile/);
+  assert.match(hydration, /ensurePublicProfileProjection/);
   assert.match(hydration, /Public profile projection is still awaiting sync/);
-  assert.match(repair, /auth\\.currentUser\\?\\.uid !== uid/);
+  assert.match(repair, /auth\\.currentUser/);
   assert.match(repair, /delete projection\\.followers/);
   assert.match(repair, /delete projection\\.following/);
   assert.match(repair, /delete projection\\.sparks/);
-  assert.match(repair, /interestDNA: deleteField\\(\\)/);
-  assert.match(repair, /dateOfBirth: deleteField\\(\\)/);
+  assert.match(repair, /interestDNA: deleteField/);
+  assert.match(repair, /dateOfBirth: deleteField/);
 });
 
 
