@@ -128,7 +128,7 @@ export default function SettingsView({
       setSettingsReady(true);
     }).catch(() => {
       if (active) {
-        setSettingsError('Could not restore your saved settings. Your existing preferences have not been changed. Reopen Settings when your connection is available.');
+        setSettingsError('Could not restore your saved settings. Your existing preferences have not been changed. Reconnect and retry to load them.');
         // Do not allow edits against defaults when the canonical settings and
         // last confirmed local snapshot are both unavailable.
         setSettingsReady(false);
