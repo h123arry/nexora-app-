@@ -811,9 +811,16 @@ export default function FeedView({
                 .filter(id => !existing.has(id));
               for (let index = 0; index < missing.length; index += 10) {
                 if (!active) return;
-                await Promise.allSettled(missing.slice(index, index + 10).map(postId =>
+                const results = await Promise.allSettled(missing.slice(index, index + 10).map(postId =>
                   addPostToSavedCollection(uid, collection!.id, postId)
                 ));
+                const transientFailure = results.find(result => {
+                  if (result.status !== 'rejected') return false;
+                  const rawCode = (result.reason as { code?: string } | null)?.code || '';
+                  const code = String(rawCode).toLowerCase().split('/').pop() || '';
+                  return ['resource-exhausted', 'unavailable', 'deadline-exceeded', 'aborted'].includes(code);
+                });
+                if (transientFailure?.status === 'rejected') throw transientFailure.reason;
               }
             }
             if (!active || auth.currentUser?.uid !== uid) return;
