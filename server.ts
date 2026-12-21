@@ -1082,7 +1082,7 @@ app.post('/api/chat/group-action', async (req, res) => {
           description: String(chatSnap.get('groupDescription') || chatSnap.get('partnerBio') || '').slice(0, 500),
           groupPhotoUrl: typeof chatSnap.get('groupPhotoUrl') === 'string' ? String(chatSnap.get('groupPhotoUrl')).slice(0, 2000) : '',
           ownerId, adminIds, members, membersCount: Number(chatSnap.get('membersCount') || legacyIds.length), nextCursor: hasMore ? { sortKey: legacyOffset + pageRows.length, id: pageRows[pageRows.length - 1]?.id || '' } : null,
-        } : { members, nextCursor: hasMore ? pageRows[pageRows.length - 1]?.sortKey : null });
+        } : { members, nextCursor: hasMore ? { sortKey: legacyOffset + pageRows.length, id: pageRows[pageRows.length - 1]?.id || '' } : null });
       }
       const hasMore = memberRows.length > pageSize;
       if (hasMore) memberRows = memberRows.slice(0, pageSize);
