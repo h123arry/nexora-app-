@@ -308,6 +308,16 @@ export class ProfileService {
 
     const projection = this.toPublicProfile(profile);
     const current = publicSnapshot.exists() ? publicSnapshot.data() : {};
+    if (publicSnapshot.exists()) {
+      // Engagement and reputation counters may be maintained by server-side
+      // aggregation. Never roll them back from an older private profile copy.
+      delete projection.followers;
+      delete projection.following;
+      delete projection.sparks;
+      delete projection.hasStory;
+      delete projection.reputationPoints;
+      delete projection.reputationBreakdown;
+    }
     const projectionChanged = !publicSnapshot.exists()
       || Object.entries(projection).some(([key, value]) => JSON.stringify(current[key]) !== JSON.stringify(value));
     const locationIsPublic = settingsSnapshot.get('privacy.profileVisibility.location') === 'everyone'
