@@ -372,3 +372,10 @@ test('regular group members never see an empty admin-only settings section', asy
   assert.match(modal, /\(\['members', 'media', \.\.\.\(isAdmin \? \['settings' as const\] : \[\]\)\] as const\)/);
   assert.match(modal, /if \(tab === 'settings'\) void openPermissions\(\)/);
 });
+
+test('legacy group member pagination returns the same composite cursor shape as schema-v2 pages', async () => {
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  const legacyFallback = server.slice(server.indexOf('const legacyIds = participants;'), server.indexOf('const hasMore = memberRows.length > pageSize;'));
+  assert.match(legacyFallback, /nextCursor: hasMore \? \{ sortKey: legacyOffset \+ pageRows\.length, id: pageRows\[pageRows\.length - 1\]\?\.id \|\| '' \} : null/);
+  assert.doesNotMatch(legacyFallback, /nextCursor: hasMore \? pageRows\[pageRows\.length - 1\]\?\.sortKey/);
+});
