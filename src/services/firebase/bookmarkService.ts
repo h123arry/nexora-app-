@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, limit, query, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, onSnapshot, query, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './config';
 
 const MAX_BOOKMARKS = 500;
@@ -25,6 +25,20 @@ export async function getPostBookmarks(uid: string): Promise<string[]> {
     limit(MAX_BOOKMARKS),
   ));
   return snapshot.docs.map(bookmark => bookmark.id);
+}
+
+/** Keep saved posts live across devices while the authenticated account is open. */
+export function subscribeToPostBookmarks(
+  uid: string,
+  onChange: (postIds: string[]) => void,
+  onError: (error: unknown) => void,
+): () => void {
+  requireOwner(uid);
+  return onSnapshot(
+    query(collection(db, 'users', uid, 'postBookmarks'), limit(MAX_BOOKMARKS)),
+    snapshot => onChange(snapshot.docs.map(bookmark => bookmark.id)),
+    onError,
+  );
 }
 
 /** Persist one desired bookmark state; repeated calls are safe and idempotent. */
