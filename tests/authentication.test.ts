@@ -16,7 +16,7 @@ const {
   signInAnonymously,
   signOut,
 } = await import('firebase/auth');
-const { deleteDoc, doc, getDoc } = await import('firebase/firestore');
+const { doc, getDoc, updateDoc } = await import('firebase/firestore');
 const { ProfileService } = await import('../src/services/firebase/profileService.ts');
 
 const email = `nexora-auth-${Date.now()}@example.test`;
@@ -267,7 +267,7 @@ test('password changes require the current Firebase credential and persist throu
 });
 
 
-test('repairs a missing public profile projection during authenticated account restoration', async () => {
+test('repairs a stale public profile projection during authenticated account restoration', async () => {
   const recoveryEmail = `nexora-public-projection-recovery-${Date.now()}@example.test`;
   const created = await AuthService.registerWithEmail(
     recoveryEmail,
@@ -278,12 +278,13 @@ test('repairs a missing public profile projection during authenticated account r
   const uid = created.firebaseUser.uid;
   const publicProfileRef = doc(db, 'publicProfiles', uid);
   try {
-    await deleteDoc(publicProfileRef);
+    await updateDoc(publicProfileRef, { bio: 'stale public projection' });
     const restored = await ProfileService.getOrCreateProfile(created.firebaseUser);
     const projection = await getDoc(publicProfileRef);
     assert.equal(projection.exists(), true);
     assert.equal(projection.data()?.username, restored.username);
     assert.equal(projection.data()?.name, restored.name);
+    assert.equal(projection.data()?.bio, restored.bio);
     assert.equal(projection.data()?.email, undefined, 'private email must not leak into the public projection');
   } finally {
     await cleanUp();
