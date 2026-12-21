@@ -106,6 +106,7 @@ export default function SettingsView({
   useEffect(() => {
     let active = true;
     setSettingsReady(false);
+    setSettingsError('');
     SettingsService.getSettings(currentUser.id).then(settings => {
       if (!active) return;
       setIsPrivateAccount(settings.privacy.isPrivateAccount);
@@ -126,8 +127,10 @@ export default function SettingsView({
       setSettingsReady(true);
     }).catch(() => {
       if (active) {
-        setSettingsError('Could not load your saved settings. Some controls may show their last available values.');
-        setSettingsReady(true);
+        setSettingsError('Could not restore your saved settings. Your existing preferences have not been changed. Reopen Settings when your connection is available.');
+        // Do not allow edits against defaults when the canonical settings and
+        // last confirmed local snapshot are both unavailable.
+        setSettingsReady(false);
       }
     });
     setLinkedProviders(AuthService.getLinkedProviders());
@@ -1033,7 +1036,7 @@ export default function SettingsView({
           )}
 
           {settingsError && <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-200">{settingsError}</p>}
-          {!settingsReady && <p role="status" className="text-[10px] text-zinc-500">Loading your saved account settings…</p>}
+          {!settingsReady && <p role="status" className="text-[10px] text-zinc-500">{settingsError ? 'Settings are temporarily locked until your saved preferences can be restored.' : 'Loading your saved account settings…'}</p>}
           {savingSetting && <p role="status" className="text-[10px] text-violet-300">Saving {savingSetting.replace(/([A-Z])/g, ' $1').toLowerCase()}…</p>}
 
         </motion.div>
