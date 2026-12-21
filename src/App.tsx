@@ -886,6 +886,15 @@ export default function App() {
           attachBookmarksListener();
           return;
         } catch (error) {
+          const rawCode = (error as { code?: string } | null)?.code || '';
+          const code = String(rawCode).toLowerCase().split('/').pop() || '';
+          const retryable = ['resource-exhausted', 'unavailable', 'deadline-exceeded', 'aborted', 'network-request-failed'].includes(code);
+          if (!retryable) {
+            window.dispatchEvent(new CustomEvent('toast', {
+              detail: 'Saved posts could not be restored. Your device copy is unchanged; check your account access and retry.'
+            }));
+            return;
+          }
           attempt += 1;
           if (attempt >= 3 && !announcedFailure) {
             announcedFailure = true;
@@ -893,9 +902,8 @@ export default function App() {
               detail: 'Your saved posts are still on this device. NEXORA is retrying account sync in the background.'
             }));
           }
-          // Keep retrying with capped backoff while this account remains
-          // active. A temporary network or Firestore outage must not strand
-          // saved-post restoration until the user signs out and back in.
+          // Keep retrying transient network and Firestore failures with capped
+          // backoff while this account remains active.
           await wait(Math.min(15000, 1000 * (2 ** Math.min(attempt - 1, 4))));
         }
       }
