@@ -325,7 +325,6 @@ export class ProfileService {
       location: locationIsPublic ? expectedLocation : deleteField(),
       interestDNA: deleteField(),
       dateOfBirth: deleteField(),
-      updatedAt: serverTimestamp(),
     }, { merge: true });
   }
 
