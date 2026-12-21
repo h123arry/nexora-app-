@@ -100,6 +100,8 @@ function boundedStrings(value: unknown): string[] {
     .map(item => item.trim().slice(0, 160)))].slice(0, MAX_FEED_ITEMS);
 }
 
+const SETTINGS_CACHE_PREFIX = 'nexora_settings_v1_';
+
 function mergeSettings(data: Partial<NexoraSettings>): NexoraSettings {
   const feed = (data.feed || {}) as Partial<FeedPreferences>;
   return {
@@ -124,6 +126,27 @@ function mergeSettings(data: Partial<NexoraSettings>): NexoraSettings {
 }
 
 export class SettingsService {
+  private static readCachedSettings(uid: string): NexoraSettings | null {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(`${SETTINGS_CACHE_PREFIX}${uid}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Partial<NexoraSettings>;
+      return mergeSettings(parsed);
+    } catch {
+      return null;
+    }
+  }
+
+  private static cacheSettings(uid: string, settings: NexoraSettings): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(`${SETTINGS_CACHE_PREFIX}${uid}`, JSON.stringify(settings));
+    } catch {
+      // The Firestore record remains canonical when browser storage is full or unavailable.
+    }
+  }
+
   static async getSettings(uid?: string): Promise<NexoraSettings> {
     const userId = uid || auth.currentUser?.uid;
     if (!userId) return DEFAULT_SETTINGS;
@@ -133,12 +156,17 @@ export class SettingsService {
       const snap = await getDoc(settingsRef);
       if (!snap.exists()) {
         await setDoc(settingsRef, { ...DEFAULT_SETTINGS, updatedAt: serverTimestamp() });
+        this.cacheSettings(userId, DEFAULT_SETTINGS);
         return DEFAULT_SETTINGS;
       }
-      return mergeSettings(snap.data() as Partial<NexoraSettings>);
+      const settings = mergeSettings(snap.data() as Partial<NexoraSettings>);
+      this.cacheSettings(userId, settings);
+      return settings;
     } catch (error) {
       console.error('Error fetching settings from Firestore:', error);
-      return DEFAULT_SETTINGS;
+      const cached = this.readCachedSettings(userId);
+      if (cached) return cached;
+      throw error;
     }
   }
 
@@ -148,6 +176,8 @@ export class SettingsService {
       ...updates,
       updatedAt: serverTimestamp(),
     }, { merge: true });
+    const cached = this.readCachedSettings(uid) || DEFAULT_SETTINGS;
+    this.cacheSettings(uid, mergeSettings({ ...cached, ...updates }));
   }
 
   static async updatePrivacy(uid: string, privacyUpdates: Partial<NexoraSettings['privacy']>): Promise<void> {
