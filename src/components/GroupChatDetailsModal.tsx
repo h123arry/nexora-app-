@@ -63,8 +63,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [showPhotoEditor, setShowPhotoEditor] = useState(false);
   const photoInputRef = React.useRef<HTMLInputElement | null>(null);
   const onCloseRef = React.useRef(onClose);
-  const navigationStateRef = React.useRef({ showActionsMenu, showPhotoEditor, showQrCode, showPermissions, showAllMembers });
-  navigationStateRef.current = { showActionsMenu, showPhotoEditor, showQrCode, showPermissions, showAllMembers };
+  const navigationStateRef = React.useRef({ showActionsMenu: false, showPhotoEditor: false, showQrCode: false, showPermissions: false, showAllMembers: false });
   const [inviteUrl, setInviteUrl] = useState('');
   const [inviteExpiry, setInviteExpiry] = useState('');
   const [inviteQrDataUrl, setInviteQrDataUrl] = useState('');
@@ -85,6 +84,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [mediaLoading, setMediaLoading] = useState(false);
   const [sharedLinks, setSharedLinks] = useState<Array<{ id: string; url: string }>>([]);
   const [linkSearch, setLinkSearch] = useState('');
+  navigationStateRef.current = { showActionsMenu, showPhotoEditor, showQrCode, showPermissions, showAllMembers };
   const permissionOptions: Array<{ key: 'editInfo' | 'addMembers' | 'sendMessages'; label: string; help: string }> = [
     { key: 'editInfo', label: 'Edit group information', help: 'Who can change the group name, photo and description?' },
     { key: 'addMembers', label: 'Add members', help: 'Who can invite people into this group?' },
