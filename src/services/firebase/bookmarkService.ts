@@ -70,7 +70,16 @@ export async function migrateLegacyPostBookmarks(uid: string, legacyIds: unknown
 
   for (let index = 0; index < pending.length; index += BOOKMARK_BATCH_SIZE) {
     const batch = pending.slice(index, index + BOOKMARK_BATCH_SIZE);
-    await Promise.allSettled(batch.map(postId => setPostBookmark(uid, postId, true)));
+    const results = await Promise.allSettled(batch.map(postId => setPostBookmark(uid, postId, true)));
+    const transientFailure = results.find(result => {
+      if (result.status !== 'rejected') return false;
+      const rawCode = (result.reason as { code?: string } | null)?.code || '';
+      const code = String(rawCode).toLowerCase().split('/').pop() || '';
+      return ['resource-exhausted', 'unavailable', 'deadline-exceeded', 'aborted'].includes(code);
+    });
+    // Do not mark the one-time legacy migration complete when Firestore
+    // temporarily failed. The caller can retry without losing cached saves.
+    if (transientFailure?.status === 'rejected') throw transientFailure.reason;
   }
 
   return getPostBookmarks(uid);
