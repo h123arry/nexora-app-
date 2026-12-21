@@ -239,7 +239,7 @@ export default function SavedView({
           </select>
           <button type="button" onClick={handleAddBookmarksToCollection} disabled={collectionBusy || !selectedCollectionId || bookmarkedPosts.length === 0}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/10 px-4 py-2.5 text-xs font-bold text-violet-200 disabled:opacity-40"><Check className="w-3.5 h-3.5" /> Add all saved posts</button>
-          <button type="button" onClick={() => void handleDeleteCollection(selectedCollectionId)} disabled={collectionBusy}
+          <button type="button" onClick={() => void handleDeleteCollection(selectedCollectionId)} disabled={collectionBusy || !selectedCollectionId}
             className="rounded-xl border border-rose-500/20 px-3 py-2.5 text-xs text-rose-300 disabled:opacity-40">Delete</button>
         </div>}
         {collectionMessage && <p role="status" aria-live="polite" className="text-xs text-violet-200">{collectionMessage}</p>}
