@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { getPublicPostById } from '../services/posts/postService';
 import { motion } from 'motion/react';
 import { Bookmark, Search, Trash2, Play, Volume2, Briefcase, Sparkles, FolderPlus, Check, Plus } from 'lucide-react';
 import { Post, User } from '../types';
@@ -34,6 +35,7 @@ export default function SavedView({
   const [selectedCollectionId, setSelectedCollectionId] = useState('');
   const [collectionBusy, setCollectionBusy] = useState(false);
   const [collectionMessage, setCollectionMessage] = useState('');
+  const [restoredPosts, setRestoredPosts] = useState<Post[]>([]);
 
   const refreshCollections = async () => {
     try {
@@ -114,9 +116,42 @@ export default function SavedView({
     } finally { setCollectionBusy(false); }
   };
 
-  // Filter bookmarked posts from parent list
-  const bookmarkedPosts = posts.filter(p => userBookmarks.includes(p.id));
-  const displayPosts = selectedCollectionId ? posts.filter(post => collectionPostIds.includes(post.id)) : bookmarkedPosts;
+  // Saved content must not depend on which feed pages happen to be loaded.
+  // Resolve bookmarked post IDs missing from the current feed so older saves
+  // remain visible after pagination, refreshes and new-device sign-in.
+  const targetSavedPostIds = selectedCollectionId ? collectionPostIds : userBookmarks;
+  useEffect(() => {
+    let active = true;
+    const availableIds = new Set([...posts, ...restoredPosts].map(post => post.id));
+    const missingIds = targetSavedPostIds.filter(id => !availableIds.has(id));
+    if (missingIds.length === 0) return () => { active = false; };
+
+    const restoreMissingPosts = async () => {
+      const resolved: Post[] = [];
+      for (let index = 0; index < missingIds.length; index += 10) {
+        if (!active) return;
+        const batch = missingIds.slice(index, index + 10);
+        const results = await Promise.allSettled(batch.map(id => getPublicPostById(id)));
+        for (const result of results) {
+          if (result.status === 'fulfilled' && result.value) resolved.push(result.value);
+        }
+      }
+      if (active && resolved.length) {
+        setRestoredPosts(previous => {
+          const known = new Set(previous.map(post => post.id));
+          return [...previous, ...resolved.filter(post => !known.has(post.id))];
+        });
+      }
+    };
+    void restoreMissingPosts();
+    return () => { active = false; };
+  }, [currentUser.id, posts, restoredPosts, selectedCollectionId, collectionPostIds, userBookmarks]);
+
+  const allAvailablePosts = [...posts, ...restoredPosts];
+  const bookmarkedPosts = allAvailablePosts.filter(post => userBookmarks.includes(post.id));
+  const displayPosts = selectedCollectionId
+    ? allAvailablePosts.filter(post => collectionPostIds.includes(post.id))
+    : bookmarkedPosts;
 
   const otherItems = selectedCollectionId ? collectionSummaries.filter(item => item.itemType !== 'post'
     && (item.title.toLowerCase().includes(searchQuery.toLowerCase()) || item.subtitle.toLowerCase().includes(searchQuery.toLowerCase()))
