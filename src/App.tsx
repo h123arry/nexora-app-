@@ -48,7 +48,7 @@ import {
   readAnonymousAccountPromptState,
   shouldShowAnonymousAccountReminder,
 } from './services/firebase/anonymousOnboardingPolicy';
-import { db } from './lib/firebase';
+import { auth, db } from './lib/firebase';
 import { functions } from './lib/firebase';
 import { mergeRealtimePosts } from './services/posts/postCollection';
 import { httpsCallable } from 'firebase/functions';
@@ -59,7 +59,7 @@ import { resolveMediaUrl } from './utils/indexedDbStorage';
 import { recordRecommendationEvent } from './utils/recommendations';
 import { globalVideoPlaybackManager } from './utils/VideoPlaybackManager';
 import { isUserCacheReady, readUserScopedJson, writeUserScopedJson } from './utils/userScopedStorage';
-import { migrateLegacyPostBookmarks, setPostBookmark } from './services/firebase/bookmarkService';
+import { getPostBookmarks, migrateLegacyPostBookmarks, setPostBookmark, subscribeToPostBookmarks } from './services/firebase/bookmarkService';
 import { createPostRepost } from './services/firebase/postRepostService';
 import { addPostCommentReply } from './services/firebase/postReplyService';
 import { setPostCommentLike } from './services/firebase/postCommentReactionService';
@@ -821,32 +821,100 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     bookmarkStateReadyRef.current = false;
-    setUserBookmarks([]);
-    if (!isLoggedIn || !firebaseUser) return () => { cancelled = true; };
+    if (!isLoggedIn || !firebaseUser) {
+      setUserBookmarks([]);
+      return () => { cancelled = true; };
+    }
 
     const uid = firebaseUser.uid;
+    const cacheKey = `nexora_bookmarks_${uid}`;
+    const migrationKey = `nexora_bookmarks_migrated_${uid}`;
     let legacyIds: string[] = [];
     try {
-      const cached = JSON.parse(localStorage.getItem(`nexora_bookmarks_${uid}`) || '[]');
-      if (Array.isArray(cached)) legacyIds = cached;
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+      if (Array.isArray(cached)) legacyIds = cached.filter((id): id is string => typeof id === 'string');
     } catch {
       legacyIds = [];
     }
 
-    migrateLegacyPostBookmarks(uid, legacyIds).then(ids => {
-      if (cancelled) return;
-      setUserBookmarks(ids);
-      localStorage.setItem(`nexora_bookmarks_${uid}`, JSON.stringify(ids));
-      bookmarkStateReadyRef.current = true;
-    }).catch(() => {
-      if (!cancelled) {
-        window.dispatchEvent(new CustomEvent('toast', {
-          detail: 'Could not sync your saved posts. Please retry before bookmarking.'
-        }));
-      }
+    // Keep this account's last local snapshot visible while the canonical
+    // Firestore list is loading. Mutations remain disabled until hydration
+    // succeeds, so stale cache can never overwrite the server state.
+    setUserBookmarks(legacyIds);
+
+    let unsubscribeBookmarks: (() => void) | null = null;
+    let retryTimer: number | null = null;
+    let announcedFailure = false;
+    const wait = (ms: number) => new Promise<void>(resolve => {
+      window.setTimeout(resolve, ms);
     });
 
-    return () => { cancelled = true; };
+    const attachBookmarksListener = () => {
+      if (cancelled || auth.currentUser?.uid !== uid) return;
+      unsubscribeBookmarks = subscribeToPostBookmarks(uid, ids => {
+        if (cancelled || auth.currentUser?.uid !== uid) return;
+        setUserBookmarks(ids);
+        localStorage.setItem(cacheKey, JSON.stringify(ids));
+        bookmarkStateReadyRef.current = true;
+      }, error => {
+        bookmarkStateReadyRef.current = false;
+        unsubscribeBookmarks?.();
+        unsubscribeBookmarks = null;
+        if (!announcedFailure) {
+          announcedFailure = true;
+          window.dispatchEvent(new CustomEvent('toast', {
+            detail: 'Saved-post sync paused. NEXORA will reconnect automatically.'
+          }));
+        }
+        if (!cancelled) retryTimer = window.setTimeout(attachBookmarksListener, 15000);
+      });
+    };
+
+    const restoreBookmarks = async () => {
+      let attempt = 0;
+      let announcedFailure = false;
+      while (!cancelled && auth.currentUser?.uid === uid) {
+        try {
+          const migrationComplete = localStorage.getItem(migrationKey) === 'true';
+          const ids = migrationComplete
+            ? await getPostBookmarks(uid)
+            : await migrateLegacyPostBookmarks(uid, legacyIds);
+          if (cancelled || auth.currentUser?.uid !== uid) return;
+          if (!migrationComplete) localStorage.setItem(migrationKey, 'true');
+          setUserBookmarks(ids);
+          localStorage.setItem(cacheKey, JSON.stringify(ids));
+          attachBookmarksListener();
+          return;
+        } catch (error) {
+          const rawCode = (error as { code?: string } | null)?.code || '';
+          const code = String(rawCode).toLowerCase().split('/').pop() || '';
+          const retryable = ['resource-exhausted', 'unavailable', 'deadline-exceeded', 'aborted', 'network-request-failed'].includes(code);
+          if (!retryable) {
+            window.dispatchEvent(new CustomEvent('toast', {
+              detail: 'Saved posts could not be restored. Your device copy is unchanged; check your account access and retry.'
+            }));
+            return;
+          }
+          attempt += 1;
+          if (attempt >= 3 && !announcedFailure) {
+            announcedFailure = true;
+            window.dispatchEvent(new CustomEvent('toast', {
+              detail: 'Your saved posts are still on this device. NEXORA is retrying account sync in the background.'
+            }));
+          }
+          // Keep retrying transient network and Firestore failures with capped
+          // backoff while this account remains active.
+          await wait(Math.min(15000, 1000 * (2 ** Math.min(attempt - 1, 4))));
+        }
+      }
+    };
+
+    void restoreBookmarks();
+    return () => {
+      cancelled = true;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      unsubscribeBookmarks?.();
+    };
   }, [firebaseUser?.uid, isLoggedIn]);
 
   useEffect(() => {
@@ -3930,6 +3998,26 @@ export default function App() {
             className="fixed right-4 top-4 z-[110] rounded-xl border border-white/15 bg-[#0B1424]/95 px-3 py-2 text-xs font-semibold text-violet-200 shadow-lg backdrop-blur"
           >
             Back
+          </button>
+        </div>
+      )}
+
+      {authError && firebaseUser && !authInitializing && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed left-1/2 top-3 z-[95] flex w-[min(94vw,440px)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-violet-400/25 bg-[#0B1424]/95 px-4 py-3 shadow-xl shadow-black/40 backdrop-blur-xl"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-white">Your sign-in is active</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-300">NEXORA is restoring your profile. Your account has not been deleted, and saved content is restored separately.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { void retryProfileLoad().catch(() => undefined); }}
+            className="shrink-0 rounded-xl border border-violet-400/30 bg-violet-500/15 px-3 py-2 text-[11px] font-semibold text-violet-200 transition hover:bg-violet-500/25"
+          >
+            Retry sync
           </button>
         </div>
       )}

@@ -3,7 +3,7 @@ import { test, after } from 'node:test';
 
 (globalThis as typeof globalThis & { __NEXORA_FIREBASE_EMULATORS__?: boolean }).__NEXORA_FIREBASE_EMULATORS__ = true;
 
-const { auth } = await import('../src/lib/firebase.ts');
+const { auth, db } = await import('../src/lib/firebase.ts');
 const { AuthService } = await import('../src/services/firebase/authService.ts');
 const { EmailService } = await import('../src/services/firebase/emailService.ts');
 const { isPhoneAuthAvailable } = await import('../src/utils/authMethodAvailability.ts');
@@ -16,6 +16,7 @@ const {
   signInAnonymously,
   signOut,
 } = await import('firebase/auth');
+const { doc, getDoc, updateDoc } = await import('firebase/firestore');
 const { ProfileService } = await import('../src/services/firebase/profileService.ts');
 
 const email = `nexora-auth-${Date.now()}@example.test`;
@@ -265,6 +266,30 @@ test('password changes require the current Firebase credential and persist throu
   assert.equal(restored.firebaseUser.email, email);
 });
 
+
+test('repairs a stale public profile projection during authenticated account restoration', async () => {
+  const recoveryEmail = `nexora-public-projection-recovery-${Date.now()}@example.test`;
+  const created = await AuthService.registerWithEmail(
+    recoveryEmail,
+    password,
+    'Projection Recovery',
+    `projection_${Date.now().toString().slice(-8)}`,
+  );
+  const uid = created.firebaseUser.uid;
+  const publicProfileRef = doc(db, 'publicProfiles', uid);
+  try {
+    await updateDoc(publicProfileRef, { bio: 'stale public projection' });
+    const restored = await ProfileService.getOrCreateProfile(created.firebaseUser);
+    const projection = await getDoc(publicProfileRef);
+    assert.equal(projection.exists(), true);
+    assert.equal(projection.data()?.username, restored.username);
+    assert.equal(projection.data()?.name, restored.name);
+    assert.equal(projection.data()?.bio, restored.bio);
+    assert.equal(projection.data()?.email, undefined, 'private email must not leak into the public projection');
+  } finally {
+    await cleanUp();
+  }
+});
 
 test('profile media and creator details survive a fresh authenticated session', async () => {
   await cleanUp();

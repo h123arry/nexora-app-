@@ -100,6 +100,8 @@ function boundedStrings(value: unknown): string[] {
     .map(item => item.trim().slice(0, 160)))].slice(0, MAX_FEED_ITEMS);
 }
 
+const SETTINGS_CACHE_PREFIX = 'nexora_settings_v1_';
+
 function mergeSettings(data: Partial<NexoraSettings>): NexoraSettings {
   const feed = (data.feed || {}) as Partial<FeedPreferences>;
   return {
@@ -124,6 +126,27 @@ function mergeSettings(data: Partial<NexoraSettings>): NexoraSettings {
 }
 
 export class SettingsService {
+  private static readCachedSettings(uid: string): NexoraSettings | null {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(`${SETTINGS_CACHE_PREFIX}${uid}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Partial<NexoraSettings>;
+      return mergeSettings(parsed);
+    } catch {
+      return null;
+    }
+  }
+
+  private static cacheSettings(uid: string, settings: NexoraSettings): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(`${SETTINGS_CACHE_PREFIX}${uid}`, JSON.stringify(settings));
+    } catch {
+      // The Firestore record remains canonical when browser storage is full or unavailable.
+    }
+  }
+
   static async getSettings(uid?: string): Promise<NexoraSettings> {
     const userId = uid || auth.currentUser?.uid;
     if (!userId) return DEFAULT_SETTINGS;
@@ -133,12 +156,17 @@ export class SettingsService {
       const snap = await getDoc(settingsRef);
       if (!snap.exists()) {
         await setDoc(settingsRef, { ...DEFAULT_SETTINGS, updatedAt: serverTimestamp() });
+        this.cacheSettings(userId, DEFAULT_SETTINGS);
         return DEFAULT_SETTINGS;
       }
-      return mergeSettings(snap.data() as Partial<NexoraSettings>);
+      const settings = mergeSettings(snap.data() as Partial<NexoraSettings>);
+      this.cacheSettings(userId, settings);
+      return settings;
     } catch (error) {
       console.error('Error fetching settings from Firestore:', error);
-      return DEFAULT_SETTINGS;
+      const cached = this.readCachedSettings(userId);
+      if (cached) return cached;
+      throw error;
     }
   }
 
@@ -148,6 +176,8 @@ export class SettingsService {
       ...updates,
       updatedAt: serverTimestamp(),
     }, { merge: true });
+    const cached = this.readCachedSettings(uid) || DEFAULT_SETTINGS;
+    this.cacheSettings(uid, mergeSettings({ ...cached, ...updates }));
   }
 
   static async updatePrivacy(uid: string, privacyUpdates: Partial<NexoraSettings['privacy']>): Promise<void> {
@@ -157,6 +187,7 @@ export class SettingsService {
     const shouldSyncPublicLocation = typeof locationAudience === 'string';
     const privateProfileRef = doc(db, 'users', uid);
     const publicProfileRef = doc(db, 'publicProfiles', uid);
+    let restoredSettings: NexoraSettings | null = null;
     await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(settingsRef);
       const stored = snapshot.exists() ? snapshot.data() as Partial<NexoraSettings> : DEFAULT_SETTINGS;
@@ -173,6 +204,7 @@ export class SettingsService {
           ...(privacyUpdates.profileVisibility || {}),
         },
       };
+      restoredSettings = mergeSettings({ ...stored, privacy: nextPrivacy });
       transaction.set(settingsRef, snapshot.exists()
         ? { privacy: nextPrivacy, updatedAt: serverTimestamp() }
         : { ...DEFAULT_SETTINGS, privacy: nextPrivacy, updatedAt: serverTimestamp() }, { merge: true });
@@ -185,6 +217,7 @@ export class SettingsService {
         }, { merge: true });
       }
     });
+    if (restoredSettings) this.cacheSettings(uid, restoredSettings);
   }
 
   static async updateNotifications(uid: string, updates: Partial<NexoraSettings['notifications']>): Promise<void> {
@@ -205,6 +238,7 @@ export class SettingsService {
   static async updateFeed(uid: string, updates: Partial<FeedPreferences>): Promise<void> {
     if (!uid || auth.currentUser?.uid !== uid) throw new Error('Only the signed-in owner can update settings.');
     const settingsRef = doc(db, 'users', uid, 'settings', 'preferences');
+    let restoredSettings: NexoraSettings | null = null;
     await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(settingsRef);
       const current = snapshot.exists()
@@ -222,14 +256,17 @@ export class SettingsService {
       };
       // Merge only the feed namespace. Writing DEFAULT_SETTINGS here would silently
       // reset existing privacy, notification, appearance, content, and security choices.
+      restoredSettings = mergeSettings({ ...current, feed: next });
       transaction.set(settingsRef, buildFeedSettingsPatch(next, serverTimestamp()), { merge: true });
     });
+    if (restoredSettings) this.cacheSettings(uid, restoredSettings);
   }
 
 
   static async updateMessagingPreferences(uid: string, updates: Partial<ChatPreferences>): Promise<void> {
     if (!uid || auth.currentUser?.uid !== uid) throw new Error('Only the signed-in owner can update messaging preferences.');
     const settingsRef = doc(db, 'users', uid, 'settings', 'preferences');
+    let restoredSettings: NexoraSettings | null = null;
     await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(settingsRef);
       const current = snapshot.exists()
@@ -239,10 +276,12 @@ export class SettingsService {
         mutedChatIds: updates.mutedChatIds ?? current.messaging.mutedChatIds,
         blockedUserIds: updates.blockedUserIds ?? current.messaging.blockedUserIds,
       });
+      restoredSettings = mergeSettings({ ...current, messaging: next });
       transaction.set(settingsRef, snapshot.exists()
         ? { messaging: next, updatedAt: serverTimestamp() }
         : { ...DEFAULT_SETTINGS, messaging: next, updatedAt: serverTimestamp() }, { merge: true });
     });
+    if (restoredSettings) this.cacheSettings(uid, restoredSettings);
   }
 
   static async toggleBlockedUser(uid: string, targetId: string) {
@@ -256,12 +295,13 @@ export class SettingsService {
   private static async writeBlockedUser(uid: string, targetId: string, blocked?: boolean) {
     if (!uid || auth.currentUser?.uid !== uid) throw new Error('Only the signed-in owner can update blocked accounts.');
     const settingsRef = doc(db, 'users', uid, 'settings', 'preferences');
-    return runTransaction(db, async transaction => {
+    let restoredSettings: NexoraSettings | null = null;
+    const lists = await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(settingsRef);
       const current = snapshot.exists()
         ? mergeSettings(snapshot.data() as Partial<NexoraSettings>)
         : DEFAULT_SETTINGS;
-      const lists = updateBlockedUserLists({
+      const nextLists = updateBlockedUserLists({
         ownerId: uid,
         targetId,
         blockedUserIds: current.messaging.blockedUserIds,
@@ -270,37 +310,44 @@ export class SettingsService {
       });
       const messaging = normalizeChatPreferences({
         ...current.messaging,
-        blockedUserIds: lists.blockedUserIds,
+        blockedUserIds: nextLists.blockedUserIds,
       });
-      const feed = { ...current.feed, blockedCreatorIds: lists.blockedCreatorIds };
+      const feed = { ...current.feed, blockedCreatorIds: nextLists.blockedCreatorIds };
       const feedPatch = buildFeedSettingsPatch(feed, serverTimestamp());
+      restoredSettings = mergeSettings({ ...current, messaging, feed });
       transaction.set(settingsRef, snapshot.exists()
         ? { messaging, ...feedPatch }
         : { ...DEFAULT_SETTINGS, messaging, ...feedPatch }, { merge: true });
-      return lists;
+      return nextLists;
     });
+    if (restoredSettings) this.cacheSettings(uid, restoredSettings);
+    return lists;
   }
 
   static async clearBlockedUsers(uid: string) {
     if (!uid || auth.currentUser?.uid !== uid) throw new Error('Only the signed-in owner can update blocked accounts.');
     const settingsRef = doc(db, 'users', uid, 'settings', 'preferences');
-    return runTransaction(db, async transaction => {
+    let restoredSettings: NexoraSettings | null = null;
+    const lists = await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(settingsRef);
       const current = snapshot.exists()
         ? mergeSettings(snapshot.data() as Partial<NexoraSettings>)
         : DEFAULT_SETTINGS;
-      const lists = clearBlockedUserLists();
+      const nextLists = clearBlockedUserLists();
       const messaging = normalizeChatPreferences({
         ...current.messaging,
-        blockedUserIds: lists.blockedUserIds,
+        blockedUserIds: nextLists.blockedUserIds,
       });
-      const feed = { ...current.feed, blockedCreatorIds: lists.blockedCreatorIds };
+      const feed = { ...current.feed, blockedCreatorIds: nextLists.blockedCreatorIds };
       const feedPatch = buildFeedSettingsPatch(feed, serverTimestamp());
+      restoredSettings = mergeSettings({ ...current, messaging, feed });
       transaction.set(settingsRef, snapshot.exists()
         ? { messaging, ...feedPatch }
         : { ...DEFAULT_SETTINGS, messaging, ...feedPatch }, { merge: true });
-      return lists;
+      return nextLists;
     });
+    if (restoredSettings) this.cacheSettings(uid, restoredSettings);
+    return lists;
   }
 
   static async updateSecurity(uid: string, updates: Partial<NexoraSettings['security']>): Promise<void> {

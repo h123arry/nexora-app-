@@ -278,11 +278,64 @@ export class ProfileService {
         ...additionalData
       }, firebaseUser.email || '');
     }
-    // Do not refresh the public projection during every authentication hydration.
-    // Doing so adds a preferences read and a public-profile write to every sign-in,
-    // even when nothing changed. Projection writes belong to profile creation and
-    // explicit profile mutations; hydration must remain a single private-profile read.
+    // Profile creation intentionally treats the public projection as best-effort.
+    // Repair a missing or stale projection during later authenticated hydration,
+    // without allowing a public-directory outage to invalidate the private session.
+    try {
+      await withProfileProvisioningRetry(() => this.ensurePublicProfileProjection(firebaseUser.uid, profile!));
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code || 'unknown';
+      console.warn('[NEXORA] Public profile projection is still awaiting sync', { code });
+    }
     return profile;
+  }
+
+  /**
+   * Reconcile the public directory with the canonical private profile. This
+   * repairs profiles whose first public projection write failed during signup
+   * and keeps public identity fields convergent across later sign-ins.
+   * Private fields are never copied into the public projection.
+   */
+  private static async ensurePublicProfileProjection(uid: string, profile: User): Promise<void> {
+    if (!db || auth.currentUser?.uid !== uid) return;
+    const publicRef = doc(db, 'publicProfiles', uid);
+    const settingsRef = doc(db, 'users', uid, 'settings', 'preferences');
+    const [publicSnapshot, settingsSnapshot] = await Promise.all([
+      getDoc(publicRef),
+      getDoc(settingsRef),
+    ]);
+    if (auth.currentUser?.uid !== uid) return;
+
+    const projection = this.toPublicProfile(profile);
+    const current = publicSnapshot.exists() ? publicSnapshot.data() : {};
+    if (publicSnapshot.exists()) {
+      // Engagement and reputation counters may be maintained by server-side
+      // aggregation. Never roll them back from an older private profile copy.
+      delete projection.followers;
+      delete projection.following;
+      delete projection.sparks;
+      delete projection.hasStory;
+      delete projection.reputationPoints;
+      delete projection.reputationBreakdown;
+    }
+    const projectionChanged = !publicSnapshot.exists()
+      || Object.entries(projection).some(([key, value]) => JSON.stringify(current[key]) !== JSON.stringify(value));
+    const locationIsPublic = settingsSnapshot.get('privacy.profileVisibility.location') === 'everyone'
+      && typeof profile.location === 'string'
+      && !!profile.location.trim();
+    const expectedLocation = locationIsPublic ? profile.location.trim() : undefined;
+    const privacyProjectionChanged = current.interestDNA !== undefined
+      || current.dateOfBirth !== undefined
+      || (typeof current.location === 'string' ? current.location : undefined) !== expectedLocation;
+
+    if (!projectionChanged && !privacyProjectionChanged) return;
+
+    await setDoc(publicRef, {
+      ...projection,
+      location: locationIsPublic ? expectedLocation : deleteField(),
+      interestDNA: deleteField(),
+      dateOfBirth: deleteField(),
+    }, { merge: true });
   }
 
   static async checkUsernameExists(username: string): Promise<boolean> {

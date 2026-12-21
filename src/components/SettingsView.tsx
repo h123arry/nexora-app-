@@ -56,6 +56,7 @@ export default function SettingsView({
   const [savingSetting, setSavingSetting] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState('');
   const [settingsReady, setSettingsReady] = useState(false);
+  const [settingsRetryKey, setSettingsRetryKey] = useState(0);
   const [soundPreferences, setSoundPreferences] = useState<SoundPreferences>(() => readSoundPreferences());
   const [giftSoundVolume, setGiftSoundVolume] = useState(() => readGiftSoundVolume());
   const [dataSaver, setDataSaver] = useState(() => {
@@ -106,6 +107,7 @@ export default function SettingsView({
   useEffect(() => {
     let active = true;
     setSettingsReady(false);
+    setSettingsError('');
     SettingsService.getSettings(currentUser.id).then(settings => {
       if (!active) return;
       setIsPrivateAccount(settings.privacy.isPrivateAccount);
@@ -126,13 +128,15 @@ export default function SettingsView({
       setSettingsReady(true);
     }).catch(() => {
       if (active) {
-        setSettingsError('Could not load your saved settings. Some controls may show their last available values.');
-        setSettingsReady(true);
+        setSettingsError('Could not restore your saved settings. Your existing preferences have not been changed. Reconnect and retry to load them.');
+        // Do not allow edits against defaults when the canonical settings and
+        // last confirmed local snapshot are both unavailable.
+        setSettingsReady(false);
       }
     });
     setLinkedProviders(AuthService.getLinkedProviders());
     return () => { active = false; };
-  }, [currentUser.id]);
+  }, [currentUser.id, settingsRetryKey]);
 
   useEffect(() => {
     let active = true;
@@ -1032,8 +1036,13 @@ export default function SettingsView({
             </div>
           )}
 
-          {settingsError && <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-200">{settingsError}</p>}
-          {!settingsReady && <p role="status" className="text-[10px] text-zinc-500">Loading your saved account settings…</p>}
+          {settingsError && (
+            <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3">
+              <p className="min-w-0 text-xs text-rose-200">{settingsError}</p>
+              <button type="button" onClick={() => setSettingsRetryKey(value => value + 1)} className="shrink-0 rounded-lg border border-rose-300/20 px-3 py-2 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/10">Retry</button>
+            </div>
+          )}
+          {!settingsReady && <p role="status" className="text-[10px] text-zinc-500">{settingsError ? 'Settings are temporarily locked until your saved preferences can be restored.' : 'Loading your saved account settings…'}</p>}
           {savingSetting && <p role="status" className="text-[10px] text-violet-300">Saving {savingSetting.replace(/([A-Z])/g, ' $1').toLowerCase()}…</p>}
 
         </motion.div>

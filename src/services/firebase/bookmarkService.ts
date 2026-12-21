@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, limit, query, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, onSnapshot, query, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './config';
 
 const MAX_BOOKMARKS = 500;
@@ -25,6 +25,20 @@ export async function getPostBookmarks(uid: string): Promise<string[]> {
     limit(MAX_BOOKMARKS),
   ));
   return snapshot.docs.map(bookmark => bookmark.id);
+}
+
+/** Keep saved posts live across devices while the authenticated account is open. */
+export function subscribeToPostBookmarks(
+  uid: string,
+  onChange: (postIds: string[]) => void,
+  onError: (error: unknown) => void,
+): () => void {
+  requireOwner(uid);
+  return onSnapshot(
+    query(collection(db, 'users', uid, 'postBookmarks'), limit(MAX_BOOKMARKS)),
+    snapshot => onChange(snapshot.docs.map(bookmark => bookmark.id)),
+    onError,
+  );
 }
 
 /** Persist one desired bookmark state; repeated calls are safe and idempotent. */
@@ -70,7 +84,16 @@ export async function migrateLegacyPostBookmarks(uid: string, legacyIds: unknown
 
   for (let index = 0; index < pending.length; index += BOOKMARK_BATCH_SIZE) {
     const batch = pending.slice(index, index + BOOKMARK_BATCH_SIZE);
-    await Promise.allSettled(batch.map(postId => setPostBookmark(uid, postId, true)));
+    const results = await Promise.allSettled(batch.map(postId => setPostBookmark(uid, postId, true)));
+    const transientFailure = results.find(result => {
+      if (result.status !== 'rejected') return false;
+      const rawCode = (result.reason as { code?: string } | null)?.code || '';
+      const code = String(rawCode).toLowerCase().split('/').pop() || '';
+      return ['resource-exhausted', 'unavailable', 'deadline-exceeded', 'aborted'].includes(code);
+    });
+    // Do not mark the one-time legacy migration complete when Firestore
+    // temporarily failed. The caller can retry without losing cached saves.
+    if (transientFailure?.status === 'rejected') throw transientFailure.reason;
   }
 
   return getPostBookmarks(uid);
