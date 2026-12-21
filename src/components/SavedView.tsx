@@ -41,13 +41,23 @@ export default function SavedView({
     try {
       const next = await listSavedCollections(currentUser.id);
       setCollections(next);
-      setSelectedCollectionId(previous => previous || next[0]?.id || '');
+      setSelectedCollectionId(previous => next.some(item => item.id === previous) ? previous : next[0]?.id || '');
     } catch (error) {
       setCollectionMessage(error instanceof Error ? error.message : 'Could not load saved collections.');
     }
   };
 
-  useEffect(() => { void refreshCollections(); }, [currentUser.id]);
+  useEffect(() => {
+    // Never carry the previous account's selected collection or restored posts
+    // into a newly authenticated identity.
+    setCollections([]);
+    setSelectedCollectionId('');
+    setCollectionPostIds([]);
+    setCollectionSummaries([]);
+    setRestoredPosts([]);
+    setCollectionMessage('');
+    void refreshCollections();
+  }, [currentUser.id]);
 
   useEffect(() => {
     let active = true;
