@@ -22,6 +22,8 @@ import { auth } from '../services/firebase/config';
 import { apiRequestUrl, normalizeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import { ProfileService } from '../services/firebase/profileService';
 import { getPublicPostById } from '../services/posts/postService';
+import { addPostToSavedCollection, createSavedCollection, listSavedCollections, listSavedCollectionPostIds } from '../services/firebase/savedCollectionService';
+import { removeContentFromSavedCollection } from '../services/firebase/savedCollectionContentService';
 import { readUserScopedJson, writeUserScopedJson } from '../utils/userScopedStorage';
 import { globalVideoPlaybackManager } from '../utils/VideoPlaybackManager';
 import { getVideoPreloadPlan } from '../utils/videoPreloadPolicy';
@@ -736,6 +738,9 @@ export default function FeedView({
   const [activeCollectionFolder, setActiveCollectionFolder] = useState<string | null>(null);
   const [showSaveToCollectionModalId, setShowSaveToCollectionModalId] = useState<string | null>(null);
   const [newCollectionName, setNewCollectionName] = useState('');
+  const [savedCollectionIds, setSavedCollectionIds] = useState<Record<string, string>>({});
+  const [savedCollectionsReady, setSavedCollectionsReady] = useState(false);
+  const [savedCollectionBusy, setSavedCollectionBusy] = useState(false);
 
   // 3. Search Engine 2.0 States
   const [searchFilterType, setSearchFilterType] = useState<'all' | 'users' | 'posts' | 'videos' | 'voice' | 'communities' | 'hashtags' | 'pulse'>('all');
@@ -759,6 +764,149 @@ export default function FeedView({
     setFeedCacheOwnerId(currentUser.id);
   }, [currentUser.id, currentUser.pinnedPosts, feedCacheOwnerId]);
 
+
+  // Collections are account data, not device-only UI state. Restore the
+  // canonical collection list and migrate legacy local folders once per UID.
+  useEffect(() => {
+    let active = true;
+    const uid = currentUser.id;
+    if (!uid || auth.currentUser?.uid !== uid) {
+      setSavedCollectionsReady(false);
+      setSavedCollectionIds({});
+      return () => { active = false; };
+    }
+
+    setSavedCollectionsReady(false);
+    const migrationKey = `nexora_saved_collections_migrated_${uid}`;
+    const legacyCollections = readUserScopedJson<Record<string, string[]>>(
+      localStorage,
+      'nexora_saved_collections',
+      uid,
+      { 'Favorites ❤️': [], 'Football ⚽': [], 'Business 💼': [], 'Inspiration ⚡': [], 'Custom Collections 📂': [] },
+    );
+    const wait = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
+
+    const hydrateCollections = async () => {
+      let attempt = 0;
+      while (active && auth.currentUser?.uid === uid) {
+        try {
+          let remote = await listSavedCollections(uid);
+          if (localStorage.getItem(migrationKey) !== 'true') {
+            for (const [name, rawIds] of Object.entries(legacyCollections)) {
+              if (!active || auth.currentUser?.uid !== uid) return;
+              let collection = remote.find(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+              if (!collection) {
+                try {
+                  const id = await createSavedCollection(uid, name);
+                  collection = { id, name, itemCount: 0 };
+                  remote = [...remote, collection];
+                } catch {
+                  remote = await listSavedCollections(uid);
+                  collection = remote.find(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+                }
+              }
+              if (!collection) continue;
+              const existing = new Set(await listSavedCollectionPostIds(uid, collection.id));
+              const missing = [...new Set((Array.isArray(rawIds) ? rawIds : []).filter(id => typeof id === 'string'))]
+                .filter(id => !existing.has(id));
+              for (let index = 0; index < missing.length; index += 10) {
+                if (!active) return;
+                await Promise.allSettled(missing.slice(index, index + 10).map(postId =>
+                  addPostToSavedCollection(uid, collection!.id, postId)
+                ));
+              }
+            }
+            if (!active || auth.currentUser?.uid !== uid) return;
+            localStorage.setItem(migrationKey, 'true');
+          }
+
+          remote = await listSavedCollections(uid);
+          const hydrated = await Promise.all(remote.map(async item => ({
+            item,
+            ids: await listSavedCollectionPostIds(uid, item.id),
+          })));
+          if (!active || auth.currentUser?.uid !== uid) return;
+          setSavedCollections(Object.fromEntries(hydrated.map(({ item, ids }) => [item.name, ids])));
+          setSavedCollectionIds(Object.fromEntries(hydrated.map(({ item }) => [item.name, item.id])));
+          setSavedCollectionsReady(true);
+          return;
+        } catch (error) {
+          attempt += 1;
+          if (attempt === 3) {
+            window.dispatchEvent(new CustomEvent('toast', {
+              detail: 'Your saved collections are still available on this device. NEXORA is retrying account sync.'
+            }));
+          }
+          await wait(Math.min(15000, 1000 * (2 ** Math.min(attempt - 1, 4))));
+        }
+      }
+    };
+
+    void hydrateCollections();
+    return () => { active = false; };
+  }, [currentUser.id]);
+
+  const toggleSavedCollectionPost = async (folder: string, postId: string) => {
+    const collectionId = savedCollectionIds[folder];
+    if (!savedCollectionsReady || !collectionId || savedCollectionBusy) {
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Your collections are still syncing. Please try again shortly.' }));
+      return;
+    }
+    const wasSaved = (savedCollections[folder] || []).includes(postId);
+    setSavedCollectionBusy(true);
+    setSavedCollections(previous => ({
+      ...previous,
+      [folder]: wasSaved
+        ? (previous[folder] || []).filter(id => id !== postId)
+        : [...(previous[folder] || []), postId],
+    }));
+    try {
+      if (wasSaved) await removeContentFromSavedCollection(currentUser.id, collectionId, 'post', postId);
+      else await addPostToSavedCollection(currentUser.id, collectionId, postId);
+      window.dispatchEvent(new CustomEvent('toast', {
+        detail: wasSaved ? `Removed post from ${folder}` : `Saved to ${folder}`
+      }));
+    } catch (error) {
+      setSavedCollections(previous => ({
+        ...previous,
+        [folder]: wasSaved
+          ? [...(previous[folder] || []), postId]
+          : (previous[folder] || []).filter(id => id !== postId),
+      }));
+      window.dispatchEvent(new CustomEvent('toast', {
+        detail: error instanceof Error ? error.message : 'This collection could not be updated.'
+      }));
+    } finally {
+      setSavedCollectionBusy(false);
+    }
+  };
+
+  const createFeedSavedCollection = async () => {
+    const name = newCollectionName.trim().replace(/\s+/g, ' ');
+    if (!name || savedCollectionBusy) return;
+    if (Object.keys(savedCollections).some(existing => existing.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      window.dispatchEvent(new CustomEvent('toast', { detail: `Collection folder "${name}" already exists.` }));
+      return;
+    }
+    if (!savedCollectionsReady) {
+      window.dispatchEvent(new CustomEvent('toast', { detail: 'Your collections are still syncing. Please try again shortly.' }));
+      return;
+    }
+    setSavedCollectionBusy(true);
+    try {
+      const id = await createSavedCollection(currentUser.id, name);
+      setSavedCollections(previous => ({ ...previous, [name]: [] }));
+      setSavedCollectionIds(previous => ({ ...previous, [name]: id }));
+      setNewCollectionName('');
+      window.dispatchEvent(new CustomEvent('toast', { detail: `Collection "${name}" created and synced.` }));
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent('toast', {
+        detail: error instanceof Error ? error.message : 'Could not create this collection.'
+      }));
+    } finally {
+      setSavedCollectionBusy(false);
+    }
+  };
 
   const addToSearchHistory = (q: string) => {
     if (!q || !q.trim()) return;
@@ -3425,21 +3573,8 @@ export default function FeedView({
                     return (
                       <button
                         key={folder}
-                        onClick={() => {
-                          setSavedCollections(prev => {
-                            const current = prev[folder] || [];
-                            const updatedList = current.includes(showSaveToCollectionModalId)
-                              ? current.filter(id => id !== showSaveToCollectionModalId)
-                              : [...current, showSaveToCollectionModalId];
-                            
-                            window.dispatchEvent(new CustomEvent('toast', { 
-                              detail: current.includes(showSaveToCollectionModalId) 
-                                ? `🗑️ Removed post from ${folder}`
-                                : `📁 Organized to collection folder: ${folder}` 
-                            }));
-                            return { ...prev, [folder]: updatedList };
-                          });
-                        }}
+                        disabled={!savedCollectionsReady || savedCollectionBusy}
+                        onClick={() => { void toggleSavedCollectionPost(folder, showSaveToCollectionModalId); }}
                         className={`w-full flex items-center justify-between p-3 rounded-xl border font-sans text-xs font-semibold cursor-pointer transition-all ${containsPost ? 'bg-pink-950/30 border-pink-500/35 text-pink-300' : 'bg-black/30 border-white/5 text-zinc-300 hover:bg-white/5'}`}
                       >
                         <span className="flex items-center gap-2">
@@ -3468,20 +3603,8 @@ export default function FeedView({
                       className="flex-1 p-2 bg-black/50 border border-white/5 rounded-lg text-xs text-white focus:outline-hidden focus:border-pink-500/40"
                     />
                     <button
-                      onClick={() => {
-                        const name = newCollectionName.trim();
-                        if (!name) return;
-                        if (savedCollections[name]) {
-                          window.dispatchEvent(new CustomEvent('toast', { detail: `❌ Collection folder "${name}" already exists!` }));
-                          return;
-                        }
-                        setSavedCollections(prev => ({
-                          ...prev,
-                          [name]: []
-                        }));
-                        setNewCollectionName('');
-                        window.dispatchEvent(new CustomEvent('toast', { detail: `📁 Folder "${name}" created successfully!` }));
-                      }}
+                      disabled={!savedCollectionsReady || savedCollectionBusy || !newCollectionName.trim()}
+                      onClick={() => { void createFeedSavedCollection(); }}
                       className="p-2 px-4 bg-pink-600 hover:bg-pink-700 text-white font-mono text-xs font-extrabold uppercase rounded-lg cursor-pointer transition-colors shrink-0"
                     >
                       Create
