@@ -83,6 +83,8 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [activeTab, setActiveTab] = useState<'members' | 'media' | 'settings'>('members');
   const [mediaItems, setMediaItems] = useState<Array<{ id: string; type: string; url: string; fileName: string; timestamp: string }>>([]);
   const [mediaLoading, setMediaLoading] = useState(false);
+  const [sharedLinks, setSharedLinks] = useState<Array<{ id: string; url: string }>>([]);
+  const [linkSearch, setLinkSearch] = useState('');
   const permissionOptions: Array<{ key: 'editInfo' | 'addMembers' | 'sendMessages'; label: string; help: string }> = [
     { key: 'editInfo', label: 'Edit group information', help: 'Who can change the group name, photo and description?' },
     { key: 'addMembers', label: 'Add members', help: 'Who can invite people into this group?' },
@@ -141,6 +143,12 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     setMediaLoading(true);
     const mediaQuery = query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'desc'), limit(100));
     void getDocs(mediaQuery).then(async snapshot => {
+      const links = snapshot.docs.flatMap(item => {
+        const body = item.data().content;
+        const matches = typeof body === 'string' ? body.match(/https?:\\/\\/[^\\s<>\"']+/g) || [] : [];
+        return matches.map((url, index) => ({ id: item.id + '-' + index, url: url.replace(/[),.!?]+$/, '') }));
+      });
+      if (!cancelled) setSharedLinks(links);
       const candidates = snapshot.docs.map(item => {
         const data = item.data();
         return {
@@ -484,15 +492,16 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         </section> : <>
 
         {activeTab === 'members' && !showAllMembers && !showQrCode && <section className="mb-3 grid grid-cols-3 gap-1.5">
-          <button type="button" onClick={() => { const target = document.querySelector('[data-group-member-search]') as HTMLInputElement | null; target?.focus(); }} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08]"><Search className="h-5 w-5" />Search</button>
-          <button type="button" onClick={() => { if (inviteUrl && typeof navigator.share === 'function') void navigator.share({ title: details?.name || chat.partnerName, url: inviteUrl }).catch(() => undefined); else if (inviteUrl) void navigator.clipboard.writeText(inviteUrl); }} disabled={!inviteUrl} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-40"><Share2 className="h-5 w-5" />Share</button>
-          <button type="button" onClick={() => void setInboxChatPreference(currentUserId, chat.id, { muted: !isMuted }).then(() => setIsMuted(!isMuted)).catch(cause => setError(cause instanceof Error ? cause.message : 'Mute setting could not be updated.'))} className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.045] px-2 py-3 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08]">{isMuted ? <BellOff className="h-5 w-5" /> : <Bell className="h-5 w-5" />}{isMuted ? 'Unmute' : 'Mute'}</button>
+          <button type="button" onClick={() => { const target = document.querySelector('[data-group-member-search]') as HTMLInputElement | null; target?.focus(); }} className="flex flex-col items-center gap-1.5 rounded-xl bg-white/[0.035] px-2 py-2.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/[0.07]"><Search className="h-5 w-5" />Search</button>
+          <button type="button" onClick={() => { if (inviteUrl && typeof navigator.share === 'function') void navigator.share({ title: details?.name || chat.partnerName, url: inviteUrl }).catch(() => undefined); else if (inviteUrl) void navigator.clipboard.writeText(inviteUrl); }} disabled={!inviteUrl} className="flex flex-col items-center gap-1.5 rounded-xl bg-white/[0.035] px-2 py-2.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/[0.07] disabled:opacity-40"><Share2 className="h-5 w-5" />Share</button>
+          <button type="button" onClick={() => void setInboxChatPreference(currentUserId, chat.id, { muted: !isMuted }).then(() => setIsMuted(!isMuted)).catch(cause => setError(cause instanceof Error ? cause.message : 'Mute setting could not be updated.'))} className="flex flex-col items-center gap-1.5 rounded-xl bg-white/[0.035] px-2 py-2.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/[0.07]">{isMuted ? <BellOff className="h-5 w-5" /> : <Bell className="h-5 w-5" />}{isMuted ? 'Unmute' : 'Mute'}</button>
         </section>}
         {!showAllMembers && !showQrCode && <nav className="mb-3 grid grid-cols-3 border-b border-white/10" aria-label="Group information sections">
           {(['members', 'media', 'settings'] as const).map(tab => <button key={tab} type="button" onClick={() => { setActiveTab(tab); if (tab === 'settings' && isAdmin) void openPermissions(); }} className={activeTab === tab ? 'border-b-2 border-white px-2 py-3 text-xs font-bold capitalize text-white' : 'border-b-2 border-transparent px-2 py-3 text-xs font-semibold capitalize text-zinc-500 hover:text-zinc-200'}>{tab}</button>)}
         </nav>}
-        {activeTab === 'media' && !showAllMembers && !showQrCode && <section className="space-y-3">
+        {activeTab === 'media' && !showAllMembers && !showQrCode && <section className="space-y-4">
           <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-white">Shared media and files</h3><span className="text-[10px] text-zinc-500">Recent 100 messages</span></div>
+          <div className="space-y-2 border-b border-white/[0.08] pb-4"><div className="flex items-center justify-between"><h4 className="text-xs font-semibold text-zinc-200">Shared links</h4><span className="text-[10px] text-zinc-500">{sharedLinks.length}</span></div><input value={linkSearch} onChange={event => setLinkSearch(event.target.value)} placeholder="Search shared links" aria-label="Search shared links" className="nx-field w-full px-3 py-2 text-xs" />{sharedLinks.filter(link => link.url.toLowerCase().includes(linkSearch.trim().toLowerCase())).length ? <div className="space-y-1">{sharedLinks.filter(link => link.url.toLowerCase().includes(linkSearch.trim().toLowerCase())).map(link => <a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer" className="block truncate border-b border-white/[0.045] px-1 py-2 text-[11px] text-violet-200 hover:text-white">{link.url}</a>)}</div> : <p className="py-3 text-center text-[11px] text-zinc-500">{linkSearch ? 'No matching links.' : 'No links shared in recent messages.'}</p>}</div>
           {mediaLoading ? <div className="py-10 text-center text-xs text-zinc-400"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />Loading shared media…</div> : mediaItems.length ? <div className="grid grid-cols-3 gap-2">
             {mediaItems.map(item => <div key={item.id} className="relative aspect-square overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]">
               {item.url && item.type === 'image' ? <img src={item.url} alt={item.fileName || 'Shared group image'} loading="lazy" className="h-full w-full object-cover" /> : item.url && item.type === 'video' ? <video src={item.url} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-zinc-400">{item.type === 'video' ? <Play className="h-6 w-6" /> : <FileText className="h-6 w-6" />}<span className="line-clamp-2 text-[10px]">{item.fileName || (item.type === 'voice' ? 'Voice note' : 'Shared file')}</span></div>}
