@@ -175,6 +175,30 @@ const firebaseAdminApp = getApps().find(candidate => candidate.name === 'nexora-
 const serverDb = getFirestore(firebaseAdminApp, firestoreDatabaseId);
 const mediaBucket = firebaseStorageBucket ? getStorage(firebaseAdminApp).bucket(firebaseStorageBucket) : null;
 
+async function validateGroupPhotoUrl(ownerUid: string, rawValue: unknown): Promise<string> {
+  const value = typeof rawValue === 'string' ? rawValue.trim().slice(0, 2000) : '';
+  if (!value) return '';
+  let parsed: URL;
+  try { parsed = new URL(value); } catch { throw new Error('invalid_group_photo'); }
+  if (parsed.protocol !== 'https:' || parsed.hostname !== 'firebasestorage.googleapis.com' || !parsed.searchParams.has('token')) {
+    throw new Error('invalid_group_photo');
+  }
+  let decodedPath = '';
+  try { decodedPath = decodeURIComponent(parsed.pathname); } catch { throw new Error('invalid_group_photo'); }
+  const match = decodedPath.match(/^\/v0\/b\/[^/]+\/o\/users\/([A-Za-z0-9_-]{1,128})\/media\/([A-Za-z0-9_-]{1,128})$/);
+  if (!match || match[1] !== ownerUid) throw new Error('invalid_group_photo');
+  const mediaId = match[2];
+  const assetSnapshot = await serverDb.collection('mediaAssets').doc(mediaId).get();
+  const asset = assetSnapshot.data();
+  if (!assetSnapshot.exists || asset?.ownerId !== ownerUid
+    || asset?.storagePath !== `users/${ownerUid}/media/${mediaId}`
+    || asset?.purpose !== 'group-photo'
+    || typeof asset?.contentType !== 'string' || !asset.contentType.startsWith('image/')) {
+    throw new Error('invalid_group_photo');
+  }
+  return parsed.toString();
+}
+
 async function isChatMember(chatId: string, uid: string, chatData?: Record<string, unknown>): Promise<boolean> {
   const membership = await serverDb.collection('chats').doc(chatId).collection('members').doc(uid).get();
   if (membership.exists) return true;
@@ -815,18 +839,11 @@ app.post('/api/chat/create-group', async (req, res) => {
   const ownerUid = res.locals.userId;
   const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
   const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 500) : '';
-  const rawPhotoUrl = typeof req.body?.groupPhotoUrl === 'string' ? req.body.groupPhotoUrl.trim().slice(0, 2000) : '';
   let groupPhotoUrl = '';
-  if (rawPhotoUrl) {
-    try {
-      const parsedPhotoUrl = new URL(rawPhotoUrl);
-      if (parsedPhotoUrl.protocol !== 'https:' || !['firebasestorage.googleapis.com', 'storage.googleapis.com'].includes(parsedPhotoUrl.hostname)) {
-        return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid NEXORA group photo.' });
-      }
-      groupPhotoUrl = parsedPhotoUrl.toString();
-    } catch {
-      return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid NEXORA group photo.' });
-    }
+  try {
+    groupPhotoUrl = await validateGroupPhotoUrl(ownerUid, req.body?.groupPhotoUrl);
+  } catch {
+    return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid NEXORA group photo.' });
   }
   const rawIds = req.body?.participantIds;
   const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
@@ -1150,8 +1167,12 @@ app.post('/api/chat/group-action', async (req, res) => {
       const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
       const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 500) : '';
       if (name.length < 2) return res.status(400).json({ code: 'invalid_group_name', error: 'Group name must contain at least two characters.' });
-      const groupPhotoUrl = typeof req.body?.groupPhotoUrl === 'string' ? req.body.groupPhotoUrl.trim().slice(0, 2000) : '';
-      if (groupPhotoUrl && !/^https:\/\//i.test(groupPhotoUrl)) return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid group photo.' });
+      let groupPhotoUrl = '';
+      try {
+        groupPhotoUrl = await validateGroupPhotoUrl(uid, req.body?.groupPhotoUrl);
+      } catch {
+        return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid group photo.' });
+      }
       await serverDb.runTransaction(async transaction => {
         const [latest, actorMembership] = await Promise.all([
           transaction.get(chatRef),
