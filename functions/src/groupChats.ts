@@ -26,7 +26,7 @@ export async function createGroupChat(
     const photoAsset = await db.collection('mediaAssets').doc(mediaId).get();
     const photoData = photoAsset.data();
     if (!photoAsset.exists || photoData?.ownerId !== ownerUid
-      || photoData?.storageProvider !== 'r2'
+      || photoData?.storageProvider !== 'r2' || photoData?.purpose !== 'group-photo'
       || photoData?.storagePath !== 'users/' + ownerUid + '/media/' + mediaId
       || !['uploaded', 'processing', 'ready'].includes(String(photoData?.status))
       || typeof photoData?.contentType !== 'string' || !photoData.contentType.startsWith('image/')) {
