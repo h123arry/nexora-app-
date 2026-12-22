@@ -103,7 +103,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-500/10 text-violet-200"><Users className="h-5 w-5" /></div>
-            <div><h2 id="create-group-heading" className="text-base font-bold">Create a group</h2><p className="mt-0.5 text-[11px] text-zinc-400">A space for your people to connect.</p></div>
+            <div><h2 id="create-group-heading" className="text-base font-bold">{copy.inboxCreateGroupHeading}</h2><p className="mt-0.5 text-[11px] text-zinc-400">{copy.inboxGroupIntro}</p></div>
           </div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close group creation" className="rounded-full p-2 text-zinc-400 transition hover:bg-white/5 hover:text-white disabled:opacity-40"><X className="h-5 w-5" /></button>
         </div>
@@ -163,7 +163,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
       </div>
 
       <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.08] bg-[#090714] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-        {step === 1 ? <button type="button" onClick={onClose} disabled={busy} className="rounded-xl px-4 py-2.5 text-xs font-semibold text-zinc-400 hover:bg-white/5">Cancel</button> : <button type="button" onClick={() => { setError(''); setStep(1); }} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-300"><ArrowLeft className="h-3.5 w-3.5" /> Back</button>}
+        {step === 1 ? <button type="button" onClick={onClose} disabled={busy} className="rounded-xl px-4 py-2.5 text-xs font-semibold text-zinc-400 hover:bg-white/5">{copy.inboxCancel}</button> : <button type="button" onClick={() => { setError(''); setStep(1); }} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-300"><ArrowLeft className="h-3.5 w-3.5" /> Back</button>}
         {step === 1 ? <button type="button" onClick={() => { setError(''); setStep(2); }} disabled={name.trim().length < 2 || busy} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-violet-500 disabled:opacity-40">Continue <ArrowRight className="h-3.5 w-3.5" /></button> : <button type="submit" disabled={busy || name.trim().length < 2 || selected.length < 2} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-violet-500 disabled:opacity-40">{busy ? 'Creating group…' : <><Plus className="h-3.5 w-3.5" /> Create group</>}</button>}
       </footer>
     </form>
