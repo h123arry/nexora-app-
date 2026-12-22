@@ -20,25 +20,20 @@ export async function createGroupChat(
   const description = text(rawDescription, 500);
   const groupPhotoUrl = text(rawGroupPhotoUrl, 2000);
   if (groupPhotoUrl) {
-    let parsedPhotoUrl: URL;
-    try { parsedPhotoUrl = new URL(groupPhotoUrl); } catch { throw new Error('Choose a valid NEXORA group photo.'); }
-    let decodedPath = '';
-    try { decodedPath = decodeURIComponent(parsedPhotoUrl.pathname); } catch { throw new Error('Choose a valid NEXORA group photo.'); }
-    const photoMatch = decodedPath.match(/^\/v0\/b\/[^/]+\/o\/users\/([A-Za-z0-9_-]{1,128})\/media\/([A-Za-z0-9_-]{1,128})$/);
-    if (parsedPhotoUrl.protocol !== 'https:' || parsedPhotoUrl.hostname !== 'firebasestorage.googleapis.com'
-      || !parsedPhotoUrl.searchParams.has('token') || !photoMatch || photoMatch[1] !== ownerUid) {
-      throw new Error('Choose a valid NEXORA group photo.');
-    }
-    const photoAsset = await db.collection('mediaAssets').doc(photoMatch[2]).get();
+    const photoMatch = groupPhotoUrl.match(/^\/api\/media\/([A-Za-z0-9_-]{1,128})$/);
+    if (!photoMatch) throw new Error('Choose a valid NEXORA group photo.');
+    const mediaId = photoMatch[1];
+    const photoAsset = await db.collection('mediaAssets').doc(mediaId).get();
     const photoData = photoAsset.data();
     if (!photoAsset.exists || photoData?.ownerId !== ownerUid
-      || photoData?.storagePath !== `users/${ownerUid}/media/${photoMatch[2]}`
-      || photoData?.purpose !== 'group-photo'
+      || photoData?.storageProvider !== 'r2'
+      || photoData?.storagePath !== 'users/' + ownerUid + '/media/' + mediaId
+      || !['uploaded', 'processing', 'ready'].includes(String(photoData?.status))
       || typeof photoData?.contentType !== 'string' || !photoData.contentType.startsWith('image/')) {
       throw new Error('Choose a valid NEXORA group photo.');
     }
   }
-  if (!ownerUid || !name || name.length < 2 || !Array.isArray(rawParticipantIds)
+    if (!ownerUid || !name || name.length < 2 || !Array.isArray(rawParticipantIds)
     || rawParticipantIds.length < 2 || rawParticipantIds.length > MAX_INITIAL_INVITES) {
     throw new Error('A group needs a name and between 2 and 100 invited members.');
   }
