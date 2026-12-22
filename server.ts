@@ -175,6 +175,25 @@ const firebaseAdminApp = getApps().find(candidate => candidate.name === 'nexora-
 const serverDb = getFirestore(firebaseAdminApp, firestoreDatabaseId);
 const mediaBucket = firebaseStorageBucket ? getStorage(firebaseAdminApp).bucket(firebaseStorageBucket) : null;
 
+async function validateGroupPhotoUrl(ownerUid: string, rawValue: unknown): Promise<string> {
+  const value = typeof rawValue === 'string' ? rawValue.trim().slice(0, 2000) : '';
+  if (!value) return '';
+  const match = value.match(/^\/api\/media\/([A-Za-z0-9_-]{1,128})$/);
+  if (!match) throw new Error('invalid_group_photo');
+  const mediaId = match[1];
+  const assetQuery = await serverDb.collection('mediaAssets').where('id', '==', mediaId).limit(1).get();
+  const assetSnapshot = assetQuery.docs[0];
+  const asset = assetSnapshot?.data();
+  if (!assetSnapshot || asset?.ownerId !== ownerUid
+    || asset?.storageProvider !== 'r2' || asset?.purpose !== 'group-photo'
+    || asset?.storagePath !== 'users/' + ownerUid + '/media/' + mediaId
+    || !['uploaded', 'processing', 'ready'].includes(String(asset?.status))
+    || typeof asset?.contentType !== 'string' || !asset.contentType.startsWith('image/')) {
+    throw new Error('invalid_group_photo');
+  }
+  return r2MediaGatewayUrl(mediaId);
+}
+
 async function isChatMember(chatId: string, uid: string, chatData?: Record<string, unknown>): Promise<boolean> {
   const membership = await serverDb.collection('chats').doc(chatId).collection('members').doc(uid).get();
   if (membership.exists) return true;
@@ -818,10 +837,16 @@ app.post('/api/chat/create-group', async (req, res) => {
   const rawIds = req.body?.participantIds;
   const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
   if (typeof ownerUid !== 'string' || !validId(ownerUid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to create a group.' });
-  if (name.length < 2 || !Array.isArray(rawIds) || rawIds.length < 2 || rawIds.length > 100
+  let groupPhotoUrl = '';
+  try {
+    groupPhotoUrl = await validateGroupPhotoUrl(ownerUid, req.body?.groupPhotoUrl);
+  } catch {
+    return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid NEXORA group photo.' });
+  }
+  if (name.length < 2 || !Array.isArray(rawIds) || rawIds.length < 1 || rawIds.length > 100
     || rawIds.some((id: unknown) => !validId(id) || id === ownerUid)
     || new Set(rawIds).size !== rawIds.length) {
-    return res.status(400).json({ code: 'invalid_group', error: 'A group needs a name and between 2 and 100 unique invited members.' });
+    return res.status(400).json({ code: 'invalid_group', error: 'A group needs a name and between 1 and 100 unique invited members.' });
   }
   try {
     const participantIds = rawIds as string[];
@@ -874,7 +899,7 @@ app.post('/api/chat/create-group', async (req, res) => {
     const chat = {
       id: chatId, participants: [ownerUid], membershipSchemaVersion: 2, isGroup: true, isBroadcast: false,
       ownerId: ownerUid, creatorId: ownerUid, admins: [ownerUid], partnerId: 'group-' + chatId,
-      partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '', groupPhotoUrl: '',
+      partnerName: name, name, groupName: name, partnerAvatar: groupPhotoUrl, groupBanner: '', groupPhotoUrl,
       partnerBio: description, groupDescription: description, groupCategory: 'General',
       groupPrivacy: 'invite', groupTheme: '#7138FF', groupRules: [],
       welcomeMessage: description || 'Welcome to the group.',
@@ -1137,14 +1162,20 @@ app.post('/api/chat/group-action', async (req, res) => {
       const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
       const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 500) : '';
       if (name.length < 2) return res.status(400).json({ code: 'invalid_group_name', error: 'Group name must contain at least two characters.' });
-      const groupPhotoUrl = typeof req.body?.groupPhotoUrl === 'string' ? req.body.groupPhotoUrl.trim().slice(0, 2000) : '';
-      if (groupPhotoUrl && !/^https:\/\//i.test(groupPhotoUrl)) return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid group photo.' });
+      let groupPhotoUrl = '';
+      try {
+        groupPhotoUrl = await validateGroupPhotoUrl(uid, req.body?.groupPhotoUrl);
+      } catch {
+        return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid group photo.' });
+      }
+      let savedGroupPhotoUrl = groupPhotoUrl;
       await serverDb.runTransaction(async transaction => {
         const [latest, actorMembership] = await Promise.all([
           transaction.get(chatRef),
           transaction.get(chatRef.collection('members').doc(uid)),
         ]);
         const latestParticipants = latest.get('participants');
+        if (!groupPhotoUrl) savedGroupPhotoUrl = String(latest.get('groupPhotoUrl') || latest.get('partnerAvatar') || '');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const latestAdmins = latest.get('admins');
         const latestPermissionsRaw = latest.get('groupPermissions');
@@ -1153,7 +1184,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         if (!latest.exists || (!actorMembership.exists && !(Array.isArray(latestParticipants) && latestParticipants.includes(uid))) || !canManage) throw new Error('group_admin_required');
         transaction.update(chatRef, { name, groupName: name, partnerName: name, groupDescription: description, partnerBio: description, ...(groupPhotoUrl ? { groupPhotoUrl, partnerAvatar: groupPhotoUrl } : {}), updatedAt: FieldValue.serverTimestamp() });
       });
-      return res.status(200).json({ name, description, groupPhotoUrl });
+      return res.status(200).json({ name, description, groupPhotoUrl: savedGroupPhotoUrl });
     }
 
     if (action === 'add-members') {
@@ -2299,7 +2330,7 @@ r2MediaRouter.post('/upload-intent', async (req, res) => {
     return res.status(400).json({ error: 'A valid media asset ID is required.' });
   }
   const purpose = metadata && typeof metadata.purpose === 'string'
-    && ['post', 'story', 'studio-export', 'profile-avatar', 'profile-cover'].includes(metadata.purpose)
+    && ['post', 'story', 'studio-export', 'profile-avatar', 'profile-cover', 'group-photo'].includes(metadata.purpose)
     ? metadata.purpose : 'post';
   const objectKey = createR2ObjectKey(uid, mediaId);
   try {
@@ -2478,6 +2509,7 @@ app.get('/api/media/:mediaId', async (req, res) => {
       || !['uploaded', 'processing', 'failed', 'ready'].includes(String(asset?.status))
       || typeof asset.ownerId !== 'string' || typeof asset.storagePath !== 'string') return res.status(404).end();
     const ownerId = asset.ownerId;
+    const groupPhotoUrl = r2MediaGatewayUrl(mediaId);
     const [story, byArray, bySingle, ownerProfile, ownerSettings, ownerStatus, publicProfileSnapshot] = await Promise.all([
       serverDb.collection('stories').doc(mediaId).get(),
       serverDb.collection('posts').where('mediaAssetIds', 'array-contains', mediaId).limit(5).get(),
@@ -2487,6 +2519,9 @@ app.get('/api/media/:mediaId', async (req, res) => {
       serverDb.collection('accountStatus').doc(ownerId).get(),
       serverDb.collection('publicProfiles').doc(ownerId).get(),
     ]);
+    const groupPhotoChats = asset.purpose === 'group-photo'
+      ? await serverDb.collection('chats').where('groupPhotoUrl', '==', groupPhotoUrl).limit(1).get()
+      : null;
     const storyData = story.data();
     const storyIsPublic = story.exists && storyData?.userId === ownerId && storyData?.mediaId === mediaId
       && storyData?.privacy === 'everyone' && storyExpiryIsActive(storyData?.expiresAt);
@@ -2504,10 +2539,12 @@ app.get('/api/media/:mediaId', async (req, res) => {
     // still points at this exact media gateway URL. This prevents orphaned,
     // replaced, or private profile media from becoming public.
     const isCurrentProfileMedia = isCurrentPublicProfileMedia(asset.purpose, mediaId, publicProfile);
-    if ((!storyIsPublic && !linkedPublicPost && !isCurrentProfileMedia)
-      || privacy.isPrivate === true || privacy.isPrivateAccount === true
+    const linkedGroupPhoto = Boolean(groupPhotoChats?.docs.some(group => group.get('isGroup') === true && group.get('groupPhotoUrl') === groupPhotoUrl));
+    const isPrivateOwnerMedia = privacy.isPrivate === true || privacy.isPrivateAccount === true
       || profile.isSeedProfile === true || profile.isBanned === true || profile.isSuspended === true
-      || status.banned === true || status.suspended === true) return res.status(404).end();
+      || status.banned === true || status.suspended === true;
+    if ((!storyIsPublic && !linkedPublicPost && !isCurrentProfileMedia && !linkedGroupPhoto)
+      || (!linkedGroupPhoto && isPrivateOwnerMedia)) return res.status(404).end();
     const requestedQuality = String(req.query.quality || 'balanced');
     const qualityPreference = requestedQuality === 'low' || requestedQuality === 'high' ? requestedQuality : 'balanced';
     const playbackPath = selectR2MediaDeliveryPath(asset, ownerId, mediaId, qualityPreference);

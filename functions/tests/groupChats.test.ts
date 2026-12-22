@@ -11,12 +11,14 @@ const members = ['group-member-a', 'group-member-b', 'group-member-c'];
 
 before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Group chat tests require the Firestore Emulator.');
+  await db.collection('mediaAssets').doc('group-photo-test').delete();
   await db.recursiveDelete(owner);
   await db.recursiveDelete(db.collection('users').doc('group-rate-owner'));
   await db.collection('groupChatRateLimits').doc('group-owner').delete();
   await db.collection('groupChatRateLimits').doc('group-rate-owner').delete();
   await Promise.all(members.map(id => db.recursiveDelete(db.collection('users').doc(id))));
   await owner.set({ id: 'group-owner', name: 'Group Owner', username: 'group_owner', avatar: '' });
+  await db.collection('mediaAssets').doc('group-photo-test').set({ id: 'group-photo-test', ownerId: 'group-owner', storagePath: 'users/group-owner/media/group-photo-test', storageProvider: 'r2', status: 'uploaded', purpose: 'group-photo', contentType: 'image/jpeg' });
   for (const id of members) {
     await db.collection('users').doc(id).set({ id, name: id, username: id });
     await db.collection('users').doc(id).collection('settings').doc('preferences').set({
@@ -38,11 +40,13 @@ after(async () => {
 
 describe('trusted group conversations', () => {
   it('creates a server-owned group with validated members and invitation notifications', async () => {
-    const result = await createGroupChat(db, 'group-owner', 'NEXORA Builders', 'A real group space.', members.slice(0, 2));
+    const result = await createGroupChat(db, 'group-owner', 'NEXORA Builders', 'A real group space.', members.slice(0, 2), '/api/media/group-photo-test');
     const chat = await db.collection('chats').doc(result.chatId).get();
     assert.equal(result.participantCount, 3);
     assert.equal(chat.get('isGroup'), true);
     assert.equal(chat.get('ownerId'), 'group-owner');
+    assert.equal(chat.get('groupPhotoUrl'), '/api/media/group-photo-test');
+    assert.equal(chat.get('partnerAvatar'), '/api/media/group-photo-test');
     assert.deepEqual(chat.get('participants'), ['group-owner']);
     for (const [memberId, role] of [['group-owner', 'owner'], ...members.slice(0, 2).map(id => [id, 'member'])] as Array<[string, string]>) {
       const membership = await db.collection('chats').doc(result.chatId).collection('members').doc(memberId).get();
@@ -56,10 +60,15 @@ describe('trusted group conversations', () => {
     assert.equal(notification.get('isRead'), false);
   });
 
+  it('allows a group with one invited member and adds the owner automatically', async () => {
+    const result = await createGroupChat(db, 'group-owner', 'Small group', '', [members[0]]);
+    assert.equal(result.participantCount, 2);
+  });
+
   it('rejects duplicate members and invalid group sizes', async () => {
     await assert.rejects(createGroupChat(db, 'group-owner', 'Builders', '', [members[0], members[0]]), /valid, unique/);
     await assert.rejects(createGroupChat(db, 'group-owner', 'A', '', members.slice(0, 2)), /needs a name/);
-    await assert.rejects(createGroupChat(db, 'group-owner', 'Builders', '', [members[0]]), /needs a name/);
+    await assert.rejects(createGroupChat(db, 'group-owner', 'Builders', '', []), /between 1 and 100/);
   });
 
   it('rate-limits group creation per owner', async () => {

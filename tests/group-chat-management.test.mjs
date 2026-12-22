@@ -351,7 +351,8 @@ test('callable group creation matches the 100-member initial invite batch limit'
   const callable = await readFile(new URL('../functions/src/groupChats.ts', import.meta.url), 'utf8');
   assert.match(callable, /const MAX_INITIAL_INVITES = 100/);
   assert.match(callable, /rawParticipantIds\.length > MAX_INITIAL_INVITES/);
-  assert.match(callable, /between 2 and 100 invited members/);
+  assert.match(callable, /rawParticipantIds\.length < 1/);
+  assert.match(callable, /between 1 and 100 invited members/);
 });
 
 
@@ -383,4 +384,55 @@ test('legacy group member pagination returns the same composite cursor shape as 
   const legacyFallback = server.slice(server.indexOf('const legacyIds = participants;'), server.indexOf('const hasMore = memberRows.length > pageSize;'));
   assert.match(legacyFallback, /nextCursor: hasMore \? \{ sortKey: legacyOffset \+ pageRows\.length, id: pageRows\[pageRows\.length - 1\]\?\.id \|\| '' \} : null/);
   assert.doesNotMatch(legacyFallback, /nextCursor: hasMore \? pageRows\[pageRows\.length - 1\]\?\.sortKey/);
+});
+
+
+test('group creation is a guided two-step flow with an uploaded group profile photo', async () => {
+  const modal = await readFile(new URL('../src/components/CreateGroupChatModal.tsx', import.meta.url), 'utf8');
+  const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(modal, /Group details/);
+  assert.match(modal, /Add members/);
+  assert.match(modal, /selected\.length < 1/);
+  assert.match(modal, /Choose group profile picture/);
+  assert.match(modal, /uploadMediaFile/);
+  assert.match(modal, /onCreate: \(name: string, description: string, participantIds: string\[\], groupPhotoUrl\?: string\)/);
+  assert.match(service, /groupPhotoUrl/);
+  assert.match(server, /invalid_group_photo/);
+  assert.match(server, /partnerAvatar: groupPhotoUrl, groupBanner: '', groupPhotoUrl/);
+  assert.match(server, /rawIds\.length < 1/);
+});
+
+test('group information truncates long descriptions and reveals the complete text on demand', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /descriptionExpanded/);
+  assert.match(modal, /line-clamp-3/);
+  assert.match(modal, /Show more/);
+  assert.match(modal, /Show less/);
+  assert.match(modal, /aria-expanded=\{descriptionExpanded\}/);
+  assert.ok(modal.indexOf('aria-labelledby="group-about-heading"') < modal.indexOf('>Search</button>'));
+});
+
+
+test('group photos use owner-owned R2 assets and only serve referenced group avatars', async () => {
+  const create = await readFile(new URL('../src/components/CreateGroupChatModal.tsx', import.meta.url), 'utf8');
+  const details = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(create, /uploadMediaFile/);
+  assert.match(create, /createImageBitmap\(photoFile\)/);
+  assert.match(create, /drawImage\(photoPreviewBitmap/);
+  assert.doesNotMatch(create, /URL\.createObjectURL\(photoFile\)/);
+  assert.match(details, /uploadMediaFile/);
+  assert.match(create, /metadata: \{ purpose: 'group-photo' \}/);
+  assert.match(details, /metadata: \{ purpose: 'group-photo' \}/);
+  assert.match(server, /invalid_group_photo/);
+  assert.match(server, /r2MediaGatewayUrl\(mediaId\)/);
+  assert.match(server, /asset\?\.storageProvider !== 'r2'/);
+  assert.match(server, /asset\?\.purpose !== 'group-photo'/);
+  assert.match(server, /where\('id', '==', mediaId\)/);
+  assert.match(server, /asset\?\.ownerId !== ownerUid/);
+  assert.match(server, /asset\?\.storagePath !== 'users\/' \+ ownerUid/);
+  assert.match(server, /where\('groupPhotoUrl', '==', groupPhotoUrl\)/);
+  assert.match(server, /linkedGroupPhoto/);
+  assert.match(server, /group\.get\('isGroup'\) === true/);
 });

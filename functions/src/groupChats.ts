@@ -14,12 +14,29 @@ export async function createGroupChat(
   rawName: unknown,
   rawDescription: unknown,
   rawParticipantIds: unknown,
+  rawGroupPhotoUrl: unknown = '',
 ): Promise<{ chatId: string; participantCount: number }> {
   const name = text(rawName, 80);
   const description = text(rawDescription, 500);
-  if (!ownerUid || !name || name.length < 2 || !Array.isArray(rawParticipantIds)
-    || rawParticipantIds.length < 2 || rawParticipantIds.length > MAX_INITIAL_INVITES) {
-    throw new Error('A group needs a name and between 2 and 100 invited members.');
+  const groupPhotoUrl = text(rawGroupPhotoUrl, 2000);
+  if (groupPhotoUrl) {
+    const photoMatch = groupPhotoUrl.match(/^\/api\/media\/([A-Za-z0-9_-]{1,128})$/);
+    if (!photoMatch) throw new Error('Choose a valid NEXORA group photo.');
+    const mediaId = photoMatch[1];
+    const photoQuery = await db.collection('mediaAssets').where('id', '==', mediaId).limit(1).get();
+    const photoAsset = photoQuery.docs[0];
+    const photoData = photoAsset?.data();
+    if (!photoAsset || photoData?.ownerId !== ownerUid
+      || photoData?.storageProvider !== 'r2' || photoData?.purpose !== 'group-photo'
+      || photoData?.storagePath !== 'users/' + ownerUid + '/media/' + mediaId
+      || !['uploaded', 'processing', 'ready'].includes(String(photoData?.status))
+      || typeof photoData?.contentType !== 'string' || !photoData.contentType.startsWith('image/')) {
+      throw new Error('Choose a valid NEXORA group photo.');
+    }
+  }
+    if (!ownerUid || !name || name.length < 2 || !Array.isArray(rawParticipantIds)
+    || rawParticipantIds.length < 1 || rawParticipantIds.length > MAX_INITIAL_INVITES) {
+    throw new Error('A group needs a name and between 1 and 100 invited members.');
   }
   const participantIds = rawParticipantIds;
   if (participantIds.some((id: unknown) => typeof id !== 'string' || !ID_PATTERN.test(id) || id === ownerUid)
@@ -83,7 +100,7 @@ export async function createGroupChat(
   const chat = {
     id: chatId, participants: [ownerUid], membershipSchemaVersion: 2, isGroup: true, isBroadcast: false,
     ownerId: ownerUid, creatorId: ownerUid, partnerId: 'group-' + chatId,
-    partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '',
+    partnerName: name, name, groupName: name, partnerAvatar: groupPhotoUrl, groupBanner: '', groupPhotoUrl,
     partnerBio: description, groupDescription: description, groupCategory: 'General',
     groupPrivacy: 'invite', groupTheme: '#7138FF', groupRules: [],
     welcomeMessage: description || 'Welcome to the group.',
