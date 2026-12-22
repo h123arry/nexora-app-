@@ -58,6 +58,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [name, setName] = useState(chat.partnerName);
   const [description, setDescription] = useState(chat.partnerBio || '');
   const [search, setSearch] = useState('');
@@ -559,10 +560,14 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           {isAdmin && <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { await revokeGroupInviteLinks(chat.id); setInviteUrl(''); setInviteExpiry(''); setShowQrCode(false); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not revoke invite link.'); } finally { setInviteBusy(false); } }} className="text-xs font-semibold text-rose-300">Reset invite link</button>}
         </section>}
         {activeTab === 'members' && !showAllMembers && !showQrCode && !inviteUrl && canAddMembers && <button type="button" disabled={inviteBusy} onClick={async () => { setInviteBusy(true); try { const invite = await createGroupInviteLink(chat.id); setInviteUrl(invite.inviteUrl); setInviteExpiry(invite.expiresAt); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create invite link.'); } finally { setInviteBusy(false); } }} className="mb-4 flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-4 py-3 text-sm font-semibold text-zinc-200"><span className="flex items-center gap-3"><Link2 className="h-4 w-4 text-violet-300" /> Create group invite link</span><ChevronRight className="h-4 w-4 text-zinc-500" /></button>}
-        {activeTab === 'members' && !showQrCode && <div className="mb-3 flex items-start justify-between gap-3 border-b border-white/[0.08] px-1 py-3">
-          <p className="min-w-0 text-xs leading-relaxed text-zinc-300">{details?.description || 'No group description yet.'}</p>
-          {canEditInfo && <button type="button" onClick={() => setEditing(true)} className="shrink-0 pl-2 text-xs font-semibold text-violet-300">{details?.description ? 'Edit' : 'Add description'}</button>}
-        </div>}
+        {activeTab === 'members' && !showQrCode && <section className="mb-4 border-b border-white/[0.08] px-1 pb-4 pt-2" aria-labelledby="group-about-heading">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h3 id="group-about-heading" className="text-xs font-semibold tracking-wide text-zinc-200">About</h3>
+            {canEditInfo && <button type="button" onClick={() => setEditing(true)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-300 hover:bg-violet-500/10">{details?.description ? 'Edit' : 'Add description'}</button>}
+          </div>
+          <p className={descriptionExpanded ? 'whitespace-pre-wrap break-words text-xs leading-relaxed text-zinc-300' : 'line-clamp-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-zinc-300'}>{details?.description || 'No group description yet.'}</p>
+          {Boolean(details?.description && details.description.trim().length > 150) && <button type="button" aria-expanded={descriptionExpanded} onClick={() => setDescriptionExpanded(value => !value)} className="mt-2 text-xs font-semibold text-violet-300 hover:text-violet-200">{descriptionExpanded ? 'Show less' : 'Show more'}</button>}
+        </section>}
         {activeTab === 'members' && !showQrCode && <div className="mb-3 flex items-center justify-between gap-3">
           <div><h3 className="text-sm font-bold text-white">{showAllMembers ? "All members" : "Members"}</h3><p className="text-[10px] text-zinc-500">Showing {details?.members.length || 0} of {details?.membersCount ?? details?.members.length ?? 0} members</p></div>
           {!showAllMembers && canAddMembers && <button type="button" onClick={() => setShowAddMembers(value => !value)} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-[11px] font-semibold text-violet-200"><UserPlus className="h-3.5 w-3.5" /> Add people</button>}
