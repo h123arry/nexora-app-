@@ -399,6 +399,7 @@ test('group creation is a guided two-step flow with an uploaded group profile ph
   assert.match(service, /groupPhotoUrl/);
   assert.match(server, /invalid_group_photo/);
   assert.match(server, /partnerAvatar: groupPhotoUrl, groupBanner: '', groupPhotoUrl/);
+  assert.match(server, /rawIds\.length < 1/);
 });
 
 test('group information truncates long descriptions and reveals the complete text on demand', async () => {
