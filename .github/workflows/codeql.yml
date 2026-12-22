@@ -37,16 +37,3 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
-      - name: Copy CodeQL SARIF for triage
-        if: always()
-        run: |
-          mkdir -p codeql-output
-          cp ../results/javascript.sarif codeql-output/javascript.sarif
-      - name: Upload CodeQL SARIF for triage
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: codeql-sarif-${{ matrix.language }}
-          path: codeql-output/javascript.sarif
-          if-no-files-found: warn
-          retention-days: 1
