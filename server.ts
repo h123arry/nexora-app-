@@ -181,9 +181,10 @@ async function validateGroupPhotoUrl(ownerUid: string, rawValue: unknown): Promi
   const match = value.match(/^\/api\/media\/([A-Za-z0-9_-]{1,128})$/);
   if (!match) throw new Error('invalid_group_photo');
   const mediaId = match[1];
-  const assetSnapshot = await serverDb.collection('mediaAssets').doc(mediaId).get();
-  const asset = assetSnapshot.data();
-  if (!assetSnapshot.exists || asset?.ownerId !== ownerUid
+  const assetQuery = await serverDb.collection('mediaAssets').where('id', '==', mediaId).limit(1).get();
+  const assetSnapshot = assetQuery.docs[0];
+  const asset = assetSnapshot?.data();
+  if (!assetSnapshot || asset?.ownerId !== ownerUid
     || asset?.storageProvider !== 'r2' || asset?.purpose !== 'group-photo'
     || asset?.storagePath !== 'users/' + ownerUid + '/media/' + mediaId
     || !['uploaded', 'processing', 'ready'].includes(String(asset?.status))
