@@ -815,6 +815,19 @@ app.post('/api/chat/create-group', async (req, res) => {
   const ownerUid = res.locals.userId;
   const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
   const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 500) : '';
+  const rawPhotoUrl = typeof req.body?.groupPhotoUrl === 'string' ? req.body.groupPhotoUrl.trim().slice(0, 2000) : '';
+  let groupPhotoUrl = '';
+  if (rawPhotoUrl) {
+    try {
+      const parsedPhotoUrl = new URL(rawPhotoUrl);
+      if (parsedPhotoUrl.protocol !== 'https:' || !['firebasestorage.googleapis.com', 'storage.googleapis.com'].includes(parsedPhotoUrl.hostname)) {
+        return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid NEXORA group photo.' });
+      }
+      groupPhotoUrl = parsedPhotoUrl.toString();
+    } catch {
+      return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid NEXORA group photo.' });
+    }
+  }
   const rawIds = req.body?.participantIds;
   const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
   if (typeof ownerUid !== 'string' || !validId(ownerUid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to create a group.' });
@@ -874,7 +887,7 @@ app.post('/api/chat/create-group', async (req, res) => {
     const chat = {
       id: chatId, participants: [ownerUid], membershipSchemaVersion: 2, isGroup: true, isBroadcast: false,
       ownerId: ownerUid, creatorId: ownerUid, admins: [ownerUid], partnerId: 'group-' + chatId,
-      partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '', groupPhotoUrl: '',
+      partnerName: name, name, groupName: name, partnerAvatar: groupPhotoUrl, groupBanner: '', groupPhotoUrl,
       partnerBio: description, groupDescription: description, groupCategory: 'General',
       groupPrivacy: 'invite', groupTheme: '#7138FF', groupRules: [],
       welcomeMessage: description || 'Welcome to the group.',
