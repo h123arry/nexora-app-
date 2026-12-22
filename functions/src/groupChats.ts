@@ -24,7 +24,7 @@ export async function createGroupChat(
     try { parsedPhotoUrl = new URL(groupPhotoUrl); } catch { throw new Error('Choose a valid NEXORA group photo.'); }
     let decodedPath = '';
     try { decodedPath = decodeURIComponent(parsedPhotoUrl.pathname); } catch { throw new Error('Choose a valid NEXORA group photo.'); }
-    const photoMatch = decodedPath.match(/^\\/v0\\/b\\/[^/]+\\/o\\/users\\/([A-Za-z0-9_-]{1,128})\\/media\\/([A-Za-z0-9_-]{1,128})$/);
+    const photoMatch = decodedPath.match(/^\/v0\/b\/[^/]+\/o\/users\/([A-Za-z0-9_-]{1,128})\/media\/([A-Za-z0-9_-]{1,128})$/);
     if (parsedPhotoUrl.protocol !== 'https:' || parsedPhotoUrl.hostname !== 'firebasestorage.googleapis.com'
       || !parsedPhotoUrl.searchParams.has('token') || !photoMatch || photoMatch[1] !== ownerUid) {
       throw new Error('Choose a valid NEXORA group photo.');
