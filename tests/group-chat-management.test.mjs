@@ -384,3 +384,27 @@ test('legacy group member pagination returns the same composite cursor shape as 
   assert.match(legacyFallback, /nextCursor: hasMore \? \{ sortKey: legacyOffset \+ pageRows\.length, id: pageRows\[pageRows\.length - 1\]\?\.id \|\| '' \} : null/);
   assert.doesNotMatch(legacyFallback, /nextCursor: hasMore \? pageRows\[pageRows\.length - 1\]\?\.sortKey/);
 });
+
+
+test('group creation is a guided two-step flow with an uploaded group profile photo', async () => {
+  const modal = await readFile(new URL('../src/components/CreateGroupChatModal.tsx', import.meta.url), 'utf8');
+  const service = await readFile(new URL('../src/services/firebase/groupChatService.ts', import.meta.url), 'utf8');
+  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(modal, /Group details/);
+  assert.match(modal, /Add members/);
+  assert.match(modal, /Choose group profile picture/);
+  assert.match(modal, /uploadMediaFile/);
+  assert.match(modal, /onCreate: \\(name: string, description: string, participantIds: string\\[\\], groupPhotoUrl\\?: string\\)/);
+  assert.match(service, /groupPhotoUrl/);
+  assert.match(server, /invalid_group_photo/);
+  assert.match(server, /partnerAvatar: groupPhotoUrl, groupBanner: '', groupPhotoUrl/);
+});
+
+test('group information truncates long descriptions and reveals the complete text on demand', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /descriptionExpanded/);
+  assert.match(modal, /line-clamp-3/);
+  assert.match(modal, /Show more/);
+  assert.match(modal, /Show less/);
+  assert.match(modal, /aria-expanded=\\{descriptionExpanded\\}/);
+});
