@@ -14,9 +14,18 @@ export async function createGroupChat(
   rawName: unknown,
   rawDescription: unknown,
   rawParticipantIds: unknown,
+  rawGroupPhotoUrl: unknown = '',
 ): Promise<{ chatId: string; participantCount: number }> {
   const name = text(rawName, 80);
   const description = text(rawDescription, 500);
+  const groupPhotoUrl = text(rawGroupPhotoUrl, 2000);
+  if (groupPhotoUrl) {
+    let parsedPhotoUrl: URL;
+    try { parsedPhotoUrl = new URL(groupPhotoUrl); } catch { throw new Error('Choose a valid NEXORA group photo.'); }
+    if (parsedPhotoUrl.protocol !== 'https:' || !['firebasestorage.googleapis.com', 'storage.googleapis.com'].includes(parsedPhotoUrl.hostname)) {
+      throw new Error('Choose a valid NEXORA group photo.');
+    }
+  }
   if (!ownerUid || !name || name.length < 2 || !Array.isArray(rawParticipantIds)
     || rawParticipantIds.length < 2 || rawParticipantIds.length > MAX_INITIAL_INVITES) {
     throw new Error('A group needs a name and between 2 and 100 invited members.');
@@ -83,7 +92,7 @@ export async function createGroupChat(
   const chat = {
     id: chatId, participants: [ownerUid], membershipSchemaVersion: 2, isGroup: true, isBroadcast: false,
     ownerId: ownerUid, creatorId: ownerUid, partnerId: 'group-' + chatId,
-    partnerName: name, name, groupName: name, partnerAvatar: '', groupBanner: '',
+    partnerName: name, name, groupName: name, partnerAvatar: groupPhotoUrl, groupBanner: '', groupPhotoUrl,
     partnerBio: description, groupDescription: description, groupCategory: 'General',
     groupPrivacy: 'invite', groupTheme: '#7138FF', groupRules: [],
     welcomeMessage: description || 'Welcome to the group.',
