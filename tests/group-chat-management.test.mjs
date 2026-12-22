@@ -392,6 +392,7 @@ test('group creation is a guided two-step flow with an uploaded group profile ph
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(modal, /Group details/);
   assert.match(modal, /Add members/);
+  assert.match(modal, /selected\.length < 1/);
   assert.match(modal, /Choose group profile picture/);
   assert.match(modal, /uploadMediaFile/);
   assert.match(modal, /onCreate: \(name: string, description: string, participantIds: string\[\], groupPhotoUrl\?: string\)/);
