@@ -29,6 +29,8 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
   const [error, setError] = useState('');
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
+  const safePhotoPreview = /^blob:https?:\/\/[^\s/]+\/[A-Za-z0-9-]+$/i.test(photoPreview) ? photoPreview : '';
+
   const candidates = useMemo(() => creators
     .filter(user => user.id !== currentUserId)
     .filter(user => !search.trim() || user.name.toLowerCase().includes(search.toLowerCase()) || user.username.toLowerCase().includes(search.toLowerCase()))
@@ -118,7 +120,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
         {step === 1 ? <section className="space-y-5">
           <div className="flex flex-col items-center rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-5">
             <button type="button" onClick={() => photoInputRef.current?.click()} className="group relative grid h-24 w-24 place-items-center overflow-hidden rounded-full border border-white/15 bg-violet-500/10 text-violet-200 transition hover:border-violet-300/60" aria-label="Choose group profile picture">
-              {photoPreview ? <img src={photoPreview} alt="Selected group profile preview" className="h-full w-full object-cover" /> : <ImagePlus className="h-8 w-8" />}
+              {safePhotoPreview ? <img src={safePhotoPreview} alt="Selected group profile preview" className="h-full w-full object-cover" /> : <ImagePlus className="h-8 w-8" />}
               <span className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-[#090714] bg-violet-600 text-white"><Camera className="h-4 w-4" /></span>
             </button>
             <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only" aria-label="Upload group profile picture" onChange={event => { choosePhoto(event.target.files?.[0]); event.currentTarget.value = ''; }} />
