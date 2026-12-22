@@ -178,25 +178,19 @@ const mediaBucket = firebaseStorageBucket ? getStorage(firebaseAdminApp).bucket(
 async function validateGroupPhotoUrl(ownerUid: string, rawValue: unknown): Promise<string> {
   const value = typeof rawValue === 'string' ? rawValue.trim().slice(0, 2000) : '';
   if (!value) return '';
-  let parsed: URL;
-  try { parsed = new URL(value); } catch { throw new Error('invalid_group_photo'); }
-  if (parsed.protocol !== 'https:' || parsed.hostname !== 'firebasestorage.googleapis.com' || !parsed.searchParams.has('token')) {
-    throw new Error('invalid_group_photo');
-  }
-  let decodedPath = '';
-  try { decodedPath = decodeURIComponent(parsed.pathname); } catch { throw new Error('invalid_group_photo'); }
-  const match = decodedPath.match(/^\/v0\/b\/[^/]+\/o\/users\/([A-Za-z0-9_-]{1,128})\/media\/([A-Za-z0-9_-]{1,128})$/);
-  if (!match || match[1] !== ownerUid) throw new Error('invalid_group_photo');
-  const mediaId = match[2];
+  const match = value.match(/^\/api\/media\/([A-Za-z0-9_-]{1,128})$/);
+  if (!match) throw new Error('invalid_group_photo');
+  const mediaId = match[1];
   const assetSnapshot = await serverDb.collection('mediaAssets').doc(mediaId).get();
   const asset = assetSnapshot.data();
   if (!assetSnapshot.exists || asset?.ownerId !== ownerUid
-    || asset?.storagePath !== `users/${ownerUid}/media/${mediaId}`
-    || asset?.purpose !== 'group-photo'
+    || asset?.storageProvider !== 'r2'
+    || asset?.storagePath !== \`users/\${ownerUid}/media/\${mediaId}\`
+    || !['uploaded', 'processing', 'ready'].includes(String(asset?.status))
     || typeof asset?.contentType !== 'string' || !asset.contentType.startsWith('image/')) {
     throw new Error('invalid_group_photo');
   }
-  return parsed.toString();
+  return r2MediaGatewayUrl(mediaId);
 }
 
 async function isChatMember(chatId: string, uid: string, chatData?: Record<string, unknown>): Promise<boolean> {
@@ -2514,7 +2508,8 @@ app.get('/api/media/:mediaId', async (req, res) => {
       || !['uploaded', 'processing', 'failed', 'ready'].includes(String(asset?.status))
       || typeof asset.ownerId !== 'string' || typeof asset.storagePath !== 'string') return res.status(404).end();
     const ownerId = asset.ownerId;
-    const [story, byArray, bySingle, ownerProfile, ownerSettings, ownerStatus, publicProfileSnapshot] = await Promise.all([
+    const groupPhotoUrl = r2MediaGatewayUrl(mediaId);
+    const [story, byArray, bySingle, ownerProfile, ownerSettings, ownerStatus, publicProfileSnapshot, groupPhotoChats] = await Promise.all([
       serverDb.collection('stories').doc(mediaId).get(),
       serverDb.collection('posts').where('mediaAssetIds', 'array-contains', mediaId).limit(5).get(),
       serverDb.collection('posts').where('mediaAssetId', '==', mediaId).limit(5).get(),
@@ -2522,6 +2517,7 @@ app.get('/api/media/:mediaId', async (req, res) => {
       serverDb.collection('users').doc(ownerId).collection('settings').doc('preferences').get(),
       serverDb.collection('accountStatus').doc(ownerId).get(),
       serverDb.collection('publicProfiles').doc(ownerId).get(),
+      serverDb.collection('chats').where('groupPhotoUrl', '==', groupPhotoUrl).limit(1).get(),
     ]);
     const storyData = story.data();
     const storyIsPublic = story.exists && storyData?.userId === ownerId && storyData?.mediaId === mediaId
@@ -2540,10 +2536,12 @@ app.get('/api/media/:mediaId', async (req, res) => {
     // still points at this exact media gateway URL. This prevents orphaned,
     // replaced, or private profile media from becoming public.
     const isCurrentProfileMedia = isCurrentPublicProfileMedia(asset.purpose, mediaId, publicProfile);
-    if ((!storyIsPublic && !linkedPublicPost && !isCurrentProfileMedia)
-      || privacy.isPrivate === true || privacy.isPrivateAccount === true
+    const linkedGroupPhoto = groupPhotoChats.docs.some(group => group.get('isGroup') === true && group.get('groupPhotoUrl') === groupPhotoUrl);
+    const isPrivateOwnerMedia = privacy.isPrivate === true || privacy.isPrivateAccount === true
       || profile.isSeedProfile === true || profile.isBanned === true || profile.isSuspended === true
-      || status.banned === true || status.suspended === true) return res.status(404).end();
+      || status.banned === true || status.suspended === true;
+    if ((!storyIsPublic && !linkedPublicPost && !isCurrentProfileMedia && !linkedGroupPhoto)
+      || (!linkedGroupPhoto && isPrivateOwnerMedia)) return res.status(404).end();
     const requestedQuality = String(req.query.quality || 'balanced');
     const qualityPreference = requestedQuality === 'low' || requestedQuality === 'high' ? requestedQuality : 'balanced';
     const playbackPath = selectR2MediaDeliveryPath(asset, ownerId, mediaId, qualityPreference);
@@ -2565,16 +2563,7 @@ app.get('/api/media/:mediaId', async (req, res) => {
     if (!res.headersSent) return res.status(503).json({ code: 'media_resolution_unavailable', retryable: true });
   }
 });
-
-app.use('/api/media', r2MediaRouter);
-
-const privateChatMediaRouter = express.Router();
-privateChatMediaRouter.use(requireFirebaseUser);
-privateChatMediaRouter.post('/chat/:chatId/upload-intent', async (req, res) => {
-  if (!r2Config) return res.status(503).json({ error: 'Private chat media storage is not configured.' });
-  const uid = res.locals.userId as string;
-  const chatId = req.params.chatId;
-  const { contentType, size, fileName } = req.body || {};
+onst { contentType, size, fileName } = req.body || {};
   if (!/^[A-Za-z0-9_-]{1,150}$/.test(chatId)) return res.status(400).json({ error: 'Invalid conversation.' });
   let policy: ReturnType<typeof validateR2Upload>;
   try { policy = validateR2Upload(contentType, size); }
