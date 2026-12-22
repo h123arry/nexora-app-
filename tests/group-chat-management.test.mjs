@@ -418,7 +418,7 @@ test('group photos use owner-scoped Firebase Storage assets rather than public R
   assert.match(storage, /options\.metadata\?\.purpose === 'group-photo'/);
   assert.match(storage, /purpose: options\.metadata\.purpose/);
   assert.match(create, /metadata: \{ purpose: 'group-photo' \}/);
-  assert.match(details, /metadata: \\{ purpose: 'group-photo' \\}/);
+  assert.match(details, /metadata: \{ purpose: 'group-photo' \}/);
   assert.match(server, /validateGroupPhotoUrl/);
   assert.match(server, /asset\?\.ownerId !== ownerUid/);
   assert.match(server, /asset\?\.purpose !== 'group-photo'/);
