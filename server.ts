@@ -184,7 +184,7 @@ async function validateGroupPhotoUrl(ownerUid: string, rawValue: unknown): Promi
   const assetSnapshot = await serverDb.collection('mediaAssets').doc(mediaId).get();
   const asset = assetSnapshot.data();
   if (!assetSnapshot.exists || asset?.ownerId !== ownerUid
-    || asset?.storageProvider !== 'r2'
+    || asset?.storageProvider !== 'r2' || asset?.purpose !== 'group-photo'
     || asset?.storagePath !== 'users/' + ownerUid + '/media/' + mediaId
     || !['uploaded', 'processing', 'ready'].includes(String(asset?.status))
     || typeof asset?.contentType !== 'string' || !asset.contentType.startsWith('image/')) {
@@ -2329,7 +2329,7 @@ r2MediaRouter.post('/upload-intent', async (req, res) => {
     return res.status(400).json({ error: 'A valid media asset ID is required.' });
   }
   const purpose = metadata && typeof metadata.purpose === 'string'
-    && ['post', 'story', 'studio-export', 'profile-avatar', 'profile-cover'].includes(metadata.purpose)
+    && ['post', 'story', 'studio-export', 'profile-avatar', 'profile-cover', 'group-photo'].includes(metadata.purpose)
     ? metadata.purpose : 'post';
   const objectKey = createR2ObjectKey(uid, mediaId);
   try {
@@ -2509,7 +2509,7 @@ app.get('/api/media/:mediaId', async (req, res) => {
       || typeof asset.ownerId !== 'string' || typeof asset.storagePath !== 'string') return res.status(404).end();
     const ownerId = asset.ownerId;
     const groupPhotoUrl = r2MediaGatewayUrl(mediaId);
-    const [story, byArray, bySingle, ownerProfile, ownerSettings, ownerStatus, publicProfileSnapshot, groupPhotoChats] = await Promise.all([
+    const [story, byArray, bySingle, ownerProfile, ownerSettings, ownerStatus, publicProfileSnapshot] = await Promise.all([
       serverDb.collection('stories').doc(mediaId).get(),
       serverDb.collection('posts').where('mediaAssetIds', 'array-contains', mediaId).limit(5).get(),
       serverDb.collection('posts').where('mediaAssetId', '==', mediaId).limit(5).get(),
@@ -2517,8 +2517,10 @@ app.get('/api/media/:mediaId', async (req, res) => {
       serverDb.collection('users').doc(ownerId).collection('settings').doc('preferences').get(),
       serverDb.collection('accountStatus').doc(ownerId).get(),
       serverDb.collection('publicProfiles').doc(ownerId).get(),
-      serverDb.collection('chats').where('groupPhotoUrl', '==', groupPhotoUrl).limit(1).get(),
     ]);
+    const groupPhotoChats = asset.purpose === 'group-photo'
+      ? await serverDb.collection('chats').where('groupPhotoUrl', '==', groupPhotoUrl).limit(1).get()
+      : null;
     const storyData = story.data();
     const storyIsPublic = story.exists && storyData?.userId === ownerId && storyData?.mediaId === mediaId
       && storyData?.privacy === 'everyone' && storyExpiryIsActive(storyData?.expiresAt);
@@ -2536,7 +2538,7 @@ app.get('/api/media/:mediaId', async (req, res) => {
     // still points at this exact media gateway URL. This prevents orphaned,
     // replaced, or private profile media from becoming public.
     const isCurrentProfileMedia = isCurrentPublicProfileMedia(asset.purpose, mediaId, publicProfile);
-    const linkedGroupPhoto = groupPhotoChats.docs.some(group => group.get('isGroup') === true && group.get('groupPhotoUrl') === groupPhotoUrl);
+    const linkedGroupPhoto = Boolean(groupPhotoChats?.docs.some(group => group.get('isGroup') === true && group.get('groupPhotoUrl') === groupPhotoUrl));
     const isPrivateOwnerMedia = privacy.isPrivate === true || privacy.isPrivateAccount === true
       || profile.isSeedProfile === true || profile.isBanned === true || profile.isSuspended === true
       || status.banned === true || status.suspended === true;
@@ -2744,10 +2746,7 @@ privateChatMediaRouter.get('/chat/:chatId/audio/:uploaderId/:mediaId', async (re
   } catch {
     return res.status(404).end();
   }
-});
-app.use('/api/private-chat-media', privateChatMediaRouter);
-
-function clipText(value: unknown, maxLength: number): string {
+});pText(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
