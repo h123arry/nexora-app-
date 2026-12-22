@@ -422,6 +422,7 @@ test('group photos use owner-owned R2 assets and only serve referenced group ava
   assert.match(server, /invalid_group_photo/);
   assert.match(server, /r2MediaGatewayUrl\(mediaId\)/);
   assert.match(server, /asset\?\.storageProvider !== 'r2'/);
+  assert.match(server, /asset\?\.purpose !== 'group-photo'/);
   assert.match(server, /asset\?\.ownerId !== ownerUid/);
   assert.match(server, /asset\?\.storagePath !== 'users\/' \+ ownerUid/);
   assert.match(server, /where\('groupPhotoUrl', '==', groupPhotoUrl\)/);
