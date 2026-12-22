@@ -23,9 +23,10 @@ export async function createGroupChat(
     const photoMatch = groupPhotoUrl.match(/^\/api\/media\/([A-Za-z0-9_-]{1,128})$/);
     if (!photoMatch) throw new Error('Choose a valid NEXORA group photo.');
     const mediaId = photoMatch[1];
-    const photoAsset = await db.collection('mediaAssets').doc(mediaId).get();
-    const photoData = photoAsset.data();
-    if (!photoAsset.exists || photoData?.ownerId !== ownerUid
+    const photoQuery = await db.collection('mediaAssets').where('id', '==', mediaId).limit(1).get();
+    const photoAsset = photoQuery.docs[0];
+    const photoData = photoAsset?.data();
+    if (!photoAsset || photoData?.ownerId !== ownerUid
       || photoData?.storageProvider !== 'r2' || photoData?.purpose !== 'group-photo'
       || photoData?.storagePath !== 'users/' + ownerUid + '/media/' + mediaId
       || !['uploaded', 'processing', 'ready'].includes(String(photoData?.status))
