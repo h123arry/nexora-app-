@@ -1173,12 +1173,14 @@ app.post('/api/chat/group-action', async (req, res) => {
       } catch {
         return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid group photo.' });
       }
+      let savedGroupPhotoUrl = groupPhotoUrl;
       await serverDb.runTransaction(async transaction => {
         const [latest, actorMembership] = await Promise.all([
           transaction.get(chatRef),
           transaction.get(chatRef.collection('members').doc(uid)),
         ]);
         const latestParticipants = latest.get('participants');
+        if (!groupPhotoUrl) savedGroupPhotoUrl = String(latest.get('groupPhotoUrl') || latest.get('partnerAvatar') || '');
         const latestOwner = String(latest.get('ownerId') || latest.get('creatorId') || '');
         const latestAdmins = latest.get('admins');
         const latestPermissionsRaw = latest.get('groupPermissions');
@@ -1187,7 +1189,7 @@ app.post('/api/chat/group-action', async (req, res) => {
         if (!latest.exists || (!actorMembership.exists && !(Array.isArray(latestParticipants) && latestParticipants.includes(uid))) || !canManage) throw new Error('group_admin_required');
         transaction.update(chatRef, { name, groupName: name, partnerName: name, groupDescription: description, partnerBio: description, ...(groupPhotoUrl ? { groupPhotoUrl, partnerAvatar: groupPhotoUrl } : {}), updatedAt: FieldValue.serverTimestamp() });
       });
-      return res.status(200).json({ name, description, groupPhotoUrl });
+      return res.status(200).json({ name, description, groupPhotoUrl: savedGroupPhotoUrl });
     }
 
     if (action === 'add-members') {
