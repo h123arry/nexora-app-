@@ -38,11 +38,13 @@ after(async () => {
 
 describe('trusted group conversations', () => {
   it('creates a server-owned group with validated members and invitation notifications', async () => {
-    const result = await createGroupChat(db, 'group-owner', 'NEXORA Builders', 'A real group space.', members.slice(0, 2));
+    const result = await createGroupChat(db, 'group-owner', 'NEXORA Builders', 'A real group space.', members.slice(0, 2), 'https://firebasestorage.googleapis.com/v0/b/demo/o/group.jpg?alt=media');
     const chat = await db.collection('chats').doc(result.chatId).get();
     assert.equal(result.participantCount, 3);
     assert.equal(chat.get('isGroup'), true);
     assert.equal(chat.get('ownerId'), 'group-owner');
+    assert.equal(chat.get('groupPhotoUrl'), 'https://firebasestorage.googleapis.com/v0/b/demo/o/group.jpg?alt=media');
+    assert.equal(chat.get('partnerAvatar'), 'https://firebasestorage.googleapis.com/v0/b/demo/o/group.jpg?alt=media');
     assert.deepEqual(chat.get('participants'), ['group-owner']);
     for (const [memberId, role] of [['group-owner', 'owner'], ...members.slice(0, 2).map(id => [id, 'member'])] as Array<[string, string]>) {
       const membership = await db.collection('chats').doc(result.chatId).collection('members').doc(memberId).get();
