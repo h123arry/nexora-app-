@@ -18,7 +18,7 @@ before(async () => {
   await db.collection('groupChatRateLimits').doc('group-rate-owner').delete();
   await Promise.all(members.map(id => db.recursiveDelete(db.collection('users').doc(id))));
   await owner.set({ id: 'group-owner', name: 'Group Owner', username: 'group_owner', avatar: '' });
-  await db.collection('mediaAssets').doc('group-photo-test').set({ ownerId: 'group-owner', storagePath: 'users/group-owner/media/group-photo-test', storageProvider: 'r2', status: 'uploaded', purpose: 'group-photo', contentType: 'image/jpeg' });
+  await db.collection('mediaAssets').doc('group-photo-test').set({ id: 'group-photo-test', ownerId: 'group-owner', storagePath: 'users/group-owner/media/group-photo-test', storageProvider: 'r2', status: 'uploaded', purpose: 'group-photo', contentType: 'image/jpeg' });
   for (const id of members) {
     await db.collection('users').doc(id).set({ id, name: id, username: id });
     await db.collection('users').doc(id).collection('settings').doc('preferences').set({
