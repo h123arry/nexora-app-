@@ -409,6 +409,7 @@ test('group information truncates long descriptions and reveals the complete tex
   assert.match(modal, /Show more/);
   assert.match(modal, /Show less/);
   assert.match(modal, /aria-expanded=\{descriptionExpanded\}/);
+  assert.ok(modal.indexOf('aria-labelledby="group-about-heading"') < modal.indexOf('>Search</button>'));
 });
 
 
