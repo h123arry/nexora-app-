@@ -261,7 +261,7 @@ export async function resolvePrivateChatMedia(storagePath: string): Promise<stri
 }
 
 export function uploadMediaFile(options: MediaUploadOptions): Promise<MediaUploadResult> {
-  if (options.chatId || options.metadata?.purpose === 'worldweave') return uploadMediaFileWithFirebase(options);
+  if (options.chatId || options.metadata?.purpose === 'worldweave' || options.metadata?.purpose === 'group-photo') return uploadMediaFileWithFirebase(options);
   return uploadMediaFileViaR2(options).catch(error => {
     if (error instanceof R2NotConfiguredError && import.meta.env.DEV) return uploadMediaFileWithFirebase(options);
     throw error;
@@ -342,7 +342,7 @@ async function uploadMediaFileWithFirebase(options: MediaUploadOptions): Promise
       contentType,
       size: file.size,
       status: 'pending_upload',
-      ...(options.metadata?.purpose === 'studio-export' ? { purpose: 'studio-export' } : {}),
+      ...(options.metadata?.purpose === 'studio-export' || options.metadata?.purpose === 'group-photo' ? { purpose: options.metadata.purpose } : {}),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     }).then(() => {
