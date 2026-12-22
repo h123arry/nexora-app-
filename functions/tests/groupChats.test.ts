@@ -45,8 +45,8 @@ describe('trusted group conversations', () => {
     assert.equal(result.participantCount, 3);
     assert.equal(chat.get('isGroup'), true);
     assert.equal(chat.get('ownerId'), 'group-owner');
-    assert.equal(chat.get('groupPhotoUrl'), 'https://firebasestorage.googleapis.com/v0/b/demo/o/group.jpg?alt=media');
-    assert.equal(chat.get('partnerAvatar'), 'https://firebasestorage.googleapis.com/v0/b/demo/o/group.jpg?alt=media');
+    assert.equal(chat.get('groupPhotoUrl'), '/api/media/group-photo-test');
+    assert.equal(chat.get('partnerAvatar'), '/api/media/group-photo-test');
     assert.deepEqual(chat.get('participants'), ['group-owner']);
     for (const [memberId, role] of [['group-owner', 'owner'], ...members.slice(0, 2).map(id => [id, 'member'])] as Array<[string, string]>) {
       const membership = await db.collection('chats').doc(result.chatId).collection('members').doc(memberId).get();
