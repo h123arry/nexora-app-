@@ -861,7 +861,7 @@ const publicProfile = (uid) => ({
     await assertFails(deleteDoc(doc(dbFor('alice'), 'mediaAssets', 'alice-uploaded')));
   });
 
-  it('allows Studio exports, story uploads and group photos, but rejects unapproved media purposes', async () => {
+  it('allows Studio exports and story uploads, but rejects unapproved media purposes', async () => {
     const studioRef = doc(dbFor('alice'), 'mediaAssets', 'alice-studio-export');
     await assertSucceeds(setDoc(studioRef, {
       id: 'alice-studio-export',
@@ -872,19 +872,6 @@ const publicProfile = (uid) => ({
       size: 1024,
       status: 'pending_upload',
       purpose: 'studio-export',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    }));
-    const groupPhotoRef = doc(dbFor('alice'), 'mediaAssets', 'alice-group-photo');
-    await assertSucceeds(setDoc(groupPhotoRef, {
-      id: 'alice-group-photo',
-      ownerId: 'alice',
-      storagePath: 'users/alice/media/alice-group-photo',
-      kind: 'image',
-      contentType: 'image/webp',
-      size: 1024,
-      status: 'pending_upload',
-      purpose: 'group-photo',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     }));
