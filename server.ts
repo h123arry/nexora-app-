@@ -185,7 +185,7 @@ async function validateGroupPhotoUrl(ownerUid: string, rawValue: unknown): Promi
   const asset = assetSnapshot.data();
   if (!assetSnapshot.exists || asset?.ownerId !== ownerUid
     || asset?.storageProvider !== 'r2'
-    || asset?.storagePath !== \`users/\${ownerUid}/media/\${mediaId}\`
+    || asset?.storagePath !== 'users/' + ownerUid + '/media/' + mediaId
     || !['uploaded', 'processing', 'ready'].includes(String(asset?.status))
     || typeof asset?.contentType !== 'string' || !asset.contentType.startsWith('image/')) {
     throw new Error('invalid_group_photo');
