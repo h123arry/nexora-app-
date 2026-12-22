@@ -22,7 +22,19 @@ export async function createGroupChat(
   if (groupPhotoUrl) {
     let parsedPhotoUrl: URL;
     try { parsedPhotoUrl = new URL(groupPhotoUrl); } catch { throw new Error('Choose a valid NEXORA group photo.'); }
-    if (parsedPhotoUrl.protocol !== 'https:' || !['firebasestorage.googleapis.com', 'storage.googleapis.com'].includes(parsedPhotoUrl.hostname)) {
+    let decodedPath = '';
+    try { decodedPath = decodeURIComponent(parsedPhotoUrl.pathname); } catch { throw new Error('Choose a valid NEXORA group photo.'); }
+    const photoMatch = decodedPath.match(/^\\/v0\\/b\\/[^/]+\\/o\\/users\\/([A-Za-z0-9_-]{1,128})\\/media\\/([A-Za-z0-9_-]{1,128})$/);
+    if (parsedPhotoUrl.protocol !== 'https:' || parsedPhotoUrl.hostname !== 'firebasestorage.googleapis.com'
+      || !parsedPhotoUrl.searchParams.has('token') || !photoMatch || photoMatch[1] !== ownerUid) {
+      throw new Error('Choose a valid NEXORA group photo.');
+    }
+    const photoAsset = await db.collection('mediaAssets').doc(photoMatch[2]).get();
+    const photoData = photoAsset.data();
+    if (!photoAsset.exists || photoData?.ownerId !== ownerUid
+      || photoData?.storagePath !== `users/${ownerUid}/media/${photoMatch[2]}`
+      || photoData?.purpose !== 'group-photo'
+      || typeof photoData?.contentType !== 'string' || !photoData.contentType.startsWith('image/')) {
       throw new Error('Choose a valid NEXORA group photo.');
     }
   }
