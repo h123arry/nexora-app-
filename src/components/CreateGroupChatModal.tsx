@@ -79,6 +79,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
           file: photoFile,
           userId: currentUserId,
           fileName: 'group-' + Date.now() + '-photo.' + (photoFile.type === 'image/png' ? 'png' : photoFile.type === 'image/webp' ? 'webp' : photoFile.type === 'image/avif' ? 'avif' : 'jpg'),
+          metadata: { purpose: 'group-photo' },
         });
         if (!uploaded.downloadUrl) throw new Error('Your group photo could not be saved. Please try again.');
         groupPhotoUrl = uploaded.downloadUrl;
