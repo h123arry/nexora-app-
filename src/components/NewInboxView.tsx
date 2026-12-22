@@ -1493,8 +1493,8 @@ export default function NewInboxView({
         currentUserId={currentUser.id}
         creators={creators}
         onClose={() => setShowCreateGroupModal(false)}
-        onCreate={async (name, description, participantIds) => {
-          const created = await createGroupChat(name, description, participantIds);
+        onCreate={async (name, description, participantIds, groupPhotoUrl) => {
+          const created = await createGroupChat(name, description, participantIds, groupPhotoUrl);
           setShowCreateGroupModal(false);
           setInboxTab('chats');
           setActiveChatId(created.chatId);
