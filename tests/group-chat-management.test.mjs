@@ -394,7 +394,7 @@ test('group creation is a guided two-step flow with an uploaded group profile ph
   assert.match(modal, /Add members/);
   assert.match(modal, /Choose group profile picture/);
   assert.match(modal, /uploadMediaFile/);
-  assert.match(modal, /onCreate: \\(name: string, description: string, participantIds: string\\[\\], groupPhotoUrl\\?: string\\)/);
+  assert.match(modal, /onCreate: \(name: string, description: string, participantIds: string\[\], groupPhotoUrl\?: string\)/);
   assert.match(service, /groupPhotoUrl/);
   assert.match(server, /invalid_group_photo/);
   assert.match(server, /partnerAvatar: groupPhotoUrl, groupBanner: '', groupPhotoUrl/);
@@ -406,5 +406,5 @@ test('group information truncates long descriptions and reveals the complete tex
   assert.match(modal, /line-clamp-3/);
   assert.match(modal, /Show more/);
   assert.match(modal, /Show less/);
-  assert.match(modal, /aria-expanded=\\{descriptionExpanded\\}/);
+  assert.match(modal, /aria-expanded=\{descriptionExpanded\}/);
 });
