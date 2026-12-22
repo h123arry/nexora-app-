@@ -22,14 +22,14 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoPreviewBitmap, setPhotoPreviewBitmap] = useState<ImageBitmap | null>(null);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const photoInputRef = useRef<HTMLInputElement | null>(null);
-
-  const safePhotoPreview = /^blob:https?:\/\/[^\s/]+\/[A-Za-z0-9-]+$/i.test(photoPreview) ? photoPreview : '';
+  const photoPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const photoSummaryCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const candidates = useMemo(() => creators
     .filter(user => user.id !== currentUserId)
@@ -37,11 +37,40 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
     .slice(0, 100), [creators, currentUserId, search]);
 
   useEffect(() => {
-    if (!photoFile) { setPhotoPreview(''); return; }
-    const url = URL.createObjectURL(photoFile);
-    setPhotoPreview(url);
-    return () => URL.revokeObjectURL(url);
+    let cancelled = false;
+    let bitmap: ImageBitmap | null = null;
+    if (!photoFile || typeof createImageBitmap !== 'function') {
+      setPhotoPreviewBitmap(null);
+      return;
+    }
+    createImageBitmap(photoFile).then(nextBitmap => {
+      bitmap = nextBitmap;
+      if (cancelled) {
+        nextBitmap.close();
+        return;
+      }
+      setPhotoPreviewBitmap(nextBitmap);
+    }).catch(() => setPhotoPreviewBitmap(null));
+    return () => {
+      cancelled = true;
+      bitmap?.close();
+    };
   }, [photoFile]);
+
+  useEffect(() => {
+    if (!photoPreviewBitmap) return;
+    const drawPreview = (canvas: HTMLCanvasElement | null) => {
+      const context = canvas?.getContext('2d');
+      if (!canvas || !context) return;
+      const side = Math.min(photoPreviewBitmap.width, photoPreviewBitmap.height);
+      const sourceX = (photoPreviewBitmap.width - side) / 2;
+      const sourceY = (photoPreviewBitmap.height - side) / 2;
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(photoPreviewBitmap, sourceX, sourceY, side, side, 0, 0, canvas.width, canvas.height);
+    };
+    drawPreview(photoPreviewCanvasRef.current);
+    drawPreview(photoSummaryCanvasRef.current);
+  }, [photoPreviewBitmap, step]);
 
   useEffect(() => {
     if (isOpen) return;
@@ -120,12 +149,12 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
         {step === 1 ? <section className="space-y-5">
           <div className="flex flex-col items-center rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-5">
             <button type="button" onClick={() => photoInputRef.current?.click()} className="group relative grid h-24 w-24 place-items-center overflow-hidden rounded-full border border-white/15 bg-violet-500/10 text-violet-200 transition hover:border-violet-300/60" aria-label="Choose group profile picture">
-              {safePhotoPreview ? <img src={safePhotoPreview} alt="Selected group profile preview" className="h-full w-full object-cover" /> : <ImagePlus className="h-8 w-8" />}
+              {photoPreviewBitmap ? <canvas ref={photoPreviewCanvasRef} width={96} height={96} aria-label="Selected group profile preview" className="h-full w-full" /> : <ImagePlus className="h-8 w-8" />}
               <span className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-[#090714] bg-violet-600 text-white"><Camera className="h-4 w-4" /></span>
             </button>
             <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only" aria-label="Upload group profile picture" onChange={event => { choosePhoto(event.target.files?.[0]); event.currentTarget.value = ''; }} />
             <p className="mt-3 text-sm font-semibold">Group picture</p>
-            <p className="mt-1 text-center text-[11px] text-zinc-500">Add a photo so people can recognise your group.</p>
+            <p className="mt-1 text-center text-[11px] text-zinc-500">{photoFile ? photoFile.name : 'Add a photo so people can recognise your group.'}</p>
             {photoFile && <button type="button" onClick={() => setPhotoFile(null)} className="mt-2 text-[11px] font-medium text-violet-300 hover:text-white">Remove photo</button>}
           </div>
 
