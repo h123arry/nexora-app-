@@ -419,6 +419,7 @@ test('group photos use owner-owned R2 assets and only serve referenced group ava
   const details = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(create, /uploadMediaFile/);
+  assert.match(create, /safePhotoPreview/);
   assert.match(details, /uploadMediaFile/);
   assert.match(create, /metadata: \{ purpose: 'group-photo' \}/);
   assert.match(details, /metadata: \{ purpose: 'group-photo' \}/);
