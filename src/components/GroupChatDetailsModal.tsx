@@ -395,7 +395,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   };
 
   const saveDetails = () => void run(async () => {
-    let groupPhotoUrl = details?.groupPhotoUrl || chat.groupPhotoUrl || '';
+    let groupPhotoUrl = '';
     if (groupPhotoFile) {
       const croppedPhoto = await cropGroupPhoto(groupPhotoFile, photoZoom, photoOffsetX, photoOffsetY);
       const uploaded = await uploadMediaFile({ file: croppedPhoto, userId: currentUserId, fileName: `group-${chat.id}-photo.jpg`, metadata: { purpose: 'group-photo' } });
