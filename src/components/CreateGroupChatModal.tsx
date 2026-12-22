@@ -69,7 +69,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (busy || name.trim().length < 2 || selected.length < 2) return;
+    if (busy || name.trim().length < 2 || selected.length < 1) return;
     setBusy(true);
     setError('');
     try {
@@ -137,7 +137,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
             <span className="mt-1 block text-right text-[10px] font-normal text-zinc-500">{description.length}/500</span>
           </label>
         </section> : <section className="space-y-4">
-          <div><h3 className="text-sm font-semibold text-white">Add people</h3><p className="mt-1 text-xs leading-relaxed text-zinc-400">Choose at least two people to start the conversation. You can invite more members later.</p></div>
+          <div><h3 className="text-sm font-semibold text-white">Add people</h3><p className="mt-1 text-xs leading-relaxed text-zinc-400">Choose at least one person to start the group. You can invite more members later.</p></div>
           <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3">
             <div className="flex items-center gap-3">
               <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-white/10 bg-violet-500/10">{photoPreview ? <img src={photoPreview} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-sm font-bold text-violet-200">{name.trim().slice(0, 1).toUpperCase() || 'N'}</div>}</div>
@@ -165,7 +165,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
 
       <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.08] bg-[#090714] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
         {step === 1 ? <button type="button" onClick={onClose} disabled={busy} className="rounded-xl px-4 py-2.5 text-xs font-semibold text-zinc-400 hover:bg-white/5">{copy.inboxCancel}</button> : <button type="button" onClick={() => { setError(''); setStep(1); }} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-300"><ArrowLeft className="h-3.5 w-3.5" /> Back</button>}
-        {step === 1 ? <button type="button" onClick={() => { setError(''); setStep(2); }} disabled={name.trim().length < 2 || busy} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-violet-500 disabled:opacity-40">Continue <ArrowRight className="h-3.5 w-3.5" /></button> : <button type="submit" disabled={busy || name.trim().length < 2 || selected.length < 2} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-violet-500 disabled:opacity-40">{busy ? 'Creating group…' : <><Plus className="h-3.5 w-3.5" /> Create group</>}</button>}
+        {step === 1 ? <button type="button" onClick={() => { setError(''); setStep(2); }} disabled={name.trim().length < 2 || busy} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-violet-500 disabled:opacity-40">Continue <ArrowRight className="h-3.5 w-3.5" /></button> : <button type="submit" disabled={busy || name.trim().length < 2 || selected.length < 1} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-violet-500 disabled:opacity-40">{busy ? 'Creating group…' : <><Plus className="h-3.5 w-3.5" /> Create group</>}</button>}
       </footer>
     </form>
   </div>;
