@@ -34,8 +34,8 @@ export async function createGroupChat(
     }
   }
     if (!ownerUid || !name || name.length < 2 || !Array.isArray(rawParticipantIds)
-    || rawParticipantIds.length < 2 || rawParticipantIds.length > MAX_INITIAL_INVITES) {
-    throw new Error('A group needs a name and between 2 and 100 invited members.');
+    || rawParticipantIds.length < 1 || rawParticipantIds.length > MAX_INITIAL_INVITES) {
+    throw new Error('A group needs a name and between 1 and 100 invited members.');
   }
   const participantIds = rawParticipantIds;
   if (participantIds.some((id: unknown) => typeof id !== 'string' || !ID_PATTERN.test(id) || id === ownerUid)
