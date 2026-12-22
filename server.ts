@@ -833,19 +833,19 @@ app.post('/api/chat/create-group', async (req, res) => {
   const ownerUid = res.locals.userId;
   const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
   const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 500) : '';
+  const rawIds = req.body?.participantIds;
+  const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
+  if (typeof ownerUid !== 'string' || !validId(ownerUid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to create a group.' });
   let groupPhotoUrl = '';
   try {
     groupPhotoUrl = await validateGroupPhotoUrl(ownerUid, req.body?.groupPhotoUrl);
   } catch {
     return res.status(400).json({ code: 'invalid_group_photo', error: 'Choose a valid NEXORA group photo.' });
   }
-  const rawIds = req.body?.participantIds;
-  const validId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(value);
-  if (typeof ownerUid !== 'string' || !validId(ownerUid)) return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to create a group.' });
-  if (name.length < 2 || !Array.isArray(rawIds) || rawIds.length < 2 || rawIds.length > 100
+  if (name.length < 2 || !Array.isArray(rawIds) || rawIds.length < 1 || rawIds.length > 100
     || rawIds.some((id: unknown) => !validId(id) || id === ownerUid)
     || new Set(rawIds).size !== rawIds.length) {
-    return res.status(400).json({ code: 'invalid_group', error: 'A group needs a name and between 2 and 100 unique invited members.' });
+    return res.status(400).json({ code: 'invalid_group', error: 'A group needs a name and between 1 and 100 unique invited members.' });
   }
   try {
     const participantIds = rawIds as string[];
@@ -2565,7 +2565,16 @@ app.get('/api/media/:mediaId', async (req, res) => {
     if (!res.headersSent) return res.status(503).json({ code: 'media_resolution_unavailable', retryable: true });
   }
 });
-onst { contentType, size, fileName } = req.body || {};
+
+app.use('/api/media', r2MediaRouter);
+
+const privateChatMediaRouter = express.Router();
+privateChatMediaRouter.use(requireFirebaseUser);
+privateChatMediaRouter.post('/chat/:chatId/upload-intent', async (req, res) => {
+  if (!r2Config) return res.status(503).json({ error: 'Private chat media storage is not configured.' });
+  const uid = res.locals.userId as string;
+  const chatId = req.params.chatId;
+  const { contentType, size, fileName } = req.body || {};
   if (!/^[A-Za-z0-9_-]{1,150}$/.test(chatId)) return res.status(400).json({ error: 'Invalid conversation.' });
   let policy: ReturnType<typeof validateR2Upload>;
   try { policy = validateR2Upload(contentType, size); }
@@ -2746,7 +2755,10 @@ privateChatMediaRouter.get('/chat/:chatId/audio/:uploaderId/:mediaId', async (re
   } catch {
     return res.status(404).end();
   }
-});pText(value: unknown, maxLength: number): string {
+});
+app.use('/api/private-chat-media', privateChatMediaRouter);
+
+function clipText(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
