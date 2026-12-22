@@ -411,19 +411,17 @@ test('group information truncates long descriptions and reveals the complete tex
 });
 
 
-test('group photos use owner-scoped Firebase Storage assets rather than public R2 media gateway URLs', async () => {
-  const storage = await readFile(new URL('../src/services/firebase/storageService.ts', import.meta.url), 'utf8');
+test('group photos use owner-owned R2 assets and only serve referenced group avatars', async () => {
   const create = await readFile(new URL('../src/components/CreateGroupChatModal.tsx', import.meta.url), 'utf8');
   const details = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
-  assert.match(storage, /options\.metadata\?\.purpose === 'group-photo'/);
-  assert.match(storage, /purpose: options\.metadata\.purpose/);
-  assert.match(create, /metadata: \{ purpose: 'group-photo' \}/);
-  assert.match(details, /metadata: \{ purpose: 'group-photo' \}/);
-  assert.match(server, /validateGroupPhotoUrl/);
+  assert.match(create, /uploadMediaFile/);
+  assert.match(details, /uploadMediaFile/);
+  assert.match(server, /value\.match\(\/\^\\\\\/api\\\\\/media/);
+  assert.match(server, /asset\?\.storageProvider !== 'r2'/);
   assert.match(server, /asset\?\.ownerId !== ownerUid/);
-  assert.match(server, /asset\?\.purpose !== 'group-photo'/);
-  assert.match(server, /asset\?\.storagePath !==/);
-  assert.match(server, /match\[1\] !== ownerUid/);
-  assert.match(server, /firebasestorage\.googleapis\.com/);
+  assert.match(server, /asset\?\.storagePath !== 'users\/' \+ ownerUid/);
+  assert.match(server, /where\('groupPhotoUrl', '==', groupPhotoUrl\)/);
+  assert.match(server, /linkedGroupPhoto/);
+  assert.match(server, /group\.get\('isGroup'\) === true/);
 });
