@@ -171,7 +171,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
           <div><h3 className="text-sm font-semibold text-white">Add people</h3><p className="mt-1 text-xs leading-relaxed text-zinc-400">Choose at least one person to start the group. You can invite more members later.</p></div>
           <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3">
             <div className="flex items-center gap-3">
-              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-white/10 bg-violet-500/10">{photoPreview ? <img src={photoPreview} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-sm font-bold text-violet-200">{name.trim().slice(0, 1).toUpperCase() || 'N'}</div>}</div>
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-white/10 bg-violet-500/10">{photoPreviewBitmap ? <canvas ref={photoSummaryCanvasRef} width={48} height={48} aria-label="" className="h-full w-full" /> : <div className="grid h-full place-items-center text-sm font-bold text-violet-200">{photoFile ? <ImagePlus className="h-5 w-5" /> : name.trim().slice(0, 1).toUpperCase() || 'N'}</div>}</div>
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{name}</p><p className="truncate text-[11px] text-zinc-500">{description || 'No description added'}</p></div>
               <span className="rounded-full border border-violet-300/20 bg-violet-500/10 px-2.5 py-1 text-[10px] font-semibold text-violet-200">Preview</span>
             </div>
