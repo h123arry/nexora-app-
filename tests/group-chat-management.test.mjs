@@ -351,7 +351,8 @@ test('callable group creation matches the 100-member initial invite batch limit'
   const callable = await readFile(new URL('../functions/src/groupChats.ts', import.meta.url), 'utf8');
   assert.match(callable, /const MAX_INITIAL_INVITES = 100/);
   assert.match(callable, /rawParticipantIds\.length > MAX_INITIAL_INVITES/);
-  assert.match(callable, /between 2 and 100 invited members/);
+  assert.match(callable, /rawParticipantIds\.length < 1/);
+  assert.match(callable, /between 1 and 100 invited members/);
 });
 
 
