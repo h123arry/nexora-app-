@@ -417,6 +417,8 @@ test('group photos use owner-owned R2 assets and only serve referenced group ava
   const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(create, /uploadMediaFile/);
   assert.match(details, /uploadMediaFile/);
+  assert.match(create, /metadata: \\{ purpose: 'group-photo' \\}/);
+  assert.match(details, /metadata: \\{ purpose: 'group-photo' \\}/);
   assert.match(server, /invalid_group_photo/);
   assert.match(server, /r2MediaGatewayUrl\(mediaId\)/);
   assert.match(server, /asset\?\.storageProvider !== 'r2'/);
