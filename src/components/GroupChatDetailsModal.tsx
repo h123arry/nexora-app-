@@ -398,7 +398,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     let groupPhotoUrl = '';
     if (groupPhotoFile) {
       const croppedPhoto = await cropGroupPhoto(groupPhotoFile, photoZoom, photoOffsetX, photoOffsetY);
-      const uploaded = await uploadMediaFile({ file: croppedPhoto, userId: currentUserId, fileName: `group-${chat.id}-photo.jpg`, metadata: { purpose: 'group-photo' } });
+      const uploaded = await uploadMediaFile({ file: croppedPhoto, userId: currentUserId, fileName: `group-${chat.id}-photo.jpg` });
       if (!uploaded.downloadUrl) throw new Error('NEXORA did not return a saved group photo. Please try again.');
       groupPhotoUrl = uploaded.downloadUrl;
     }
