@@ -60,10 +60,15 @@ describe('trusted group conversations', () => {
     assert.equal(notification.get('isRead'), false);
   });
 
+  it('allows a group with one invited member and adds the owner automatically', async () => {
+    const result = await createGroupChat(db, 'group-owner', 'Small group', '', [members[0]]);
+    assert.equal(result.participantCount, 2);
+  });
+
   it('rejects duplicate members and invalid group sizes', async () => {
     await assert.rejects(createGroupChat(db, 'group-owner', 'Builders', '', [members[0], members[0]]), /valid, unique/);
     await assert.rejects(createGroupChat(db, 'group-owner', 'A', '', members.slice(0, 2)), /needs a name/);
-    await assert.rejects(createGroupChat(db, 'group-owner', 'Builders', '', [members[0]]), /needs a name/);
+    await assert.rejects(createGroupChat(db, 'group-owner', 'Builders', '', []), /between 1 and 100/);
   });
 
   it('rate-limits group creation per owner', async () => {
