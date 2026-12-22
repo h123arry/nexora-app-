@@ -11,12 +11,14 @@ const members = ['group-member-a', 'group-member-b', 'group-member-c'];
 
 before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Group chat tests require the Firestore Emulator.');
+  await db.collection('mediaAssets').doc('group-photo-test').delete();
   await db.recursiveDelete(owner);
   await db.recursiveDelete(db.collection('users').doc('group-rate-owner'));
   await db.collection('groupChatRateLimits').doc('group-owner').delete();
   await db.collection('groupChatRateLimits').doc('group-rate-owner').delete();
   await Promise.all(members.map(id => db.recursiveDelete(db.collection('users').doc(id))));
   await owner.set({ id: 'group-owner', name: 'Group Owner', username: 'group_owner', avatar: '' });
+  await db.collection('mediaAssets').doc('group-photo-test').set({ ownerId: 'group-owner', storagePath: 'users/group-owner/media/group-photo-test', purpose: 'group-photo', contentType: 'image/jpeg' });
   for (const id of members) {
     await db.collection('users').doc(id).set({ id, name: id, username: id });
     await db.collection('users').doc(id).collection('settings').doc('preferences').set({
@@ -38,7 +40,7 @@ after(async () => {
 
 describe('trusted group conversations', () => {
   it('creates a server-owned group with validated members and invitation notifications', async () => {
-    const result = await createGroupChat(db, 'group-owner', 'NEXORA Builders', 'A real group space.', members.slice(0, 2), 'https://firebasestorage.googleapis.com/v0/b/demo/o/group.jpg?alt=media');
+    const result = await createGroupChat(db, 'group-owner', 'NEXORA Builders', 'A real group space.', members.slice(0, 2), 'https://firebasestorage.googleapis.com/v0/b/demo/o/users%2Fgroup-owner%2Fmedia%2Fgroup-photo-test?alt=media&token=group-photo-token');
     const chat = await db.collection('chats').doc(result.chatId).get();
     assert.equal(result.participantCount, 3);
     assert.equal(chat.get('isGroup'), true);
