@@ -401,7 +401,7 @@ export default function UniversalSearchModal({
                           onSelectTab('feed');
                           window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId: hit.targetId } })), 650);
                         }
-                        handleSaveSearch(query);
+
                         onClose();
                       }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
                         {hit.image ? <img src={hit.image} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover bg-white/5" referrerPolicy="no-referrer" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-xs font-semibold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0, 1).toUpperCase()}</span>}
@@ -430,7 +430,7 @@ export default function UniversalSearchModal({
                           reputationPoints: 0, reputationBreakdown: { contributions: 0, helpfulness: 0, missionsCompleted: 0, skillsVerified: 0 },
                           interestDNA: {}, skills: [],
                         });
-                        handleSaveSearch(query);
+
                         onClose();
                       }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
                         <img src={person.avatar || ''} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-10 w-10 shrink-0 rounded-full bg-white/5 object-cover" />
@@ -473,7 +473,7 @@ export default function UniversalSearchModal({
                   <div className="divide-y divide-white/5">
                     {matchedChats.map(chat => (
                       <button key={chat.id} type="button" onClick={() => {
-                        handleSaveSearch(query);
+
                         onClose();
                         onSelectTab('inbox');
                         window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: chat.id } })), 500);
