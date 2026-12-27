@@ -4,12 +4,12 @@
 
 NEXORA Search is the in-app discovery entry point. It searches NEXORA data only; it is not a web search engine and it does not expose private conversations or private content.
 
-The Search landing state is intentionally restrained:
+The global Search landing state is intentionally restrained:
 - Search field.
-- Recent searches, stored per signed-in user on the current device.
-- Suggested people, with profile navigation and follow actions.
+- Recent conversations from the signed-in user's inbox.
+- Suggested people, with profile navigation.
 
-When a query is entered, results are drawn from the server-side universal index and the paginated public directory. Results should use compact, scannable rows rather than large discovery cards or a row of category chips.
+When a query is entered, results are drawn from the server-side universal index and the paginated public directory, with the viewer's own recent chat summaries, saved posts and VOH AI history searched locally. Results use compact, scannable rows rather than large discovery cards, shortcut grids or trending-category chips.
 
 ## Searchable NEXORA records
 
@@ -22,13 +22,14 @@ The universal index supports:
 - Active business services.
 - Hashtags derived from matching public posts and videos.
 
-Private messages, private chat history, private posts, invite-only Circles, private Pages, suspended accounts and content hidden by block relationships are not public search results.
+Another user's private content is never exposed. Public search excludes private posts, invite-only Circles, private Pages, suspended accounts and content hidden by block relationships. The viewer may search their own inbox's recent chat summaries, saved posts and VOH AI history locally; this does not search or index full private message history.
 
 ## Architecture
 
 ### Client
 
-- `src/components/ExploreView.tsx`: Search UI, recent searches, suggested people, result navigation and pagination.
+- `src/components/UniversalSearchModal.tsx`: primary global Search UI, recent conversations, suggested people, compact results and local search of the viewer's own chats/saved/AI history.
+- `src/components/ExploreView.tsx`: Explore-tab discovery search and public result navigation.
 - `src/services/firebase/universalSearchService.ts`: calls the authenticated `searchNexora` callable.
 - `src/services/firebase/directorySearchService.ts`: calls the authenticated `searchNexoraDirectory` callable.
 
@@ -103,5 +104,4 @@ The engagement suite includes the directory and universal search emulator tests.
 
 - [Cloud Firestore query limitations](https://firebase.google.com/docs/firestore/query-data/queries)
 - [Cloud Firestore index management](https://firebase.google.com/docs/firestore/query-data/indexing)
-- [Apple: Design intuitive search experiences](https://developer.apple.com/videos/play/wwdc2026/292/)
 
