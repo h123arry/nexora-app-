@@ -1,21 +1,34 @@
 # NEXORA directory search
 
-The current directory callable is a bounded prefix search, not a full-text search engine.
+The directory callable is a server-backed, paginated prefix search. It complements the universal search index so registered members, Pages and public Circles can be discovered even when they have not published searchable posts.
 
 ## Searchable entities
 
-- Public member usernames
-- Page usernames and display names
-- Public Circle names
+- Registered public member usernames and display names, including accounts with no posts or an empty display name (username is used as the searchable title).
+- Public Page usernames and display names.
+- Public Circle names.
+- Optional leading `@` for username searches.
 
-The client requests results through `searchNexoraDirectory`. The callable requires authentication and accepts 2–40 characters. Results are capped per category.
+The client requests results through the authenticated `searchNexoraDirectory` callable. Queries are normalized and limited to 2–40 characters. Results are cursor-paginated and bounded per category. The global Search modal and Explore search merge directory results with universal-index hits and deduplicate by stable entity ID.
 
 ## Privacy and moderation
 
-The server excludes the viewer's own record, banned/suspended/seed profiles, accounts that block the viewer, and accounts blocked by the viewer. Private profiles are returned only when the viewer already follows that account. Public Circles exclude users listed in their banned-user array. Page records marked suspended are excluded.
+The server enforces visibility; client-side filtering is not the security boundary.
 
-The current search does not index private messages, private posts, closed Circles, or private events. It does not expose email addresses, phone numbers, private settings, wallet fields or moderation metadata.
+- Exclude the viewer's own profile and seed/demo profiles.
+- Exclude banned and actively suspended accounts.
+- Exclude accounts blocked by the viewer or accounts that block the viewer.
+- Return private profiles only when the viewer already follows them.
+- Exclude private or suspended Pages and non-public Circles.
+- Exclude Circle users listed in the Circle's banned-user array.
+- Do not return email addresses, phone numbers, private settings, wallet fields or moderation metadata.
 
-## Current limitations
+The universal search index separately excludes private posts, invite-only Circles, private Pages, deleted content and other ineligible source records. Private messages are never indexed or searched server-side. The viewer's own recent chat summaries, saved posts and VOH AI history are searched locally only where described in the search architecture.
 
-This is a first server-backed directory slice. Post text, hashtags, event names, business services and creator analytics are not yet included in server-side search. Ranking is prefix-based and bounded; cursor pagination and production relevance tuning remain future work. The local search fallback still searches content already loaded in the client.
+## Release requirements
+
+Production release requires all Search callables and Firestore indexing triggers to be deployed through the production Functions workflow. The server-managed `searchIndex` collection must remain inaccessible to clients.
+
+Historical records are not automatically indexed by deploying write triggers. After the Functions release, an authorized administrator must run `backfillNexoraSearchIndex` for every documented source, passing each returned cursor until `done: true`. Verify representative accounts, public content, Pages and Circles, plus private, blocked and restricted-account exclusions before declaring search fully operational.
+
+See [SEARCH_ARCHITECTURE.md](./SEARCH_ARCHITECTURE.md) for the complete data-source list, backfill procedure and verification contract.
