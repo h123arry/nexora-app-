@@ -7,6 +7,7 @@ const videoPlayer = readFileSync(new URL('../src/components/NexoraVideoPlayer.ts
 
 test('video engagement actions render horizontally below the feed media', () => {
   assert.match(feedCard, /nx-video-feed-actions/);
+  assert.match(feedCard, /\{post\.videoUrl && \(/);
   assert.match(feedCard, /Spark video/);
   assert.match(feedCard, /Comments;/);
   assert.match(feedCard, /Share video/);
@@ -14,6 +15,7 @@ test('video engagement actions render horizontally below the feed media', () => 
   assert.match(feedCard, /Bookmark video;/);
   assert.match(feedCard, /More video options/);
   assert.match(feedCard, /video views/);
+  assert.match(feedCard, /post\.bookmarksCount \|\| post\.saves/);
 });
 
 test('video player no longer overlays the engagement rail or view totals on the video', () => {
