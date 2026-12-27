@@ -79,3 +79,15 @@ test('voice note remains available for retry until the message is confirmed sent
   assert.match(recorder, /\{isSending \? 'Sending' : sendError \? 'Retry' : 'Send'\}/);
   assert.match(send, /if \(sendingRef\.current\) return/);
 });
+
+test('direct and group message receipts distinguish sent, delivered and read states', async () => {
+  const bubble = await read('src/components/MessageBubble.tsx');
+  const inbox = await read('src/components/NewInboxView.tsx');
+  assert.match(bubble, /message\.status === 'sending'/);
+  assert.match(bubble, /message\.status === 'sent'/);
+  assert.match(bubble, /message\.status === 'read' \? 'text-violet-300'/);
+  assert.match(bubble, /\{groupReadCount\}\/\{groupRecipientCount\} read/);
+  assert.match(bubble, /groupDeliveredCount > groupReadCount/);
+  assert.match(inbox, /recipientReceipts \|\| \{\}\)\)\.filter\(receipt => receipt\.status === 'read'\)/);
+  assert.match(inbox, /recipientReceipts \|\| \{\}\)\)\.filter\(receipt => receipt\.status === 'delivered' \|\| receipt\.status === 'read'\)/);
+});
