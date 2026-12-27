@@ -394,7 +394,10 @@ export default function UniversalSearchModal({
                           interestDNA: {}, skills: [],
                         });
                         else if (hit.kind === 'hashtag') onSelectTab('explore');
-                        else if (hit.kind === 'live') onSelectTab('live');
+                        else if (hit.kind === 'live') {
+                          onSelectTab('live');
+                          window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-live', { detail: { sessionId: hit.targetId } })), 650);
+                        }
                         else if (hit.kind === 'event' || hit.kind === 'page' || hit.kind === 'circle' || hit.kind === 'poll' || hit.kind === 'announcement' || hit.kind === 'service' || hit.kind === 'update') onSelectTab('communities');
                         else {
                           onSelectTab('feed');
