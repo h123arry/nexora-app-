@@ -27,6 +27,8 @@ The universal search index separately excludes private posts, invite-only Circle
 
 ## Release requirements
 
+The 2026-12-27 historical index backfill is complete, but the production Functions deployment is still blocked by the disabled Cloud Build API. See [the production status report](./releases/nexora-search-backfill-2026-12-27.md). Do not declare directory or universal Search live until the corresponding callables and indexing triggers are deployed and verified.
+
 Production release requires all Search callables and Firestore indexing triggers to be deployed through the production Functions workflow. The server-managed `searchIndex` collection must remain inaccessible to clients.
 
 Historical records are not automatically indexed by deploying write triggers. After the Functions release, an authorized administrator must run `backfillNexoraSearchIndex` for every documented source, passing each returned cursor until `done: true`. Verify representative accounts, public content, Pages and Circles, plus private, blocked and restricted-account exclusions before declaring search fully operational.
