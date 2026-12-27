@@ -271,8 +271,8 @@ export default function ExploreView({
   const searchPeople = currentUserId && directoryResults
     ? directoryResults.people.filter(person => !indexedPersonIds.has(person.id))
     : filteredCreators;
-  const searchPages = hasUniversalHits ? [] : directoryResults?.pages || [];
-  const searchCircles = hasUniversalHits ? [] : directoryResults?.circles || [];
+  const searchPages = directoryResults?.pages || [];
+  const searchCircles = directoryResults?.circles || [];
   const directoryEntryCount = searchPages.length + searchCircles.length;
   const serverHits = universalResults?.results || [];
   const filteredServerHits = serverHits.filter(hit => {
@@ -337,47 +337,6 @@ export default function ExploreView({
 
 
       </div>
-
-      {/* Recent Searches (shown when search is empty) */}
-      {!hasActiveSearch && recentSearches.length > 0 && (
-        <div className="space-y-2.5 text-left rounded-2xl nx-surface p-4">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs tracking-wide text-violet-300 font-semibold flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5" /> Recent searches
-            </span>
-            <button 
-              onClick={clearAllRecentSearches}
-              className="text-[10px] font-mono text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
-            >
-              Clear
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {recentSearches.map((term) => (
-              <div key={term} className="group flex items-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-xs text-zinc-300 transition-all">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLocalSearch(term);
-                    addRecentSearch(term);
-                  }}
-                  className="min-h-10 px-3 py-1.5 rounded-l-xl text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-violet-300"
-                >
-                  {term}
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Remove ${term} from recent searches`}
-                  onClick={(event) => removeRecentSearch(term, event)}
-                  className="min-h-10 min-w-10 flex items-center justify-center rounded-r-xl text-zinc-500 hover:text-violet-300 focus-visible:outline-2 focus-visible:outline-violet-300"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* SEARCH RESULTS VIEW */}
       {hasActiveSearch ? (
@@ -625,7 +584,7 @@ export default function ExploreView({
                 </div>
               )}
 
-              {!hasUniversalHits && currentUserId && directoryResults?.nextCursor && (searchFilterType === 'all' || searchFilterType === 'users' || searchFilterType === 'communities') && (
+              {currentUserId && directoryResults?.nextCursor && (searchFilterType === 'all' || searchFilterType === 'users' || searchFilterType === 'communities') && (
                 <div className="flex justify-center pt-2">
                   <button
                     type="button"
