@@ -22,3 +22,12 @@ test('video tiles keep engagement counts outside the video frame', () => {
   assert.match(styles, /\.nx-profile-media-item > button[\s\S]*?aspect-ratio: 3 \/ 4/);
   assert.match(styles, /\.nx-profile-media-stats/);
 });
+
+
+test('profile video tiles retain a saved poster when the video source cannot load', () => {
+  const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
+  assert.match(grid, /data-profile-video-poster-fallback/);
+  assert.match(grid, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(thumbnail\)\)/);
+  assert.match(grid, /video\.style\.display = 'none'/);
+  assert.doesNotMatch(grid, /video\.removeAttribute\('poster'\)/);
+});
