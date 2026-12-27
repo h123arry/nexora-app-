@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useState, useEffect, useRef } from 'react';
 import { Search, X, Users, Bookmark, Sparkles, ChevronRight } from 'lucide-react';
 import { User, Post, Chat } from '../types';
 import { searchPublicDirectory, type PublicDirectoryResult } from '../services/firebase/directorySearchService';
@@ -203,28 +202,6 @@ export default function UniversalSearchModal({
 
   const trimmedQ = searchText(query);
 
-  // 1. People
-  const matchedUsers = users.filter(u => !u.isBanned && !u.isSuspended).filter(u => 
-    searchText(u.name).includes(trimmedQ) || 
-    searchText(u.username).includes(trimmedQ) || 
-    searchText(u.bio).includes(trimmedQ)
-  ).slice(0, 5);
-
-  // 2. Posts
-  const matchedPosts = posts.filter(p =>
-    searchText(p.content).includes(trimmedQ) ||
-    searchText(p.name).includes(trimmedQ) ||
-    searchText(p.username).includes(trimmedQ) ||
-    p.tags?.some(t => searchText(t).includes(trimmedQ)) ||
-    searchText(p.communityName).includes(trimmedQ)
-  ).slice(0, 5);
-
-  // 3. Trending
-  const matchedPulse = posts.filter(p =>
-    (p.location || p.tags?.some(t => ['pulse', 'breaking', 'news', 'world'].includes(t.toLowerCase()))) &&
-    (searchText(p.content).includes(trimmedQ) || p.tags?.some(t => searchText(t).includes(trimmedQ)) || searchText(p.location).includes(trimmedQ))
-  ).slice(0, 4);
-
   // 4. Communities
   let storedCommunities: any[] = [];
   try {
@@ -252,21 +229,6 @@ export default function UniversalSearchModal({
     searchText(ch.groupCategory).includes(trimmedQ)
   ).slice(0, 4);
 
-  // 7. Opportunities (from real published posts with opportunity tag/type)
-  const matchedOpportunities = posts.filter(p =>
-    p.opportunityType && (
-      searchText(p.content).includes(trimmedQ) ||
-      searchText(p.opportunityType).includes(trimmedQ) ||
-      p.tags?.some(t => searchText(t).includes(trimmedQ))
-    )
-  ).map(p => ({
-    id: p.id,
-    title: p.content.slice(0, 45) + (p.content.length > 45 ? '...' : ''),
-    type: p.opportunityType || 'Opportunity',
-    reward: p.tags?.find(t => t.includes('NEX') || t.includes('$')) || 'Verified',
-    description: p.content
-  })).slice(0, 3);
-
   // 8. Saved Content
   const savedPostIds = currentUser.savedCollections ? Object.values(currentUser.savedCollections).flat() : [];
   const matchedSaved = posts.filter(p => 
@@ -286,7 +248,6 @@ export default function UniversalSearchModal({
   const indexedPersonIds = new Set((universalSearchResults?.results || []).filter(hit => hit.kind === 'person').map(hit => hit.targetId));
   const indexedPageIds = new Set((universalSearchResults?.results || []).filter(hit => hit.kind === 'page').map(hit => hit.targetId));
   const indexedCircleIds = new Set((universalSearchResults?.results || []).filter(hit => hit.kind === 'circle').map(hit => hit.targetId));
-  const indexedPostIds = new Set((universalSearchResults?.results || []).filter(hit => hit.kind === 'post' || hit.kind === 'video').map(hit => hit.targetId));
   const directoryPeople = (serverResults?.people || []).filter(person => !indexedPersonIds.has(person.id));
   const directoryPages = (serverResults?.pages || []).filter(page => !indexedPageIds.has(page.id));
   const directoryCircles = (serverResults?.circles || []).filter(circle => !indexedCircleIds.has(circle.id));
