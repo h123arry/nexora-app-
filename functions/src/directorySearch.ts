@@ -11,7 +11,7 @@ type DirectoryCursor = { version: 1; term: string; after: Record<QueryKey, strin
 
 function normalizeQuery(value: unknown): string {
   if (typeof value !== 'string') throw new Error('Enter a search term.');
-  const normalized = value.normalize('NFKC').trim().toLocaleLowerCase();
+  const normalized = value.normalize('NFKC').trim().replace(/^@+/, '').toLocaleLowerCase();
   if (normalized.length < 2 || normalized.length > 40 || /[\u0000-\u001f]/.test(normalized)) {
     throw new Error('Search terms must be between 2 and 40 characters.');
   }
