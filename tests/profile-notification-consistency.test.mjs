@@ -271,6 +271,7 @@ test('global search opens with recent chats and suggested people, without recent
   assert.match(search, /recentChats\.map\(chat =>/);
   assert.match(search, /recommendedPeople\.map\(user =>/);
   assert.doesNotMatch(search, /recentSearches|Recent Searches|Trending searches/);
+  assert.doesNotMatch(search, /saveRecentSearch|handleSaveSearch/);
   assert.match(search, /onChange=\{\(e\) => setQuery\(e\.target\.value\)\}/);
   assert.match(search, /placeholder="Search people, posts, videos, chats, Pages and more\.\.\."/);
 });
