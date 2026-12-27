@@ -716,7 +716,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
       ) : null}
 
       {/* Video engagement lives below the media, matching NEXORA's horizontal post actions. */}
-      {post.videoUrl && !post.isBroadcastPost && (
+      {post.videoUrl && (
         <div className="nx-video-feed-actions mx-4 sm:mx-6 mt-2 mb-1 border-b border-white/[0.045] pb-2">
           <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium text-white/45" aria-label={`${(post.views || 0).toLocaleString()} video views`}>
             <Eye className="h-3.5 w-3.5" />
