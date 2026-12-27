@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 test('production deployment includes critical live messaging, account lifecycle and direct-call functions', async () => {
   const workflow = await readFile(new URL('../.github/workflows/deploy-production-founding-members.yml', import.meta.url), 'utf8');
-  const allowlist = workflow.slice(workflow.indexOf('--only functions:') + 7).split(String.fromCharCode(10))[0];
+  const allowlist = workflow.slice(workflow.indexOf('--only functions:') + 7).split('--config firebase.json')[0].replaceAll('\\' + String.fromCharCode(10), '').replaceAll(String.fromCharCode(10), ' ').trim();
   assert.ok(allowlist.startsWith('functions:'), 'production workflow must declare an explicit Firebase deployment allowlist');
   for (const name of [
     'createGroupChat',
@@ -17,6 +17,20 @@ test('production deployment includes critical live messaging, account lifecycle 
     'recordPublicVideoView',
     'recordPublicTextPostView',
     'getPostViewAnalytics',
+    'searchNexora',
+    'searchNexoraDirectory',
+    'backfillNexoraSearchIndex',
+    'indexPublicPostForSearch',
+    'indexPublicProfileForSearch',
+    'indexPageForSearch',
+    'indexCircleForSearch',
+    'indexLiveRoomForSearch',
+    'indexCirclePostForSearch',
+    'indexCirclePollForSearch',
+    'indexCircleAnnouncementForSearch',
+    'indexCircleEventForSearch',
+    'indexPageServiceForSearch',
+    'indexPageChannelUpdateForSearch',
   ]) assert.ok(allowlist.includes(`functions:${name}`), `missing production deployment for ${name}`);
 
   for (const source of [
@@ -32,6 +46,8 @@ test('production deployment includes critical live messaging, account lifecycle 
     'functions/src/videoWatchAnalyticsPolicy.ts',
     'functions/src/postViewAnalytics.ts',
     'functions/src/postViewAnalyticsPolicy.ts',
+    'functions/src/universalSearch.ts',
+    'functions/src/directorySearch.ts',
   ]) assert.ok(workflow.includes(`- '${source}'`), `missing production deployment trigger for ${source}`);
 
   for (const name of ['createGroupChat', 'processAccountLifecycleRequest', 'startDirectCall', 'getDirectCallToken']) {
