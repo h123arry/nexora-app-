@@ -230,7 +230,7 @@ export default function ExploreView({
 
   const hasActiveSearch = debouncedSearch.trim().length > 0;
   const matchedChats = chats.filter(chat =>
-    chat.requestStatus !== 'blocked' && (
+    chat.requestStatus !== 'pending' && chat.requestStatus !== 'declined' && chat.requestStatus !== 'blocked' && (
       (chat.partnerName || '').toLocaleLowerCase().includes(debouncedSearch.trim().toLocaleLowerCase()) ||
       (chat.lastMessage || '').toLocaleLowerCase().includes(debouncedSearch.trim().toLocaleLowerCase()) ||
       (chat.groupCategory || '').toLocaleLowerCase().includes(debouncedSearch.trim().toLocaleLowerCase())
@@ -265,7 +265,7 @@ export default function ExploreView({
     if (!postId) return;
     setSelectedTag(null);
     setActiveTab('feed');
-    window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId } })), 100);
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId } })), 650);
   };
 
   return (
@@ -354,9 +354,13 @@ export default function ExploreView({
                     {filteredServerHits.map(hit => (
                       <button key={hit.id} type="button" onClick={() => {
                         if (hit.kind === 'person') onViewProfile?.(hit.targetId);
-                        else if (hit.kind === 'hashtag') setSelectedTag(hit.targetId);
+                        else if (hit.kind === 'hashtag') { setActiveTab('feed'); setSelectedTag(hit.targetId); }
                         else if (hit.kind === 'post' || hit.kind === 'video') openFeedPost(hit.targetId);
-                        else if (hit.kind === 'live') setActiveTab('live');
+                        else if (hit.kind === 'live') {
+                          setActiveTab('live');
+                          window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-live', { detail: { sessionId: hit.targetId } })), 650);
+                        }
+                        else if (hit.kind === 'circle') setActiveTab('matrix');
                         else setActiveTab('communities');
                       }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
                         <div className="flex items-start gap-3">
@@ -443,7 +447,7 @@ export default function ExploreView({
                           className={`px-4 py-1.5 rounded-xl text-[10px] font-mono font-bold uppercase transition-all cursor-pointer shrink-0 ${
                             followingIds.includes(user.id)
                               ? 'bg-white/10 text-zinc-300 hover:bg-white/20'
-                              : 'bg-violet-600 text-white hover:bg-violet-500 shadow-[0_0_10px_rgba(139,92,246,0.3)]'
+                              : 'bg-violet-600 text-white hover:bg-violet-500'
                           }`}
                         >
                           {followingIds.includes(user.id) ? 'Following' : 'Follow'}
