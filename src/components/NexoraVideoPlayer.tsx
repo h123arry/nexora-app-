@@ -710,7 +710,6 @@ export default function NexoraVideoPlayer({
           .then(payload => {
             if (viewSessionIdRef.current === requestViewSessionId) viewLoggedRef.current = true;
             if (Number.isSafeInteger(payload?.views) && (payload.views as number) >= 0) {
-              setDisplayedViews(payload.views as number);
               window.dispatchEvent(new CustomEvent('nexora-post-views-updated', {
                 detail: { postId: post.id, views: payload.views },
               }));
