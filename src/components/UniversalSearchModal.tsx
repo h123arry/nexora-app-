@@ -227,9 +227,11 @@ export default function UniversalSearchModal({
 
   // 6. Messages / Chats
   const matchedChats = chats.filter(ch =>
+    ch.requestStatus !== 'pending' && ch.requestStatus !== 'declined' && ch.requestStatus !== 'blocked' && (
     searchText(ch.partnerName).includes(trimmedQ) ||
     searchText(ch.lastMessage).includes(trimmedQ) ||
     searchText(ch.groupCategory).includes(trimmedQ)
+    )
   ).slice(0, 4);
 
   // 8. Saved Content
