@@ -403,7 +403,8 @@ export default function UniversalSearchModal({
                           onSelectTab('live');
                           window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-live', { detail: { sessionId: hit.targetId } })), 650);
                         }
-                        else if (hit.kind === 'event' || hit.kind === 'page' || hit.kind === 'circle' || hit.kind === 'poll' || hit.kind === 'announcement' || hit.kind === 'service' || hit.kind === 'update') onSelectTab('communities');
+                        else if (hit.kind === 'circle') onSelectTab('matrix');
+                        else if (hit.kind === 'event' || hit.kind === 'page' || hit.kind === 'poll' || hit.kind === 'announcement' || hit.kind === 'service' || hit.kind === 'update') onSelectTab('communities');
                         else {
                           onSelectTab('feed');
                           window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId: hit.targetId } })), 650);
