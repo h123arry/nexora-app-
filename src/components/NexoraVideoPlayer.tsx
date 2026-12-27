@@ -80,13 +80,6 @@ interface NexoraVideoPlayerProps {
   hideTopRightSoundControl?: boolean;
 }
 
-const formatPostViews = (views?: number) => {
-  const count = Number.isFinite(views) ? Math.max(0, Number(views)) : 0;
-  if (count >= 1000000) return (count / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
-  if (count >= 1000) return (count / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
-  return String(count);
-};
-
 export default function NexoraVideoPlayer({
   post,
   videoUrl,
@@ -108,11 +101,6 @@ export default function NexoraVideoPlayer({
   onViewSound,
   hideTopRightSoundControl = false
 }: NexoraVideoPlayerProps) {
-  const [displayedViews, setDisplayedViews] = useState(() => Math.max(0, Number(post.views) || 0));
-  useEffect(() => {
-    setDisplayedViews(Math.max(0, Number(post.views) || 0));
-  }, [post.id, post.views]);
-
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const videoImpressionRecordedRef = useRef(false);
