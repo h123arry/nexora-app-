@@ -323,17 +323,32 @@ export default function UniversalSearchModal({
     searchText(chat?.title).includes(trimmedQ) || chat.messages?.some((m: any) => searchText(m?.content).includes(trimmedQ))
   ).slice(0, 3);
 
-  const hasAnyResults = 
-    matchedUsers.length > 0 ||
-    matchedPosts.length > 0 ||
-    matchedPulse.length > 0 ||
-    matchedCommunities.length > 0 ||
-    matchedCircles.length > 0 ||
-    matchedChats.length > 0 ||
-    matchedOpportunities.length > 0 ||
-    matchedSaved.length > 0 ||
-    matchedAiChats.length > 0 ||
-    (serverResults !== null && (serverResults.people.length > 0 || serverResults.pages.length > 0 || serverResults.circles.length > 0)) || serverSearchLoading || Boolean(serverSearchError) || Boolean(universalSearchResults?.results.length) || universalSearchLoading || Boolean(universalSearchError);
+  const indexedPersonIds = new Set((universalSearchResults?.results || []).filter(hit => hit.kind === 'person').map(hit => hit.targetId));
+  const indexedPageIds = new Set((universalSearchResults?.results || []).filter(hit => hit.kind === 'page').map(hit => hit.targetId));
+  const indexedCircleIds = new Set((universalSearchResults?.results || []).filter(hit => hit.kind === 'circle').map(hit => hit.targetId));
+  const indexedPostIds = new Set((universalSearchResults?.results || []).filter(hit => hit.kind === 'post' || hit.kind === 'video').map(hit => hit.targetId));
+  const directoryPeople = (serverResults?.people || []).filter(person => !indexedPersonIds.has(person.id));
+  const directoryPages = (serverResults?.pages || []).filter(page => !indexedPageIds.has(page.id));
+  const directoryCircles = (serverResults?.circles || []).filter(circle => !indexedCircleIds.has(circle.id));
+  const fallbackPeople = matchedUsers.filter(person => !indexedPersonIds.has(person.id) && !directoryPeople.some(item => item.id === person.id));
+  const fallbackPosts = matchedPosts.filter(post => !indexedPostIds.has(post.id));
+  const recommendedPeople = users
+    .filter(user => user.id !== currentUser.id && !user.isBanned && !user.isSuspended && !user.isSeedProfile)
+    .sort((a, b) => {
+      const score = (user: User) => Object.keys(currentUser.interestDNA || {}).reduce((sum, key) => sum + ((user.interestDNA || {})[key] > 0 ? 1 : 0), 0);
+      return score(b) - score(a) || (b.followers || 0) - (a.followers || 0);
+    })
+    .slice(0, 8);
+  const recentChats = chats
+    .filter(chat => chat.requestStatus !== 'pending' && chat.requestStatus !== 'declined' && chat.requestStatus !== 'blocked')
+    .slice(0, 8);
+  const hasAnyResults =
+    (universalSearchResults !== null && (universalSearchResults.results.length > 0 || Boolean(universalSearchResults.nextCursor))) ||
+    directoryPeople.length > 0 || directoryPages.length > 0 || directoryCircles.length > 0 ||
+    fallbackPeople.length > 0 || fallbackPosts.length > 0 || matchedChats.length > 0 ||
+    matchedCommunities.length > 0 || matchedCircles.length > 0 || matchedSaved.length > 0 ||
+    matchedAiChats.length > 0 || serverSearchLoading || universalSearchLoading ||
+    serverCursorLoading || universalCursorLoading || Boolean(serverSearchError) || Boolean(universalSearchError);
 
   return (
     <div ref={modalRef} id="universal-search-modal" role="dialog" aria-modal="true" aria-label="NEXORA universal search" className="fixed inset-0 z-100 bg-[#060412]/98 backdrop-blur-2xl flex flex-col overflow-hidden text-white animate-fade-in select-none">
@@ -352,8 +367,8 @@ export default function UniversalSearchModal({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSaveSearch(query);
               }}
-              placeholder="Search loaded people, posts, communities, chats, and saved content..."
-              className="w-full bg-white/5 border border-white/15 focus:border-violet-500 rounded-2xl pl-13 pr-12 py-3.5 text-base sm:text-lg text-white placeholder-zinc-400 outline-none transition-all shadow-inner font-sans"
+              placeholder="Search people, posts, videos, chats, Pages and more..."
+              className="w-full bg-[#0B1424] border border-white/10 focus:border-violet-400/50 rounded-full pl-13 pr-12 py-3 text-sm sm:text-base text-white placeholder-zinc-500 outline-none transition-colors font-sans"
             />
             {query && (
               <button
@@ -368,414 +383,277 @@ export default function UniversalSearchModal({
 
           <button
             onClick={onClose}
-            className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white font-sans text-sm font-semibold transition-all cursor-pointer active:scale-95"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-400 hover:bg-white/5 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
-            <span className="hidden sm:inline">Close</span>
+            <span className="sr-only">Close</span>
           </button>
         </div>
 
-        {/* Quick Suggestion Pills */}
-        <div className="max-w-4xl mx-auto w-full flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
-          <span className="text-zinc-400 font-mono shrink-0">Trending:</span>
-          {['#NexoraGlobal', 'VOH AI', 'Communities', 'Creator Grants', 'Soundwave', 'Technology'].map((tag) => (
-            <button
-              key={tag}
-              onClick={() => {
-                setQuery(tag);
-                handleSaveSearch(tag);
-              }}
-              className="shrink-0 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-violet-500/20 border border-white/10 hover:border-white/10 text-zinc-300 hover:text-white font-sans transition-all cursor-pointer flex items-center gap-1.5"
-            >
-              <Hash className="w-3.5 h-3.5 text-violet-400" />
-              <span>{tag.replace('#', '')}</span>
-            </button>
-          ))}
-        </div>
+
       </div>
 
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
         <div className="max-w-4xl mx-auto space-y-8 pb-20">
 
-          {/* EMPTY QUERY STATE: Quick Actions & Recent Searches */}
-          {!query.trim() && (
+          {!query.trim() ? (
             <div className="space-y-8 animate-fade-in" aria-live="polite">
-              
-              {/* Quick Actions / Productivity Hub */}
-              <div className="space-y-3">
-                <h3 className="text-xs font-mono uppercase tracking-widest text-zinc-400 px-1">Shortcuts</h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-                  {[
-                    { label: 'Create Post', icon: Plus, action: () => { onClose(); onOpenCreatePost('text'); }, color: 'from-violet-600 to-indigo-600' },
-                    { label: 'Upload Media', icon: Play, action: () => { onClose(); onOpenCreatePost('video'); }, color: 'from-pink-600 to-rose-600' },
-                    { label: 'Record Voice', icon: Radio, action: () => { onClose(); onOpenCreatePost('voice'); }, color: 'from-amber-600 to-orange-600' },
-                    { label: 'Ask VOH AI', icon: Sparkles, action: () => { onClose(); onSelectTab('ai'); }, color: 'from-cyan-600 to-blue-600' },
-                    { label: 'Open Wallet', icon: Briefcase, action: () => { onClose(); onSelectTab('wallet'); }, color: 'from-emerald-600 to-teal-600' },
-                    { label: 'View Saved', icon: Bookmark, action: () => { onClose(); onSelectTab('saved'); }, color: 'from-purple-600 to-fuchsia-600' },
-                    { label: 'Communities', icon: Users, action: () => { onClose(); onSelectTab('communities'); }, color: 'from-blue-600 to-indigo-600' },
-                    { label: 'Circles', icon: Globe, action: () => { onClose(); onSelectTab('matrix'); }, color: 'from-violet-500 to-purple-600' },
-                    { label: 'Creator tools', icon: Shield, action: () => { onClose(); onSelectTab('creator'); }, color: 'from-rose-500 to-pink-600' },
-                    { label: 'Settings', icon: ArrowRight, action: () => { onClose(); onSelectTab('settings'); }, color: 'from-zinc-700 to-zinc-800' },
-                  ].map((act, i) => {
-                    const Icon = act.icon;
-                    return (
-                      <button
-                        key={i}
-                        onClick={act.action}
-                        className="group flex flex-col items-center justify-center p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/10 transition-all cursor-pointer active:scale-95 text-center gap-2"
-                      >
-                        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${act.color} flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform`}>
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        <span className="text-xs font-sans font-medium text-zinc-200 group-hover:text-white">{act.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Recent Searches */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between px-1">
-                  <h3 className="text-xs font-mono uppercase tracking-widest text-zinc-400">Recent Searches</h3>
-                  {recentSearches.length > 0 && (
-                    <button
-                      onClick={handleClearAllRecent}
-                      className="text-xs text-zinc-400 hover:text-red-400 transition-colors cursor-pointer flex items-center gap-1 font-sans"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Clear All</span>
-                    </button>
-                  )}
-                </div>
-                {recentSearches.length === 0 ? (
-                  <div className="py-6 px-4 text-center rounded-2xl bg-white/5 border border-white/5 text-zinc-400 text-xs font-sans">
-                    No recent searches.
+              {recentChats.length > 0 && (
+                <section aria-labelledby="recent-chats-heading" className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <h3 id="recent-chats-heading" className="text-sm font-semibold text-white">Recent chats</h3>
+                    <button type="button" onClick={() => { onClose(); onSelectTab('inbox'); }} className="text-xs text-zinc-500 hover:text-zinc-300">See all</button>
                   </div>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {recentSearches.map((term) => (
-                      <div
-                        key={term}
-                        className="group flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-sm font-sans text-zinc-200 transition-all hover:border-white/10 hover:bg-violet-500/20 hover:text-white"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQuery(term);
-                            handleSaveSearch(term);
-                          }}
-                          aria-label={`Search for ${term}`}
-                          className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
-                        >
-                          <Clock className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-violet-400" />
-                          <span className="truncate">{term}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => handleRemoveRecent(term, e)}
-                          aria-label={`Remove ${term} from recent searches`}
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/20 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
+                  <div className="divide-y divide-white/5">
+                    {recentChats.map(chat => (
+                      <button key={chat.id} type="button" onClick={() => {
+                        onClose();
+                        onSelectTab('inbox');
+                        window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: chat.id } })), 500);
+                      }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
+                        <img src={chat.partnerAvatar || ''} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-11 w-11 shrink-0 rounded-full bg-white/5 object-cover" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-white">{chat.partnerName || 'NEXORA member'}</span>
+                          <span className="mt-0.5 block truncate text-xs text-zinc-500">{chat.lastMessage || (chat.isGroup ? 'Group conversation' : 'Start a conversation')}</span>
+                        </span>
+                        {chat.unreadCount > 0 && <span className="min-w-5 rounded-full bg-violet-600 px-1.5 py-0.5 text-center text-[10px] font-semibold text-white">{chat.unreadCount > 99 ? '99+' : chat.unreadCount}</span>}
+                      </button>
                     ))}
                   </div>
-                )}
-              </div>
+                </section>
+              )}
 
-              {/* Platform Overview Info */}
-              <div className="p-6 rounded-3xl bg-gradient-to-br from-violet-900/20 via-purple-900/10 to-black border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="space-y-1.5 text-left">
-                  <h4 className="text-base font-sans font-bold text-white flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 text-violet-400" />
-                    <span>Search NEXORA</span>
-                  </h4>
-                  <p className="text-xs text-zinc-300 font-sans leading-relaxed max-w-xl">
-                    Searches public people, Pages and Circles through NEXORA's server-backed directory, alongside posts, chats, saved content, opportunities and VOH AI history currently loaded in this browser.
-                  </p>
-                </div>
-              </div>
-
-            </div>
-          )}
-
-          {/* ACTIVE SEARCH RESULTS: Grouped by Category */}
-          {query.trim() && (
-            <div className="space-y-8 animate-fade-in">
-              {!hasAnyResults ? (
-                <div className="py-20 text-center space-y-3">
-                  <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mx-auto text-zinc-400">
-                    <Search className="w-8 h-8" />
+              <section aria-labelledby="suggested-people-heading" className="space-y-3">
+                <h3 id="suggested-people-heading" className="px-1 text-sm font-semibold text-white">People you may know</h3>
+                {recommendedPeople.length > 0 ? (
+                  <div className="divide-y divide-white/5">
+                    {recommendedPeople.map(user => (
+                      <button key={user.id} type="button" onClick={() => { onViewProfile(user); onClose(); }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
+                        <img src={user.avatar || ''} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-11 w-11 shrink-0 rounded-full bg-white/5 object-cover" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-white">{user.name}</span>
+                          <span className="mt-0.5 block truncate text-xs text-zinc-500">@{user.username}</span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600" />
+                      </button>
+                    ))}
                   </div>
-                  <h3 className="text-lg font-sans font-bold text-white">No results found for "{query}"</h3>
-                  <p className="text-sm text-zinc-400 font-sans max-w-sm mx-auto">
-                    Try a different keyword, username, hashtag (#), or Circle name. Directory results are server-backed; other content is searched from data currently loaded for this account.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-10">
+                ) : (
+                  <p className="px-1 py-3 text-sm text-zinc-500">People will appear here as more members join Nexora.</p>
+                )}
+              </section>
+            </div>
+          ) : (
+            <div className="space-y-7 animate-fade-in">
+              {(universalSearchLoading || serverSearchLoading) && <p role="status" className="text-xs text-violet-200/70">Searching NEXORA…</p>}
+              {universalSearchError && <p role="status" className="text-xs text-amber-200/80">{universalSearchError}</p>}
+              {serverSearchError && <p role="status" className="text-xs text-amber-200/80">{serverSearchError}</p>}
 
-                  {universalSearchLoading && <p role="status" className="text-xs text-violet-200/70">Searching all indexed NEXORA content…</p>}
-                  {universalSearchError && <p role="status" className="text-xs text-amber-200/80">{universalSearchError}</p>}
-                  {Boolean(universalSearchResults?.results.length) && (
-                    <section className="space-y-3 rounded-2xl border border-violet-400/25 bg-violet-500/[0.06] p-4" aria-label="NEXORA-wide search results">
-                      <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-mono uppercase tracking-widest text-violet-200">Across NEXORA ({universalSearchResults.results.length})</h4><span className="text-[9px] font-mono uppercase text-zinc-500">Ranked results</span></div>
-                      <div className="space-y-2">
-                        {universalSearchResults.results.map(hit => <button key={hit.id} type="button" onClick={() => {
-                          if (hit.kind === 'person') onViewProfile({ id: hit.targetId, username: hit.subtitle, name: hit.title, avatar: hit.image, bio: hit.excerpt, location: '', website: '', followers: 0, following: 0, isVerified: hit.verified, coverImage: '', joinedDate: '', reputationPoints: 0, reputationBreakdown: { contributions: 0, helpfulness: 0, missionsCompleted: 0, skillsVerified: 0 }, interestDNA: {}, skills: [] });
-                          else if (hit.kind === 'hashtag') onSelectTab('explore');
-                          else if (hit.kind === 'live') onSelectTab('live');
-                          else if (hit.kind === 'event' || hit.kind === 'page' || hit.kind === 'circle' || hit.kind === 'poll' || hit.kind === 'announcement' || hit.kind === 'service' || hit.kind === 'update') onSelectTab('communities');
-                          else onSelectTab('feed');
-                          handleSaveSearch(query); onClose();
-                        }} className="flex w-full items-start gap-3 rounded-xl border border-white/5 bg-white/[0.025] p-3 text-left transition-colors hover:border-violet-400/30 hover:bg-white/[0.05]">
-                          {hit.image ? <img src={hit.image} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" referrerPolicy="no-referrer" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-xs font-bold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0,1).toUpperCase()}</span>}
-                          <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-white">{hit.title}</span><span className="rounded border border-violet-400/20 px-1.5 py-0.5 text-[8px] uppercase text-violet-300">{hit.kind}</span></span><span className="mt-0.5 block truncate text-xs text-violet-200/70">{hit.subtitle}</span><span className="mt-1 block line-clamp-2 text-xs text-zinc-400">{hit.excerpt}</span></span>
-                        </button>)}
-                      </div>
-                      {universalSearchResults.nextCursor && <button type="button" onClick={() => void handleLoadMoreUniversalResults()} disabled={universalCursorLoading} className="w-full rounded-xl border border-violet-400/20 bg-violet-500/10 px-4 py-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-500/15 disabled:opacity-50">{universalCursorLoading ? 'Loading more…' : 'Load more NEXORA results'}</button>}
-                    </section>
-                  )}
-                  {serverSearchLoading && <p className="text-xs text-violet-200/70">Searching the live NEXORA directory…</p>}
-                  {serverSearchError && <p role="status" className="text-xs text-amber-200/80">{serverSearchError}</p>}
-                  {serverResults && (
-                    <section className="space-y-4 rounded-2xl border border-violet-400/20 bg-violet-500/[0.04] p-4" aria-label="Live directory results">
-                      <h4 className="text-xs font-mono uppercase tracking-widest text-violet-300">Live NEXORA directory</h4>
-                      {serverResults.people.length > 0 && <div className="space-y-2">
-                        <p className="text-xs font-semibold text-white">People</p>
-                        {serverResults.people.map(person => <button key={person.id} type="button" onClick={() => onViewProfile({
+              {!hasAnyResults && query.trim().length < 2 && (
+                <p className="py-8 text-center text-sm text-zinc-500">Keep typing to search NEXORA.</p>
+              )}
+              {!hasAnyResults && query.trim().length >= 2 && (
+                <div className="py-12 text-center">
+                  <Search className="mx-auto h-7 w-7 text-zinc-600" />
+                  <p className="mt-3 text-sm font-medium text-white">No results for “{query}”</p>
+                  <p className="mt-1 text-xs text-zinc-500">Try a different name, username or keyword.</p>
+                </div>
+              )}
+
+              {(universalSearchResults?.results.length || universalSearchResults?.nextCursor) ? (
+                <section aria-label="NEXORA-wide results" className="space-y-2">
+                  <h3 className="px-1 text-sm font-semibold text-white">Across NEXORA</h3>
+                  <div className="divide-y divide-white/5">
+                    {(universalSearchResults?.results || []).map(hit => (
+                      <button key={hit.id} type="button" onClick={() => {
+                        if (hit.kind === 'person') onViewProfile({
+                          id: hit.targetId, username: hit.subtitle, name: hit.title, avatar: hit.image, bio: hit.excerpt,
+                          location: '', website: '', followers: 0, following: 0, isVerified: hit.verified, coverImage: '', joinedDate: '',
+                          reputationPoints: 0, reputationBreakdown: { contributions: 0, helpfulness: 0, missionsCompleted: 0, skillsVerified: 0 },
+                          interestDNA: {}, skills: [],
+                        });
+                        else if (hit.kind === 'hashtag') onSelectTab('explore');
+                        else if (hit.kind === 'live') onSelectTab('live');
+                        else if (hit.kind === 'event' || hit.kind === 'page' || hit.kind === 'circle' || hit.kind === 'poll' || hit.kind === 'announcement' || hit.kind === 'service' || hit.kind === 'update') onSelectTab('communities');
+                        else onSelectTab('feed');
+                        handleSaveSearch(query);
+                        onClose();
+                      }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
+                        {hit.image ? <img src={hit.image} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover bg-white/5" referrerPolicy="no-referrer" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-xs font-semibold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0, 1).toUpperCase()}</span>}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-white">{hit.title}</span>
+                          <span className="mt-0.5 block truncate text-xs text-zinc-500">{hit.subtitle || hit.kind}</span>
+                          {hit.excerpt && <span className="mt-1 block truncate text-xs text-zinc-500">{hit.excerpt}</span>}
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600" />
+                      </button>
+                    ))}
+                  </div>
+                  {universalSearchResults?.nextCursor && <button type="button" onClick={() => void handleLoadMoreUniversalResults()} disabled={universalCursorLoading} className="mt-2 min-h-10 w-full text-xs font-semibold text-violet-300 hover:text-white disabled:opacity-50">{universalCursorLoading ? 'Loading…' : 'See more results'}</button>}
+                </section>
+              ) : null}
+
+              {directoryPeople.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="px-1 text-sm font-semibold text-white">People</h3>
+                  <div className="divide-y divide-white/5">
+                    {directoryPeople.map(person => (
+                      <button key={person.id} type="button" onClick={() => {
+                        onViewProfile({
                           id: person.id, username: person.username, name: person.name, avatar: person.avatar, bio: person.bio,
                           location: '', website: '', followers: 0, following: 0, isVerified: person.isVerified, coverImage: '', joinedDate: '',
                           reputationPoints: 0, reputationBreakdown: { contributions: 0, helpfulness: 0, missionsCompleted: 0, skillsVerified: 0 },
                           interestDNA: {}, skills: [],
-                        })} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-white/5">
-                          <img src={person.avatar || ''} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-9 w-9 rounded-full bg-white/10 object-cover" />
-                          <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{person.name}</span><span className="block truncate text-xs text-violet-200/60">@{person.username}</span></span>
-                        </button>)}
-                      </div>}
-                      {serverResults.pages.length > 0 && <div className="space-y-2">
-                        <p className="text-xs font-semibold text-white">Pages</p>
-                        {serverResults.pages.map(page => <button key={page.id} type="button" onClick={() => { onClose(); onSelectTab('communities'); }} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-white/5">
-                          <img src={page.avatar || ''} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-9 w-9 rounded-xl bg-white/10 object-cover" />
-                          <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{page.name}</span><span className="block truncate text-xs text-violet-200/60">@{page.username} · {page.category}</span></span>
-                        </button>)}
-                      </div>}
-                      {serverResults.circles.length > 0 && <div className="space-y-2">
-                        <p className="text-xs font-semibold text-white">Public Circles</p>
-                        {serverResults.circles.map(circle => <button key={circle.id} type="button" onClick={() => { onClose(); onSelectTab('matrix'); }} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-white/5">
-                          <img src={circle.bannerImage || ''} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-9 w-9 rounded-xl bg-white/10 object-cover" />
-                          <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{circle.name}</span><span className="block truncate text-xs text-violet-200/60">{circle.description}</span></span>
-                        </button>)}
-                      </div>}
-                    {serverResults.nextCursor && (
-                        <div className="pt-2">
-                          <button type="button" onClick={() => void handleLoadMoreDirectoryResults()} disabled={serverCursorLoading} className="w-full rounded-xl border border-violet-400/20 bg-violet-500/10 px-4 py-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-500/15 disabled:opacity-50">
-                            {serverCursorLoading ? 'Loading more…' : 'Load more directory results'}
-                          </button>
-                        </div>
-                      )}
-                      </section>
-                  )}
-
-                  {/* 1. PEOPLE */}
-                  {!universalSearchResults?.results.length && matchedUsers.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                        <h4 className="text-xs font-mono uppercase tracking-widest text-violet-400 flex items-center gap-2">
-                          <Users className="w-4 h-4" />
-                          <span>People ({matchedUsers.length})</span>
-                        </h4>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {matchedUsers.map(u => (
-                          <div
-                            key={u.id}
-                            onClick={() => {
-                              onViewProfile(u);
-                              onClose();
-                            }}
-                            className="group p-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/10 transition-all cursor-pointer flex items-center gap-3"
-                          >
-                            <img src={u.avatar} alt={u.name} className="w-12 h-12 rounded-full object-cover border border-white/20 shrink-0" referrerPolicy="no-referrer" />
-                            <div className="flex-1 min-w-0">
-                              <h5 className="text-sm font-sans font-bold text-white truncate flex items-center gap-1.5">
-                                <span className="truncate">{u.name}</span>
-                                
-                              </h5>
-                              <p className="text-xs text-zinc-400 truncate">@{u.username}</p>
-                              {u.bio && <p className="text-xs text-zinc-300 truncate mt-0.5">{u.bio}</p>}
-                            </div>
-                            <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white transition-colors" />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* 2. POSTS */}
-                  {!universalSearchResults?.results.length && matchedPosts.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                        <h4 className="text-xs font-mono uppercase tracking-widest text-pink-400 flex items-center gap-2">
-                          <MessageSquare className="w-4 h-4" />
-                          <span>Posts ({matchedPosts.length})</span>
-                        </h4>
-                      </div>
-                      <div className="space-y-3">
-                        {matchedPosts.map(p => (
-                          <div
-                            key={p.id}
-                            onClick={() => {
-                              onSelectTab('feed');
-                              onClose();
-                            }}
-                            className="p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-pink-500/40 transition-all cursor-pointer space-y-2"
-                          >
-                            <div className="flex items-center gap-2">
-                              <img src={p.avatar} alt={p.name} className="w-7 h-7 rounded-full object-cover" referrerPolicy="no-referrer" />
-                              <span className="text-xs font-sans font-bold text-white">{p.name}</span>
-                              <span className="text-[11px] text-zinc-400">@{p.username}</span>
-                            </div>
-                            <p className="text-sm text-zinc-200 font-sans line-clamp-2">{p.content}</p>
-                            <div className="flex items-center gap-4 text-xs text-zinc-400 pt-1">
-                              <span className="flex items-center gap-1"><Heart className="w-3.5 h-3.5 text-rose-400" /> {p.likes}</span>
-                              <span className="flex items-center gap-1"><MessageSquare className="w-3.5 h-3.5 text-violet-400" /> {p.commentsCount}</span>
-                              {p.tags?.map(t => <span key={t} className="text-violet-300 font-mono text-[10px]">#{t}</span>)}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* 3. WORLD PULSE */}
-                  {!universalSearchResults?.results.length && matchedPulse.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                        <h4 className="text-xs font-mono uppercase tracking-widest text-cyan-400 flex items-center gap-2">
-                          <Globe className="w-4 h-4" />
-                          <span>Trending ({matchedPulse.length})</span>
-                        </h4>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {matchedPulse.map(pulse => (
-                          <div
-                            key={pulse.id}
-                            onClick={() => {
-                              onSelectTab('pulse');
-                              onClose();
-                            }}
-                            className="p-3.5 rounded-2xl bg-cyan-950/20 hover:bg-cyan-950/40 border border-cyan-500/20 hover:border-cyan-500/40 transition-all cursor-pointer space-y-1.5"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 font-mono text-[10px]">Trending</span>
-                              <span className="text-[11px] text-zinc-400">{pulse.location || 'Global'}</span>
-                            </div>
-                            <h5 className="text-sm font-sans font-bold text-white truncate">{pulse.content}</h5>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* 4. COMMUNITIES */}
-                  {!universalSearchResults?.results.length && matchedCommunities.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                        <h4 className="text-xs font-mono uppercase tracking-widest text-emerald-400 flex items-center gap-2">
-                          <Users className="w-4 h-4" />
-                          <span>Communities ({matchedCommunities.length})</span>
-                        </h4>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {matchedCommunities.map(c => (
-                          <div
-                            key={c.id}
-                            onClick={() => {
-                              onSelectTab('communities');
-                              onClose();
-                            }}
-                            className="p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-emerald-500/40 transition-all cursor-pointer space-y-2"
-                          >
-                            <div className="flex items-center justify-between">
-                              <h5 className="text-sm font-sans font-bold text-white">{c.name}</h5>
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">{c.category}</span>
-                            </div>
-                            <p className="text-xs text-zinc-300 line-clamp-2">{c.description}</p>
-                            <div className="text-[11px] text-zinc-400">{c.membersCount.toLocaleString()} members</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* 5. OPPORTUNITIES */}
-                  {!universalSearchResults?.results.length && matchedOpportunities.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                        <h4 className="text-xs font-mono uppercase tracking-widest text-amber-400 flex items-center gap-2">
-                          <Briefcase className="w-4 h-4" />
-                          <span>Opportunities ({matchedOpportunities.length})</span>
-                        </h4>
-                      </div>
-                      <div className="space-y-3">
-                        {matchedOpportunities.map(opp => (
-                          <div
-                            key={opp.id}
-                            onClick={() => {
-                              onSelectTab('explore');
-                              onClose();
-                            }}
-                            className="p-4 rounded-2xl bg-amber-950/20 hover:bg-amber-950/40 border border-amber-500/20 hover:border-amber-500/40 transition-all cursor-pointer flex items-center justify-between gap-4"
-                          >
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px]">{opp.type}</span>
-                                <h5 className="text-sm font-sans font-bold text-white">{opp.title}</h5>
-                              </div>
-                              <p className="text-xs text-zinc-300">{opp.description}</p>
-                            </div>
-                            <div className="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 font-mono text-xs font-bold shrink-0">
-                              {opp.reward}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* 6. VOH AI CONVERSATIONS */}
-                  {matchedAiChats.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                        <h4 className="text-xs font-mono uppercase tracking-widest text-cyan-400 flex items-center gap-2">
-                          <Sparkles className="w-4 h-4" />
-                          <span>VOH AI Chats ({matchedAiChats.length})</span>
-                        </h4>
-                      </div>
-                      <div className="space-y-2">
-                        {matchedAiChats.map(chat => (
-                          <div
-                            key={chat.id}
-                            onClick={() => {
-                              onSelectTab('ai');
-                              onClose();
-                            }}
-                            className="p-3.5 rounded-2xl bg-cyan-950/20 hover:bg-cyan-950/40 border border-cyan-500/20 transition-all cursor-pointer flex items-center justify-between"
-                          >
-                            <span className="text-sm font-sans font-medium text-white">{chat.title || 'Untitled Conversation'}</span>
-                            <ArrowRight className="w-4 h-4 text-cyan-400" />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                </div>
+                        });
+                        handleSaveSearch(query);
+                        onClose();
+                      }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                        <img src={person.avatar || ''} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-10 w-10 shrink-0 rounded-full bg-white/5 object-cover" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-white">{person.name}</span>
+                          <span className="mt-0.5 block truncate text-xs text-zinc-500">@{person.username}</span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
               )}
+
+              {(directoryPages.length > 0 || directoryCircles.length > 0) && (
+                <section className="space-y-2">
+                  <h3 className="px-1 text-sm font-semibold text-white">Pages and Circles</h3>
+                  <div className="divide-y divide-white/5">
+                    {directoryPages.map(page => (
+                      <button key={page.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('communities'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                        <img src={page.avatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{page.name}</span><span className="block truncate text-xs text-zinc-500">@{page.username} · {page.category}</span></span>
+                        <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      </button>
+                    ))}
+                    {directoryCircles.map(circle => (
+                      <button key={circle.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('matrix'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                        <img src={circle.bannerImage || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{circle.name}</span><span className="block truncate text-xs text-zinc-500">{circle.description}</span></span>
+                        <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {fallbackPeople.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="px-1 text-sm font-semibold text-white">People</h3>
+                  <div className="divide-y divide-white/5">
+                    {fallbackPeople.map(user => (
+                      <button key={user.id} type="button" onClick={() => { onViewProfile(user); handleSaveSearch(query); onClose(); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                        <img src={user.avatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{user.name}</span><span className="block truncate text-xs text-zinc-500">@{user.username}</span></span>
+                        <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {fallbackPosts.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="px-1 text-sm font-semibold text-white">Posts</h3>
+                  <div className="divide-y divide-white/5">
+                    {fallbackPosts.map(post => (
+                      <button key={post.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('feed'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                        <img src={post.avatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{post.name}</span><span className="block truncate text-xs text-zinc-500">{post.content}</span></span>
+                        <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {matchedChats.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="px-1 text-sm font-semibold text-white">Chats</h3>
+                  <div className="divide-y divide-white/5">
+                    {matchedChats.map(chat => (
+                      <button key={chat.id} type="button" onClick={() => {
+                        handleSaveSearch(query);
+                        onClose();
+                        onSelectTab('inbox');
+                        window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: chat.id } })), 500);
+                      }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                        <img src={chat.partnerAvatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{chat.partnerName}</span><span className="block truncate text-xs text-zinc-500">{chat.lastMessage}</span></span>
+                        <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {matchedCommunities.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="px-1 text-sm font-semibold text-white">Communities</h3>
+                  <div className="divide-y divide-white/5">
+                    {matchedCommunities.map(item => (
+                      <button key={item.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('communities'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                        <span className="h-10 w-10 rounded-full bg-white/5 flex items-center justify-center text-violet-200"><Users className="h-4 w-4" /></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{item.name}</span><span className="block truncate text-xs text-zinc-500">{item.description}</span></span>
+                        <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {matchedCircles.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="px-1 text-sm font-semibold text-white">Circles</h3>
+                  <div className="divide-y divide-white/5">
+                    {matchedCircles.map(item => (
+                      <button key={item.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('matrix'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                        <span className="h-10 w-10 rounded-full bg-white/5 flex items-center justify-center text-violet-200"><Users className="h-4 w-4" /></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{item.name}</span><span className="block truncate text-xs text-zinc-500">{item.description}</span></span>
+                        <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {matchedSaved.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="px-1 text-sm font-semibold text-white">Saved posts</h3>
+                  <div className="divide-y divide-white/5">
+                    {matchedSaved.map(post => (
+                      <button key={post.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('saved'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                        <span className="h-10 w-10 rounded-full bg-white/5 flex items-center justify-center text-violet-200"><Bookmark className="h-4 w-4" /></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{post.name}</span><span className="block truncate text-xs text-zinc-500">{post.content}</span></span>
+                        <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {matchedAiChats.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="px-1 text-sm font-semibold text-white">VOH AI chats</h3>
+                  <div className="divide-y divide-white/5">
+                    {matchedAiChats.map(chat => (
+                      <button key={chat.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('ai'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                        <span className="h-10 w-10 rounded-full bg-white/5 flex items-center justify-center text-violet-200"><Sparkles className="h-4 w-4" /></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{chat.title || 'Untitled conversation'}</span></span>
+                        <ChevronRight className="h-4 w-4 text-zinc-600" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {serverResults?.nextCursor && <button type="button" onClick={() => void handleLoadMoreDirectoryResults()} disabled={serverCursorLoading} className="min-h-10 w-full text-xs font-semibold text-violet-300 hover:text-white disabled:opacity-50">{serverCursorLoading ? 'Loading…' : 'See more directory results'}</button>}
             </div>
           )}
 
