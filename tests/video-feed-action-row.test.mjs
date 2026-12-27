@@ -8,7 +8,6 @@ const videoPlayer = readFileSync(new URL('../src/components/NexoraVideoPlayer.ts
 test('video engagement actions render horizontally below the feed media', () => {
   assert.match(feedCard, /post\.isLikedByUser\s*\?\s*'Un-spark'\s*:\s*'Spark'/);
 assert.match(feedCard, /\{post\.videoUrl && \(/);
-  assert.match(feedCard, /'Spark'\s*:\s*'Un-spark'/);
   assert.match(feedCard, /Comments;/);
   assert.match(feedCard, /Share video/);
   assert.match(feedCard, /Repost video;/);
