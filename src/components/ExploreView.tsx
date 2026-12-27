@@ -220,9 +220,7 @@ export default function ExploreView({
     return universalResults?.results.length ? [] : searchPosts(posts, debouncedSearch);
   }, [posts, debouncedSearch, universalResults]);
 
-  const filteredCreators = useMemo(() => {
-    return universalResults?.results.length ? [] : searchCreators(creators, debouncedSearch, { limit: 50 });
-  }, [creators, debouncedSearch, universalResults]);
+  const filteredCreators = useMemo(() => searchCreators(creators, debouncedSearch, { limit: 50 }), [creators, debouncedSearch]);
 
   const filteredVideos = useMemo(() => {
     return universalResults?.results.length ? [] : searchPosts(posts, debouncedSearch, { videosOnly: true });
@@ -241,7 +239,7 @@ export default function ExploreView({
   const indexedPersonIds = new Set((universalResults?.results || []).filter(hit => hit.kind === 'person').map(hit => hit.targetId));
   const searchPeople = currentUserId && directoryResults
     ? directoryResults.people.filter(person => !indexedPersonIds.has(person.id))
-    : filteredCreators;
+    : filteredCreators.filter(person => !indexedPersonIds.has(person.id));
   const indexedPageIds = new Set((universalResults?.results || []).filter(hit => hit.kind === 'page').map(hit => hit.targetId));
   const indexedCircleIds = new Set((universalResults?.results || []).filter(hit => hit.kind === 'circle').map(hit => hit.targetId));
   const searchPages = (directoryResults?.pages || []).filter(page => !indexedPageIds.has(page.id));
