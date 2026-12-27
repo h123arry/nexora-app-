@@ -263,18 +263,17 @@ test('offline recovery uses one concise banner and cleans reconnect timers', asy
 });
 
 
-test('recent search actions use separate accessible keyboard-operable buttons', async () => {
+test('global search opens with recent chats and suggested people, without recent-search clutter', async () => {
   const search = await read('../src/components/UniversalSearchModal.tsx');
-  const recentSearches = search.match(/\{recentSearches\.map\(\(term\) => \([\s\S]*?\n\s*\)\)\}/)?.[0] || '';
-  assert.ok(recentSearches, 'recent search list should be present');
-  assert.match(recentSearches, /<button[\s\S]*?type="button"[\s\S]*?aria-label=/);
-  assert.match(recentSearches, /Search for \$\{term\}/);
-  assert.match(recentSearches, /Remove \$\{term\} from recent searches/);
-  assert.match(recentSearches, /min-h-10/);
-  assert.match(recentSearches, /h-10 w-10/);
-  const wrapper = recentSearches.match(/<div\b[^>]*>/)?.[0] || '';
-  assert.doesNotMatch(wrapper, /onClick=/);
-  assert.equal((recentSearches.match(/<button/g) || []).length, 2);
+  assert.match(search, /aria-label="Search NEXORA"/);
+  assert.match(search, /Recent chats/);
+  assert.match(search, /People you may know/);
+  assert.match(search, /recentChats\.map\(chat =>/);
+  assert.match(search, /recommendedPeople\.map\(user =>/);
+  assert.doesNotMatch(search, /recentSearches|Recent Searches|Trending searches/);
+  assert.doesNotMatch(search, /saveRecentSearch|handleSaveSearch/);
+  assert.match(search, /onChange=\{\(e\) => setQuery\(e\.target\.value\)\}/);
+  assert.match(search, /placeholder="Search people, posts, videos, chats, Pages and more\.\.\."/);
 });
 
 

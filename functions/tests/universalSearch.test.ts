@@ -11,7 +11,7 @@ const db = getFirestore(app);
 // Firestore project so the bounded 250-post sample remains deterministic.
 const trendingApp = initializeApp({ projectId: 'demo-nexora-trending-tests' }, 'universal-search-trending-tests');
 const trendingDb = getFirestore(trendingApp);
-const paths = ['viewer','public-user','private-user','blocked-user'];
+const paths = ['viewer','public-user','private-user','blocked-user','username-only-user'];
 before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Universal search tests require the Firestore Emulator.');
   await Promise.all(paths.map(id => db.doc('users/' + id).delete().catch(() => undefined)));
@@ -21,6 +21,7 @@ before(async () => {
   await db.doc('users/private-user').set({ username: 'nexora_private', name: 'Nexora Private' });
   await db.doc('users/private-user/settings/preferences').set({ privacy: { isPrivateAccount: true, isPrivate: false } });
   await db.doc('users/blocked-user').set({ username: 'nexora_blocked', name: 'Nexora Blocked' });
+  await db.doc('users/username-only-user').set({ username: 'nexora_handle' });
   await db.doc('users/creator-two').set({ username: 'creator_two', name: 'Creator Two' });
   await db.doc('verifiedIdentities/creator-two').set({ userId: 'creator-two', status: 'verified' });
   await db.doc('users/blocked-user/settings/preferences').set({ feed: { blockedCreatorIds: ['viewer'] } });
@@ -38,6 +39,7 @@ before(async () => {
   await syncUniversalSearchRecord(db,'person','public-user','users/public-user',(await db.doc('users/public-user').get()).data()!);
   await syncUniversalSearchRecord(db,'person','private-user','users/private-user',(await db.doc('users/private-user').get()).data()!);
   await syncUniversalSearchRecord(db,'person','blocked-user','users/blocked-user',(await db.doc('users/blocked-user').get()).data()!);
+  await syncUniversalSearchRecord(db,'person','username-only-user','users/username-only-user',(await db.doc('users/username-only-user').get()).data()!);
   await syncUniversalSearchRecord(db,'video','public-video','posts/public-video',(await db.doc('posts/public-video').get()).data()!);
   await syncUniversalSearchRecord(db,'post','private-post','posts/private-post',(await db.doc('posts/private-post').get()).data()!);
   await syncUniversalSearchRecord(db,'post','blocked-post','posts/blocked-post',(await db.doc('posts/blocked-post').get()).data()!);
@@ -49,12 +51,13 @@ before(async () => {
   await syncUniversalSearchRecord(db,'circle','search-circle','communities/search-circle',(await db.doc('communities/search-circle').get()).data()!);
 });
 after(async () => {
-  for (const [kind, path] of [['person','users/public-user'],['person','users/private-user'],['person','users/blocked-user'],['video','posts/public-video'],['video','posts/followed-video'],['post','posts/private-post'],['post','posts/blocked-post']]) {
+  for (const [kind, path] of [['person','users/public-user'],['person','users/private-user'],['person','users/blocked-user'],['person','users/username-only-user'],['video','posts/public-video'],['video','posts/followed-video'],['post','posts/private-post'],['post','posts/blocked-post']]) {
     const id = kind + '_' + createHash('sha256').update(path).digest('hex');
     await db.doc('searchIndex/' + id).delete().catch(() => undefined);
   }
   await db.recursiveDelete(db.doc('users/private-user')).catch(() => undefined);
   await db.recursiveDelete(db.doc('users/blocked-user')).catch(() => undefined);
+  await db.recursiveDelete(db.doc('users/username-only-user')).catch(() => undefined);
   await db.recursiveDelete(db.doc('users/viewer')).catch(() => undefined);
   await db.doc('posts/public-video').delete().catch(() => undefined);
   await db.doc('posts/private-post').delete().catch(() => undefined);
@@ -77,6 +80,7 @@ describe('NEXORA universal search', () => {
   it('indexes and returns public people and video content while respecting blocks and private profiles', async () => {
     const result = await searchNexoraContent(db,'viewer','nexora');
     assert.ok(result.results.some(hit => hit.kind === 'person' && hit.targetId === 'public-user'));
+    assert.equal(result.results.find(hit => hit.kind === 'person' && hit.targetId === 'username-only-user')?.title, 'nexora_handle');
     assert.equal(result.results.find(hit => hit.kind === 'person' && hit.targetId === 'public-user')?.verified, false);
     assert.ok(result.results.some(hit => hit.kind === 'video' && hit.targetId === 'public-video'));
     assert.ok(!result.results.some(hit => hit.targetId === 'private-user' || hit.targetId === 'blocked-user' || hit.targetId === 'private-post' || hit.targetId === 'blocked-post'));

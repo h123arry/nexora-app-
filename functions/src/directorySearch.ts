@@ -11,11 +11,28 @@ type DirectoryCursor = { version: 1; term: string; after: Record<QueryKey, strin
 
 function normalizeQuery(value: unknown): string {
   if (typeof value !== 'string') throw new Error('Enter a search term.');
-  const normalized = value.normalize('NFKC').trim().toLocaleLowerCase();
+  const normalized = value.normalize('NFKC').trim().replace(/^@+/, '').toLocaleLowerCase();
   if (normalized.length < 2 || normalized.length > 40 || /[\u0000-\u001f]/.test(normalized)) {
     throw new Error('Search terms must be between 2 and 40 characters.');
   }
   return normalized;
+}
+
+function hasActiveAccountRestriction(profile: Record<string, unknown>, status: Record<string, unknown>): boolean {
+  if (profile.isSeedProfile === true) return true;
+  const authoritative = Object.prototype.hasOwnProperty.call(status, 'banned')
+    || Object.prototype.hasOwnProperty.call(status, 'suspended');
+  if (!authoritative) return profile.isBanned === true || profile.isSuspended === true;
+  if (status.banned !== true && status.suspended !== true) return false;
+  const expiryValue = status.expiresAt;
+  let expiry = 0;
+  if (expiryValue && typeof expiryValue === 'object' && 'toDate' in expiryValue
+    && typeof (expiryValue as { toDate?: unknown }).toDate === 'function') {
+    expiry = (expiryValue as { toDate: () => Date }).toDate().getTime();
+  } else if (typeof expiryValue === 'string' || typeof expiryValue === 'number') {
+    expiry = new Date(expiryValue).getTime();
+  }
+  return !Number.isFinite(expiry) || expiry === 0 || expiry > Date.now();
 }
 
 function strings(value: unknown): string[] {
@@ -102,6 +119,7 @@ export async function searchPublicDirectory(
   const viewerBlocks = new Set([
     ...strings(viewerData?.messaging?.blockedUserIds),
     ...strings(viewerData?.privacy?.blockedUserIds),
+    ...strings(viewerData?.feed?.blockedCreatorIds),
   ]);
   const candidates = [...new Map([...peopleByUsername, ...peopleByName, ...peopleByTitle].map(doc => [doc.id, doc])).values()]
     .filter(doc => doc.id !== viewerUid && doc.get('isBanned') !== true && doc.get('isSuspended') !== true && doc.get('isSeedProfile') !== true)
@@ -120,17 +138,21 @@ export async function searchPublicDirectory(
 
   const people = (await Promise.all(candidates.map(async candidate => {
     if (viewerBlocks.has(candidate.id)) return null;
-    const [settings, follow] = await Promise.all([
+    const [settings, follow, accountStatus] = await Promise.all([
       db.collection('users').doc(candidate.id).collection('settings').doc('preferences').get(),
       db.collection('follows').doc(viewerUid + '_' + candidate.id).get(),
+      db.collection('accountStatus').doc(candidate.id).get(),
     ]);
     const privacy = settings.data() || {};
+    if (hasActiveAccountRestriction(candidate.data(), accountStatus.data() || {})) return null;
     const candidateBlocks = [
       ...strings(privacy?.messaging?.blockedUserIds),
       ...strings(privacy?.privacy?.blockedUserIds),
+      ...strings(privacy?.feed?.blockedCreatorIds),
     ];
     if (candidateBlocks.includes(viewerUid)) return null;
-    if (privacy?.privacy?.isPrivate === true && !follow.exists) return null;
+    const isPrivateProfile = privacy?.privacy?.isPrivate === true || privacy?.privacy?.isPrivateAccount === true;
+    if (isPrivateProfile && !follow.exists) return null;
     const data = candidate.data();
     return {
       id: candidate.id,
@@ -143,7 +165,8 @@ export async function searchPublicDirectory(
   }))).filter((item): item is NonNullable<typeof item> => item !== null);
 
   const pages = [...new Map([...pagesByUsername, ...pagesByName, ...pagesByTitle].map(doc => [doc.id, doc])).values()]
-    .filter(item => item.get('status') !== 'suspended')
+    .filter(item => item.get('isPrivate') !== true && item.get('privacy') !== 'private'
+      && !['private', 'suspended', 'deleted', 'draft'].includes(String(item.get('status') || '').toLowerCase()))
     .map(item => ({
       id: item.id, username: String(item.get('username') || ''),
       name: String(item.get('name') || 'NEXORA Page'),
@@ -153,7 +176,9 @@ export async function searchPublicDirectory(
     }));
 
   const circles = [...new Map([...circlesByName, ...circlesByTitle].map(doc => [doc.id, doc])).values()]
-    .filter(item => item.get('type') === 'public' && !strings(item.get('bannedUsers')).includes(viewerUid))
+    .filter(item => item.get('type') === 'public' && item.get('isPrivate') !== true
+      && !['suspended', 'deleted'].includes(String(item.get('status') || '').toLowerCase())
+      && !strings(item.get('bannedUsers')).includes(viewerUid))
     .map(item => ({
       id: item.id, name: String(item.get('name') || 'Circle'),
       description: String(item.get('description') || '').slice(0, 240),

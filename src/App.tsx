@@ -2811,6 +2811,7 @@ export default function App() {
                     <ExploreView
                       creators={Object.values(globalUsersMap) as User[]}
                       posts={resolvedPosts}
+                      chats={resolvedChats}
                       setSelectedTag={setSelectedTag}
                       setActiveTab={(t) => navigateTo(t as typeof activeTab)}
                       onLikePost={handleLikePost}
@@ -3935,6 +3936,7 @@ export default function App() {
         users={Object.values(globalUsersMap) as User[]}
         chats={resolvedChats}
         onSelectTab={(t) => navigateTo(t as typeof activeTab)}
+        onSelectTag={setSelectedTag}
         onOpenCreatePost={(mode) => {
           requireAuth(() => {
             setCreationInitialMode(mode as any);
