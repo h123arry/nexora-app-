@@ -330,8 +330,6 @@ export default function UniversalSearchModal({
   const directoryPeople = (serverResults?.people || []).filter(person => !indexedPersonIds.has(person.id));
   const directoryPages = (serverResults?.pages || []).filter(page => !indexedPageIds.has(page.id));
   const directoryCircles = (serverResults?.circles || []).filter(circle => !indexedCircleIds.has(circle.id));
-  const fallbackPeople = matchedUsers.filter(person => !indexedPersonIds.has(person.id) && !directoryPeople.some(item => item.id === person.id));
-  const fallbackPosts = matchedPosts.filter(post => !indexedPostIds.has(post.id));
   const recommendedPeople = users
     .filter(user => user.id !== currentUser.id && !user.isBanned && !user.isSuspended && !user.isSeedProfile)
     .sort((a, b) => {
@@ -345,16 +343,16 @@ export default function UniversalSearchModal({
   const hasAnyResults =
     (universalSearchResults !== null && (universalSearchResults.results.length > 0 || Boolean(universalSearchResults.nextCursor))) ||
     directoryPeople.length > 0 || directoryPages.length > 0 || directoryCircles.length > 0 ||
-    fallbackPeople.length > 0 || fallbackPosts.length > 0 || matchedChats.length > 0 ||
+    Boolean(serverResults?.nextCursor) || matchedChats.length > 0 ||
     matchedCommunities.length > 0 || matchedCircles.length > 0 || matchedSaved.length > 0 ||
     matchedAiChats.length > 0 || serverSearchLoading || universalSearchLoading ||
-    serverCursorLoading || universalCursorLoading || Boolean(serverSearchError) || Boolean(universalSearchError);
+    serverCursorLoading || universalCursorLoading;
 
   return (
-    <div ref={modalRef} id="universal-search-modal" role="dialog" aria-modal="true" aria-label="NEXORA universal search" className="fixed inset-0 z-100 bg-[#060412]/98 backdrop-blur-2xl flex flex-col overflow-hidden text-white animate-fade-in select-none">
+    <div ref={modalRef} id="universal-search-modal" role="dialog" aria-modal="true" aria-label="NEXORA universal search" className="fixed inset-0 z-100 bg-[#050914]/98 backdrop-blur-2xl flex flex-col overflow-hidden text-white animate-fade-in">
       
       {/* Top Header & Search Input Bar */}
-      <div className="shrink-0 border-b border-white/10 bg-[#0c091d]/90 px-4 sm:px-8 py-4 sm:py-5 flex flex-col gap-3">
+      <div className="shrink-0 border-b border-white/10 bg-[#070D19]/95 px-4 sm:px-8 py-4 sm:py-5">
         <div className="max-w-4xl mx-auto w-full flex items-center gap-4">
           <div className="relative flex-1 flex items-center">
             <Search className="absolute left-4 w-6 h-6 text-violet-400 stroke-[2]" />
@@ -476,7 +474,10 @@ export default function UniversalSearchModal({
                         else if (hit.kind === 'hashtag') onSelectTab('explore');
                         else if (hit.kind === 'live') onSelectTab('live');
                         else if (hit.kind === 'event' || hit.kind === 'page' || hit.kind === 'circle' || hit.kind === 'poll' || hit.kind === 'announcement' || hit.kind === 'service' || hit.kind === 'update') onSelectTab('communities');
-                        else onSelectTab('feed');
+                        else {
+                          onSelectTab('feed');
+                          window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId: hit.targetId } })), 100);
+                        }
                         handleSaveSearch(query);
                         onClose();
                       }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
@@ -536,36 +537,6 @@ export default function UniversalSearchModal({
                       <button key={circle.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('matrix'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
                         <img src={circle.bannerImage || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{circle.name}</span><span className="block truncate text-xs text-zinc-500">{circle.description}</span></span>
-                        <ChevronRight className="h-4 w-4 text-zinc-600" />
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {fallbackPeople.length > 0 && (
-                <section className="space-y-2">
-                  <h3 className="px-1 text-sm font-semibold text-white">People</h3>
-                  <div className="divide-y divide-white/5">
-                    {fallbackPeople.map(user => (
-                      <button key={user.id} type="button" onClick={() => { onViewProfile(user); handleSaveSearch(query); onClose(); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
-                        <img src={user.avatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
-                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{user.name}</span><span className="block truncate text-xs text-zinc-500">@{user.username}</span></span>
-                        <ChevronRight className="h-4 w-4 text-zinc-600" />
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {fallbackPosts.length > 0 && (
-                <section className="space-y-2">
-                  <h3 className="px-1 text-sm font-semibold text-white">Posts</h3>
-                  <div className="divide-y divide-white/5">
-                    {fallbackPosts.map(post => (
-                      <button key={post.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('feed'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
-                        <img src={post.avatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
-                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{post.name}</span><span className="block truncate text-xs text-zinc-500">{post.content}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
                       </button>
                     ))}
