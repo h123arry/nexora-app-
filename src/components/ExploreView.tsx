@@ -271,8 +271,10 @@ export default function ExploreView({
   const searchPeople = currentUserId && directoryResults
     ? directoryResults.people.filter(person => !indexedPersonIds.has(person.id))
     : filteredCreators;
-  const searchPages = directoryResults?.pages || [];
-  const searchCircles = directoryResults?.circles || [];
+  const indexedPageIds = new Set((universalResults?.results || []).filter(hit => hit.kind === 'page').map(hit => hit.targetId));
+  const indexedCircleIds = new Set((universalResults?.results || []).filter(hit => hit.kind === 'circle').map(hit => hit.targetId));
+  const searchPages = (directoryResults?.pages || []).filter(page => !indexedPageIds.has(page.id));
+  const searchCircles = (directoryResults?.circles || []).filter(circle => !indexedCircleIds.has(circle.id));
   const directoryEntryCount = searchPages.length + searchCircles.length;
   const serverHits = universalResults?.results || [];
   const filteredServerHits = serverHits.filter(hit => {
@@ -383,7 +385,7 @@ export default function ExploreView({
                     <h3 className="text-[10px] font-mono font-bold uppercase tracking-widest text-violet-300">Across NEXORA ({filteredServerHits.length})</h3>
                     <span className="text-[9px] font-mono uppercase text-zinc-500">Ranked · privacy-filtered</span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="divide-y divide-white/5">
                     {filteredServerHits.map(hit => (
                       <button key={hit.id} type="button" onClick={() => {
                         if (hit.kind === 'person') onViewProfile?.(hit.targetId);
@@ -393,7 +395,7 @@ export default function ExploreView({
                         else setActiveTab('communities');
                       }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
                         <div className="flex items-start gap-3">
-                          {hit.image ? <img src={hit.image} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-xl object-cover" referrerPolicy="no-referrer" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-xs font-bold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0,1).toUpperCase()}</span>}
+                          {hit.image ? <img src={hit.image} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-full object-cover" referrerPolicy="no-referrer" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-xs font-bold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0,1).toUpperCase()}</span>}
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">
                               <span className="truncate text-xs font-bold text-white">{hit.title}</span>
@@ -425,7 +427,7 @@ export default function ExploreView({
                     {searchPeople.map(user => (
                       <div
                         key={user.id}
-                        className="nx-soft-card p-3 hover:border-violet-400/30 flex items-center justify-between gap-3 transition-all group"
+                        className="flex items-center justify-between gap-3 py-3 transition-colors group"
                       >
                         <button
                           type="button"
@@ -555,7 +557,7 @@ export default function ExploreView({
                       <button key={'page-' + page.id} type="button" onClick={() => {
                         try { window.sessionStorage.setItem('nexora_community_search_handoff', debouncedSearch); } catch {}
                         setActiveTab('communities');
-                      }} className="nx-soft-card min-h-24 p-3 text-left hover:border-violet-400/30">
+                      }} className="w-full py-3 text-left transition-colors hover:bg-white/[0.025]">
                         <span className="block text-xs font-bold text-white">{page.name}</span>
                         <span className="block text-[10px] text-violet-300">@{page.username} · {page.category}</span>
                         <span className="mt-1 block text-[10px] leading-relaxed text-zinc-400">{page.description || 'NEXORA Page'}</span>
