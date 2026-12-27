@@ -3,7 +3,6 @@ import { Search, X, Users, Bookmark, Sparkles, ChevronRight } from 'lucide-react
 import { User, Post, Chat } from '../types';
 import { searchPublicDirectory, type PublicDirectoryResult } from '../services/firebase/directorySearchService';
 import { searchNexora, type NexoraSearchResult } from '../services/firebase/universalSearchService';
-import { saveRecentSearch } from '../services/firebase/searchHistoryService';
 import { trackClientObservation } from '../services/analyticsService';
 
 interface UniversalSearchModalProps {
@@ -197,12 +196,6 @@ export default function UniversalSearchModal({
 
   if (!isOpen) return null;
 
-  const handleSaveSearch = (searchKeyword: string) => {
-    const trimmed = searchKeyword.trim();
-    if (!trimmed) return;
-    void saveRecentSearch(currentUser.id, trimmed).catch(() => undefined);
-  };
-
   const trimmedQ = searchText(query);
 
   // 4. Communities
@@ -288,9 +281,6 @@ export default function UniversalSearchModal({
               aria-label="Search NEXORA"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSaveSearch(query);
-              }}
               placeholder="Search people, posts, videos, chats, Pages and more..."
               className="w-full bg-[#0B1424] border border-white/10 focus:border-violet-400/50 rounded-full pl-13 pr-12 py-3 text-sm sm:text-base text-white placeholder-zinc-500 outline-none transition-colors font-sans"
             />
