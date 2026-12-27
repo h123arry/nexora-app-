@@ -423,7 +423,7 @@ export default function ExploreView({
               {(searchFilterType === 'all' || searchFilterType === 'users') && searchPeople.length > 0 && (
                 <div className="space-y-3">
                   <h3 className="text-[10px] font-mono text-violet-400 uppercase tracking-wider font-bold">Users ({searchPeople.length})</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="divide-y divide-white/5">
                     {searchPeople.map(user => (
                       <div
                         key={user.id}
@@ -475,7 +475,7 @@ export default function ExploreView({
                   <h3 className="text-[10px] font-mono text-violet-400 uppercase tracking-wider font-bold">Posts & Discussions ({filteredPosts.length})</h3>
                   <div className="space-y-3">
                     {filteredPosts.map(post => (
-                      <div key={post.id} className="p-4 rounded-2xl nx-surface space-y-2.5 shadow-sm">
+                      <div key={post.id} className="py-3 border-b border-white/5 space-y-2">
                         <div className="flex items-center justify-between">
                           <button type="button" onClick={() => onViewProfile?.(post.userId || post.username)} aria-label={`View @${post.username}'s profile`} className="flex min-h-11 items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-2">
                             <img src={post.avatar} alt="" className="w-8 h-8 rounded-lg object-cover" />
@@ -517,9 +517,9 @@ export default function ExploreView({
               {(searchFilterType === 'all' || searchFilterType === 'videos') && filteredVideos.length > 0 && (
                 <div className="space-y-3">
                   <h3 className="text-[10px] font-mono text-violet-400 uppercase tracking-wider font-bold">Videos ({filteredVideos.length})</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="divide-y divide-white/5">
                     {filteredVideos.map(video => (
-                      <div key={video.id} className="p-3.5 rounded-2xl nx-surface space-y-2 flex items-center justify-between gap-3 shadow-sm">
+                      <div key={video.id} className="py-3 border-b border-white/5 space-y-2 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 overflow-hidden">
                           <div className="relative w-12 h-14 rounded-xl overflow-hidden bg-black shrink-0 border border-white/10">
                             {video.videoUrl ? (
@@ -552,7 +552,7 @@ export default function ExploreView({
               {(searchFilterType === 'all' || searchFilterType === 'communities') && directoryEntryCount > 0 && (
                 <div className="space-y-3">
                   <h3 className="text-[10px] font-mono text-violet-300 uppercase tracking-wider font-bold">Pages & Circles ({directoryEntryCount})</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="divide-y divide-white/5">
                     {searchPages.map(page => (
                       <button key={'page-' + page.id} type="button" onClick={() => {
                         try { window.sessionStorage.setItem('nexora_community_search_handoff', debouncedSearch); } catch {}
