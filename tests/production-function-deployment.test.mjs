@@ -17,6 +17,20 @@ test('production deployment includes critical live messaging, account lifecycle 
     'recordPublicVideoView',
     'recordPublicTextPostView',
     'getPostViewAnalytics',
+    'searchNexora',
+    'searchNexoraDirectory',
+    'backfillNexoraSearchIndex',
+    'indexPublicPostForSearch',
+    'indexPublicProfileForSearch',
+    'indexPageForSearch',
+    'indexCircleForSearch',
+    'indexLiveRoomForSearch',
+    'indexCirclePostForSearch',
+    'indexCirclePollForSearch',
+    'indexCircleAnnouncementForSearch',
+    'indexCircleEventForSearch',
+    'indexPageServiceForSearch',
+    'indexPageChannelUpdateForSearch',
   ]) assert.ok(allowlist.includes(`functions:${name}`), `missing production deployment for ${name}`);
 
   for (const source of [
@@ -32,6 +46,8 @@ test('production deployment includes critical live messaging, account lifecycle 
     'functions/src/videoWatchAnalyticsPolicy.ts',
     'functions/src/postViewAnalytics.ts',
     'functions/src/postViewAnalyticsPolicy.ts',
+    'functions/src/universalSearch.ts',
+    'functions/src/directorySearch.ts',
   ]) assert.ok(workflow.includes(`- '${source}'`), `missing production deployment trigger for ${source}`);
 
   for (const name of ['createGroupChat', 'processAccountLifecycleRequest', 'startDirectCall', 'getDirectCallToken']) {
