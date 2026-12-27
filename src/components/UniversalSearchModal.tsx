@@ -396,8 +396,8 @@ export default function UniversalSearchModal({
                           interestDNA: {}, skills: [],
                         });
                         else if (hit.kind === 'hashtag') {
-                          onSelectTag?.(hit.targetId);
                           onSelectTab('feed');
+                          onSelectTag?.(hit.targetId);
                         }
                         else if (hit.kind === 'live') {
                           onSelectTab('live');
