@@ -89,8 +89,11 @@ test('temporary navigation menu and report dialog support outside dismissal', as
 });
 
 
-test('profile grid keeps the Midnight Luxury identity and opens cleanly on touch', async () => {
-  const profile = await read('../src/components/ProfileView.tsx');
+test('profile grid keeps the Midnight Luxury identity and places engagement below clean media tiles', async () => {
+  const [profile, styles] = await Promise.all([
+    read('../src/components/ProfileView.tsx'),
+    read('../src/index.css'),
+  ]);
   const gridStart = profile.indexOf('interface MediaGridProps');
   const gridEnd = profile.indexOf('interface ProfileViewProps');
   assert.notEqual(gridStart, -1, 'profile media grid should exist');
@@ -98,12 +101,13 @@ test('profile grid keeps the Midnight Luxury identity and opens cleanly on touch
   const grid = profile.slice(gridStart, gridEnd);
 
   assert.ok(grid.includes('aspect-[3/4]'), 'keep the accepted portrait grid ratio');
-  assert.ok(grid.includes('from-[#17122D]') && grid.includes('to-[#05040D]'), 'voice tiles should use midnight surfaces');
+  assert.ok(grid.includes('from-[#101b2c]') && grid.includes('to-[#070d17]'), 'voice tiles should use Midnight Luxury surfaces');
   assert.ok(grid.includes('bg-[#080713]'), 'posts without loaded media should use the deep-midnight empty placeholder');
   assert.doesNotMatch(grid, /\{post\.content\}|\{post\.voiceTranscript/, 'captions and transcripts must never be rendered as profile-grid thumbnail fallbacks');
   assert.doesNotMatch(grid, /pink-|fuchsia-|rose-|bg-pink|to-pink/i, 'avoid childish pink and fuchsia grid treatments');
-  assert.ok(grid.includes('md:group-hover:opacity-100'), 'hover statistics should not stick over tapped mobile tiles');
-  assert.ok(grid.includes('pointer-events-none absolute inset-0'), 'the statistics overlay must not intercept tile taps');
+  assert.ok(grid.includes('<ProfileMediaStats post={post} />'), 'engagement metrics must render below the media tile');
+  assert.doesNotMatch(grid, /md:group-hover:opacity-100|Consistent Bottom overlays for video count/, 'engagement counts must not overlay the video or stick over tapped mobile tiles');
+  assert.match(styles, /\.nx-profile-media-stats/);
 });
 
 
