@@ -30,8 +30,8 @@ test('chat image and video uploads appear inline with progress and a cancel acti
   assert.match(inbox, /onProgress: progress => setLocalMessages/);
   assert.match(inbox, /onCancelUpload=\{cancelPendingAttachmentUpload\}/);
   assert.match(bubble, /uploadPreviewUrl/);
-  assert.match(bubble, /max-w-\\\[92%\\\]/);
-  assert.match(bubble, /max-w-\\\[min\\(82vw,480px\\)\\\]/);
+  assert.ok(bubble.includes('max-w-[92%]'));
+  assert.ok(bubble.includes('max-w-[min(82vw,480px)]'));
   assert.match(bubble, /uploadProgress/);
   assert.match(bubble, /Cancel upload/);
   assert.match(bubble, /onRetry\?\.\(message\)/);
@@ -49,8 +49,9 @@ test('voice notes use inline transfer progress and a waveform playback experienc
   assert.match(bubble, /Voice note waveform/);
   assert.match(bubble, /Voice note uploading/);
   assert.match(bubble, /Seek voice note/);
-  assert.match(bubble, /sendingRef\.current\) return/);
-  assert.match(bubble, /setRecordedBlob\(null\)/);
+  assert.match(recorder, /if \(sendingRef\.current\) return/);
+  assert.match(recorder, /setRecordedBlob\(null\)/);
+  assert.match(recorder, /catch \(error\) \{\s*setSendError/);
   assert.match(bubble, /toggleVoicePlayback/);
   assert.doesNotMatch(bubble, /rounded-xl border border-white\/10 bg-black\/25 p-2/);
 });
