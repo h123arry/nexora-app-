@@ -88,6 +88,6 @@ test('direct and group message receipts distinguish sent, delivered and read sta
   assert.match(bubble, /message\.status === 'read' \? 'text-violet-300'/);
   assert.match(bubble, /\{groupReadCount\}\/\{groupRecipientCount\} read/);
   assert.match(bubble, /groupDeliveredCount > groupReadCount/);
-  assert.match(inbox, /recipientReceipts \|\| \{\}\)\)\.filter\(receipt => receipt\.status === 'read'\)/);
-  assert.match(inbox, /recipientReceipts \|\| \{\}\)\)\.filter\(receipt => receipt\.status === 'delivered' \|\| receipt\.status === 'read'\)/);
+  assert.match(inbox, /recipientReceipts \|\| \{\}\)\.filter\(receipt => receipt\.status === 'read'\)/);
+  assert.match(inbox, /recipientReceipts \|\| \{\}\)\.filter\(receipt => receipt\.status === 'delivered' \|\| receipt\.status === 'read'\)/);
 });
