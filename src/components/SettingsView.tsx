@@ -390,7 +390,7 @@ export default function SettingsView({
   })).filter(group => group.sections.length > 0);
 
   return (
-    <div className="w-full max-w-none mx-0 px-0 pb-28 sm:pb-12 text-left">
+    <div className="nx-settings-shell w-full max-w-none mx-0 px-0 pb-28 sm:pb-12 text-left">
       <header className="mb-5 px-4 pt-2 sm:px-6">
         {activeSection === 'home' ? (
           <>
