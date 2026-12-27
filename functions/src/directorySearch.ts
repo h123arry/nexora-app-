@@ -18,6 +18,23 @@ function normalizeQuery(value: unknown): string {
   return normalized;
 }
 
+function hasActiveAccountRestriction(profile: Record<string, unknown>, status: Record<string, unknown>): boolean {
+  if (profile.isSeedProfile === true) return true;
+  const authoritative = Object.prototype.hasOwnProperty.call(status, 'banned')
+    || Object.prototype.hasOwnProperty.call(status, 'suspended');
+  if (!authoritative) return profile.isBanned === true || profile.isSuspended === true;
+  if (status.banned !== true && status.suspended !== true) return false;
+  const expiryValue = status.expiresAt;
+  let expiry = 0;
+  if (expiryValue && typeof expiryValue === 'object' && 'toDate' in expiryValue
+    && typeof (expiryValue as { toDate?: unknown }).toDate === 'function') {
+    expiry = (expiryValue as { toDate: () => Date }).toDate().getTime();
+  } else if (typeof expiryValue === 'string' || typeof expiryValue === 'number') {
+    expiry = new Date(expiryValue).getTime();
+  }
+  return !Number.isFinite(expiry) || expiry === 0 || expiry > Date.now();
+}
+
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(0, 200) : [];
 }
@@ -121,11 +138,13 @@ export async function searchPublicDirectory(
 
   const people = (await Promise.all(candidates.map(async candidate => {
     if (viewerBlocks.has(candidate.id)) return null;
-    const [settings, follow] = await Promise.all([
+    const [settings, follow, accountStatus] = await Promise.all([
       db.collection('users').doc(candidate.id).collection('settings').doc('preferences').get(),
       db.collection('follows').doc(viewerUid + '_' + candidate.id).get(),
+      db.collection('accountStatus').doc(candidate.id).get(),
     ]);
     const privacy = settings.data() || {};
+    if (hasActiveAccountRestriction(candidate.data(), accountStatus.data() || {})) return null;
     const candidateBlocks = [
       ...strings(privacy?.messaging?.blockedUserIds),
       ...strings(privacy?.privacy?.blockedUserIds),
