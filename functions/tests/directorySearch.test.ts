@@ -61,6 +61,8 @@ describe('server-backed directory search', () => {
     assert.ok(firstPage.nextCursor, 'Full query pages should provide a continuation cursor');
     const secondPage = await searchPublicDirectory(db, 'viewer', 'nexora', firstPage.nextCursor);
     assert.deepEqual(secondPage.people.map(item => item.id), ['public-person', 'visible-late']);
+    const handleSearch = await searchPublicDirectory(db, 'viewer', '@nexora_public');
+    assert.deepEqual(handleSearch.people.map(item => item.id), ['public-person']);
     assert.ok(![...firstPage.people, ...secondPage.people].some(item => ['private-account-person', 'blocks-viewer-person', 'status-restricted-person'].includes(item.id)));
     assert.equal(secondPage.pages.length, 1);
     assert.equal(secondPage.nextCursor, null);
