@@ -3047,3 +3047,171 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* NEXORA premium profile + discovery refinement.
+   Keep the home feed's established media treatment untouched. */
+.nx-profile-shell {
+  background: #050914 !important;
+  color: #f8fafc;
+}
+.nx-profile-shell .nx-profile-content {
+  background: #050914 !important;
+}
+.nx-profile-shell .nx-profile-stats {
+  max-width: 560px;
+  border-top: 1px solid rgba(148, 163, 184, .12);
+  border-bottom: 1px solid rgba(148, 163, 184, .12);
+  gap: 0 !important;
+}
+.nx-profile-shell .nx-profile-stats > button {
+  min-height: 52px;
+  background: transparent !important;
+}
+.nx-profile-shell .nx-profile-stats > button:hover {
+  background: rgba(148, 163, 184, .045) !important;
+}
+.nx-profile-shell .nx-profile-stats > button span:first-child {
+  letter-spacing: -.025em;
+}
+.nx-profile-shell .nx-profile-stats > div[aria-hidden="true"] {
+  background: rgba(148, 163, 184, .12) !important;
+}
+.nx-profile-shell .nx-profile-tabbar {
+  background: rgba(7, 13, 25, .94) !important;
+  border-color: rgba(148, 163, 184, .12) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .18) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(125%);
+  backdrop-filter: blur(20px) saturate(125%);
+}
+.nx-profile-shell .nx-profile-tabs-track > button {
+  min-width: 76px !important;
+  min-height: 42px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #91a0b5 !important;
+}
+.nx-profile-shell .nx-profile-tabs-track > button[aria-pressed="true"] {
+  color: #fff !important;
+  border-bottom: 2px solid #A855F7 !important;
+}
+.nx-profile-shell .nx-profile-tabs-track > button[aria-pressed="true"] svg {
+  color: #d8c6ff !important;
+}
+.nx-profile-shell .nx-profile-media-grid {
+  align-items: start;
+  gap: 2px !important;
+  background: #050914 !important;
+}
+.nx-profile-shell .nx-profile-media-grid > .nx-profile-media-item {
+  min-width: 0;
+  aspect-ratio: auto !important;
+  overflow: hidden;
+  border-radius: 2px !important;
+  background: #070d17;
+}
+.nx-profile-shell .nx-profile-media-item > button,
+.nx-profile-shell .nx-profile-media-item > div:first-child {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4 !important;
+  border-radius: 2px;
+}
+.nx-profile-shell .nx-profile-media-item > button {
+  background: #070d17 !important;
+}
+.nx-profile-shell .nx-profile-media-stats {
+  min-height: 31px;
+  border-top: 1px solid rgba(148, 163, 184, .085);
+  background: #070d17;
+}
+.nx-profile-shell .nx-profile-media-stats > div {
+  padding-top: 7px;
+  padding-bottom: 7px;
+  color: #aab6c7;
+}
+.nx-profile-shell .nx-profile-media-stats svg {
+  opacity: .9;
+}
+.nx-profile-shell .nx-profile-media-item audio {
+  min-width: 0;
+  max-width: 100%;
+  filter: saturate(.72);
+}
+.nx-profile-shell .nx-profile-cover {
+  background: #0b1424 !important;
+}
+.nx-profile-shell .nx-profile-identity {
+  color: #f8fafc;
+}
+.nx-profile-shell .nx-profile-identity p {
+  color: #aab6c7;
+}
+
+#explore-view-master-panel {
+  --nx-explore-border: rgba(148, 163, 184, .13);
+  color: #f8fafc;
+}
+#explore-view-master-panel .nx-page-header {
+  background: rgba(5, 9, 20, .94) !important;
+  border-color: var(--nx-explore-border) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .18);
+}
+#explore-view-master-panel .nx-field {
+  min-height: 48px;
+  border-color: var(--nx-explore-border);
+  background: #0b1424;
+  color: #f8fafc;
+  box-shadow: none;
+}
+#explore-view-master-panel .nx-field:focus {
+  border-color: rgba(168, 85, 247, .5);
+  background: #0b1424;
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, .09);
+}
+#explore-view-master-panel .nx-surface,
+#explore-view-master-panel .nx-discovery-card {
+  border-color: var(--nx-explore-border) !important;
+  background: #0b1424 !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .14);
+}
+#explore-view-master-panel .nx-eyebrow {
+  color: #9aa9bd;
+}
+#explore-view-master-panel button:hover {
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.nx-settings-shell {
+  color: #f8fafc;
+  background: #050914;
+}
+.nx-settings-shell .nx-surface,
+.nx-settings-shell [class*="rounded-2xl"][class*="border"] {
+  border-color: rgba(148, 163, 184, .13);
+}
+.nx-settings-shell input,
+.nx-settings-shell select,
+.nx-settings-shell textarea {
+  color: #f8fafc;
+}
+.nx-settings-shell input:focus,
+.nx-settings-shell select:focus,
+.nx-settings-shell textarea:focus {
+  border-color: rgba(168, 85, 247, .48);
+  outline-color: rgba(168, 85, 247, .3);
+}
+@media (max-width: 640px) {
+  .nx-profile-shell .nx-profile-media-grid {
+    gap: 2px !important;
+  }
+  .nx-profile-shell .nx-profile-media-stats {
+    min-height: 29px;
+  }
+  .nx-profile-shell .nx-profile-media-stats > div {
+    gap: 3px;
+    font-size: 9px;
+  }
+}
