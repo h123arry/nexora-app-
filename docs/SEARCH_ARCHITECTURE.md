@@ -83,7 +83,7 @@ The callable is restricted to users with an admin/founder/super-admin claim. Do 
 
 - Universal search accepts 2–80 characters and evaluates up to six query terms.
 - Directory search accepts 2–40 characters and matches username/display-name prefixes.
-- Universal search normalizes case, accents and punctuation; directory search normalizes case and Unicode compatibility forms.
+- Universal search normalizes case, accents and punctuation; directory search normalizes case and Unicode compatibility forms and accepts an optional leading `@` for username searches.
 - Results are paginated with opaque query-bound cursors.
 - Typo fallback is bounded and is not a general fuzzy-search engine.
 - Firestore is not a full-text search engine. If product requirements later demand language-aware stemming, broad fuzzy matching, typo correction across every term or very large-scale ranking, evaluate a dedicated search provider separately. Do not add one without an explicit product and infrastructure decision.
