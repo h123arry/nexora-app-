@@ -236,7 +236,8 @@ export default function ExploreView({
       (chat.groupCategory || '').toLocaleLowerCase().includes(debouncedSearch.trim().toLocaleLowerCase())
     )
   ).slice(0, 6);
-  const hasUniversalHits = Boolean(universalResults?.results.length);
+  const hasUniversalHits = Boolean(universalResults?.results.length || universalResults?.nextCursor);
+  const hasMoreSearchResults = Boolean(universalResults?.nextCursor || directoryResults?.nextCursor);
   const indexedPersonIds = new Set((universalResults?.results || []).filter(hit => hit.kind === 'person').map(hit => hit.targetId));
   const searchPeople = currentUserId && directoryResults
     ? directoryResults.people.filter(person => !indexedPersonIds.has(person.id))
@@ -324,25 +325,20 @@ export default function ExploreView({
           {universalError && <p role="alert" className="px-1 text-[10px] text-amber-300">{universalError}</p>}
           {directoryError && <p role="alert" className="px-1 text-[10px] text-amber-300">Live directory search is unavailable: {directoryError} Showing locally loaded results where possible.</p>}
 
-          {visibleResultCount === 0 && searchFilterType === 'communities' && directoryLoading ? (
-            <div role="status" className="p-8 rounded-3xl nx-surface text-center text-xs text-zinc-400">Searching public people, Pages and Circles…</div>
-          ) : visibleResultCount === 0 && searchFilterType === 'communities' ? (
-            <div className="p-6 rounded-3xl nx-surface text-center space-y-3 my-8">
-              <h3 className="text-sm font-bold text-white">{directoryError ? 'Directory search is unavailable' : 'No public Pages or Circles found'}</h3>
-              <p className="text-xs text-zinc-400 max-w-sm mx-auto font-sans">{directoryError || 'Try another search term, or open the Communities hub to browse available groups.'}</p>
-              <button type="button" onClick={() => setActiveTab('communities')} className="px-4 py-2 rounded-xl bg-violet-600/15 hover:bg-violet-600 border border-violet-400/30 text-violet-200 hover:text-white text-[10px] font-mono font-bold uppercase">Open Communities</button>
+          {visibleResultCount === 0 && (directoryLoading || universalLoading) ? (
+            <p role="status" className="py-8 text-center text-xs text-zinc-400">Searching NEXORA…</p>
+          ) : visibleResultCount === 0 && hasMoreSearchResults ? (
+            <div className="space-y-3 py-8 text-center">
+              <p className="text-xs text-zinc-400">More matching results are available.</p>
+              {universalResults?.nextCursor && <button type="button" onClick={() => void loadMoreUniversalResults()} disabled={universalLoadingMore} className="mx-2 text-xs font-semibold text-violet-300 hover:text-white disabled:opacity-50">{universalLoadingMore ? 'Loading…' : 'Load more NEXORA results'}</button>}
+              {directoryResults?.nextCursor && <button type="button" onClick={() => void loadMoreDirectoryResults()} disabled={directoryLoadingMore} className="mx-2 text-xs font-semibold text-violet-300 hover:text-white disabled:opacity-50">{directoryLoadingMore ? 'Loading…' : 'Load more people and communities'}</button>}
             </div>
           ) : visibleResultCount === 0 ? (
-            <div className="p-12 rounded-3xl nx-surface text-center space-y-3 my-8">
-              <div className="w-12 h-12 rounded-2xl bg-violet-600/20 border border-white/10 flex items-center justify-center mx-auto text-violet-400">
-                <Search className="w-6 h-6" />
-              </div>
-              <h3 className="text-sm font-bold text-white">No {searchFilterType === 'all' ? 'matches' : searchFilterType} found</h3>
-              <p className="text-xs text-zinc-400 max-w-sm mx-auto font-sans">
-                We couldn't find anything matching "{debouncedSearch}". Try a different keyword, hashtag, creator, or community.
-              </p>
-            </div>
-          ) : (
+            <div className="py-12 text-center space-y-2 my-8">
+              <Search className="mx-auto h-7 w-7 text-zinc-600" />
+              <h3 className="text-sm font-semibold text-white">No matches found</h3>
+              <p className="text-xs text-zinc-400 max-w-sm mx-auto font-sans">We couldn't find anything matching “{debouncedSearch}”. Try another name, username or keyword.</p>
+            </div>          ) : (
             <div className="space-y-8">
               {hasUniversalHits && (
                 <section aria-label="NEXORA-wide search results" className="space-y-3">
