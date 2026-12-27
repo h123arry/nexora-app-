@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [profile, styles] = await Promise.all([
+  readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
+]);
+
+test('profile media grid shows sparks, comments and views beneath each media tile', () => {
+  const stats = profile.slice(profile.indexOf('function ProfileMediaStats'), profile.indexOf('interface MediaGridProps'));
+  assert.match(stats, /label: 'Sparks'/);
+  assert.match(stats, /label: 'Comments'/);
+  assert.match(stats, /label: 'Views'/);
+  assert.match(profile, /<ProfileMediaStats post=\{post\} \/>/);
+});
+
+test('video tiles keep engagement counts outside the video frame', () => {
+  const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
+  assert.doesNotMatch(grid, /Consistent Bottom overlays for video count/);
+  assert.match(grid, /nx-profile-media-item/);
+  assert.match(styles, /\.nx-profile-media-item > button[\s\S]*?aspect-ratio: 3 \/ 4/);
+  assert.match(styles, /\.nx-profile-media-stats/);
+});
