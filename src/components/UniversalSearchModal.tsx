@@ -450,14 +450,14 @@ export default function UniversalSearchModal({
                   <h3 className="px-1 text-sm font-semibold text-white">Pages and Circles</h3>
                   <div className="divide-y divide-white/5">
                     {directoryPages.map(page => (
-                      <button key={page.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('communities'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                      <button key={page.id} type="button" onClick={() => { onClose(); onSelectTab('communities'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
                         <img src={page.avatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{page.name}</span><span className="block truncate text-xs text-zinc-500">@{page.username} · {page.category}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
                       </button>
                     ))}
                     {directoryCircles.map(circle => (
-                      <button key={circle.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('matrix'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                      <button key={circle.id} type="button" onClick={() => { onClose(); onSelectTab('matrix'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
                         <img src={circle.bannerImage || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{circle.name}</span><span className="block truncate text-xs text-zinc-500">{circle.description}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
@@ -492,7 +492,7 @@ export default function UniversalSearchModal({
                   <h3 className="px-1 text-sm font-semibold text-white">Communities</h3>
                   <div className="divide-y divide-white/5">
                     {matchedCommunities.map(item => (
-                      <button key={item.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('communities'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                      <button key={item.id} type="button" onClick={() => { onClose(); onSelectTab('communities'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
                         <span className="h-10 w-10 rounded-full bg-white/5 flex items-center justify-center text-violet-200"><Users className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{item.name}</span><span className="block truncate text-xs text-zinc-500">{item.description}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
@@ -507,7 +507,7 @@ export default function UniversalSearchModal({
                   <h3 className="px-1 text-sm font-semibold text-white">Circles</h3>
                   <div className="divide-y divide-white/5">
                     {matchedCircles.map(item => (
-                      <button key={item.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('matrix'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                      <button key={item.id} type="button" onClick={() => { onClose(); onSelectTab('matrix'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
                         <span className="h-10 w-10 rounded-full bg-white/5 flex items-center justify-center text-violet-200"><Users className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{item.name}</span><span className="block truncate text-xs text-zinc-500">{item.description}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
@@ -522,7 +522,7 @@ export default function UniversalSearchModal({
                   <h3 className="px-1 text-sm font-semibold text-white">Saved posts</h3>
                   <div className="divide-y divide-white/5">
                     {matchedSaved.map(post => (
-                      <button key={post.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('saved'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                      <button key={post.id} type="button" onClick={() => { onClose(); onSelectTab('saved'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
                         <span className="h-10 w-10 rounded-full bg-white/5 flex items-center justify-center text-violet-200"><Bookmark className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{post.name}</span><span className="block truncate text-xs text-zinc-500">{post.content}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
@@ -537,7 +537,7 @@ export default function UniversalSearchModal({
                   <h3 className="px-1 text-sm font-semibold text-white">VOH AI chats</h3>
                   <div className="divide-y divide-white/5">
                     {matchedAiChats.map(chat => (
-                      <button key={chat.id} type="button" onClick={() => { handleSaveSearch(query); onClose(); onSelectTab('ai'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                      <button key={chat.id} type="button" onClick={() => { onClose(); onSelectTab('ai'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
                         <span className="h-10 w-10 rounded-full bg-white/5 flex items-center justify-center text-violet-200"><Sparkles className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{chat.title || 'Untitled conversation'}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
