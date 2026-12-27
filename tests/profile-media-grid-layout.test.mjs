@@ -31,3 +31,10 @@ test('profile video tiles retain a saved poster when the video source cannot loa
   assert.match(grid, /video\.style\.display = 'none'/);
   assert.doesNotMatch(grid, /video\.removeAttribute\('poster'\)/);
 });
+
+
+test('profile grid thumbnails retry transient delivery failures before hiding media', () => {
+  const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
+  assert.match(grid, /onError=\{retryProfileMediaLoad\}/);
+  assert.match(profile, /function retryProfileMediaLoad\(/);
+});
