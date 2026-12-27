@@ -436,3 +436,18 @@ test('group photos use owner-owned R2 assets and only serve referenced group ava
   assert.match(server, /linkedGroupPhoto/);
   assert.match(server, /group\.get\('isGroup'\) === true/);
 });
+
+test('group details follows the phone back gesture and closes nested panels before exiting', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  const navigation = modal.slice(modal.indexOf("const marker = 'nexoraGroupDetails'"), modal.indexOf("useEffect(() => {\n    const handleEscape"));
+  assert.match(navigation, /window\.addEventListener\('popstate', handlePopState\)/);
+  assert.match(navigation, /current\.showActionsMenu\) setShowActionsMenu\(false\)/);
+  assert.match(navigation, /current\.showPhotoEditor\) setShowPhotoEditor\(false\)/);
+  assert.match(navigation, /current\.showQrCode\) setShowQrCode\(false\)/);
+  assert.match(navigation, /current\.showPermissions\) setShowPermissions\(false\)/);
+  assert.match(navigation, /current\.showAllMembers\) setShowAllMembers\(false\)/);
+  assert.match(navigation, /else \{ onCloseRef\.current\(\); return; \}/);
+  assert.match(navigation, /window\.history\.pushState/);
+  assert.match(modal, /aria-label="Back to group details"/);
+  assert.doesNotMatch(modal.slice(modal.indexOf('<header'), modal.indexOf('</header>')), /aria-label="Close group details"/);
+});

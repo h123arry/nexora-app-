@@ -55,7 +55,7 @@ test('new private voice messages omit the legacy audio URL field that rejects R2
 
 test('chat image and video attachments render without the old coloured media card frame', async () => {
   const bubble = await readFile(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
-  assert.match(bubble, /max-w-\[min\(72vw,420px\)\]/);
+  assert.match(bubble, /max-w-\[min\(82vw,480px\)\]/);
   assert.match(bubble, /block h-auto max-h-\[520px\] w-full object-contain/);
   assert.doesNotMatch(bubble, /max-w-\[320px\] overflow-hidden rounded-xl border border-white\/10 bg-black\/25/);
 });

@@ -427,6 +427,18 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
             <div className="absolute inset-0 w-full h-full z-0">
               {isVideo ? (
                 <div className="w-full h-full bg-slate-950 relative overflow-hidden">
+                  {thumbnail && (
+                    <img
+                      data-profile-video-poster-fallback
+                      src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(thumbnail))}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      aria-hidden="true"
+                      className="absolute inset-0 z-0 h-full w-full object-cover"
+                      onError={retryProfileMediaLoad}
+                    />
+                  )}
                   <div className="absolute inset-0 z-0 bg-gradient-to-tr from-violet-950/15 via-[#0a0521]/15 to-[#2c0b3d]/10 pointer-events-none" />
                   <video
                     src={videoSource ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(videoSource)) : undefined}
@@ -442,7 +454,6 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                       const video = event.currentTarget;
                       // A failed video or poster must never expose the browser's
                       // broken-media artwork in the profile grid.
-                      video.removeAttribute('poster');
                       video.style.display = 'none';
                     }}
                     onLoadedMetadata={(event) => {
@@ -466,12 +477,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   alt=""
                   aria-hidden="true"
                   referrerPolicy="no-referrer"
-                  onError={(event) => {
-                    const image = event.currentTarget;
-                    image.onerror = null;
-                    image.removeAttribute('src');
-                    image.style.display = 'none';
-                  }}
+                  onError={retryProfileMediaLoad}
                 />
                 </>
               ) : isVoice ? (

@@ -80,13 +80,6 @@ interface NexoraVideoPlayerProps {
   hideTopRightSoundControl?: boolean;
 }
 
-const formatPostViews = (views?: number) => {
-  const count = Number.isFinite(views) ? Math.max(0, Number(views)) : 0;
-  if (count >= 1000000) return (count / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
-  if (count >= 1000) return (count / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
-  return String(count);
-};
-
 export default function NexoraVideoPlayer({
   post,
   videoUrl,
@@ -108,11 +101,6 @@ export default function NexoraVideoPlayer({
   onViewSound,
   hideTopRightSoundControl = false
 }: NexoraVideoPlayerProps) {
-  const [displayedViews, setDisplayedViews] = useState(() => Math.max(0, Number(post.views) || 0));
-  useEffect(() => {
-    setDisplayedViews(Math.max(0, Number(post.views) || 0));
-  }, [post.id, post.views]);
-
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const videoImpressionRecordedRef = useRef(false);
@@ -722,7 +710,6 @@ export default function NexoraVideoPlayer({
           .then(payload => {
             if (viewSessionIdRef.current === requestViewSessionId) viewLoggedRef.current = true;
             if (Number.isSafeInteger(payload?.views) && (payload.views as number) >= 0) {
-              setDisplayedViews(payload.views as number);
               window.dispatchEvent(new CustomEvent('nexora-post-views-updated', {
                 detail: { postId: post.id, views: payload.views },
               }));
@@ -1547,84 +1534,7 @@ export default function NexoraVideoPlayer({
                </div>
              )}
 
-             {/* 3. RIGHT-SIDE ACTION RAIL */}
-             <div 
-               className="nx-video-action-rail absolute z-20 flex flex-col items-center gap-5 sm:gap-6"
-               style={{
-                 bottom: "calc(env(safe-area-inset-bottom, 0px) + 42px)",
-                 right: 'calc(env(safe-area-inset-right, 0px) + 14px)'
-               }}
-             >
-               {/* ❤️ Spark Button */}
-               <button 
-                 onClick={(e) => { e.stopPropagation(); onSpark(); playNexoraSound('social.spark'); }}
-                 disabled={isProcessing}
-                 className={`flex flex-col items-center gap-1 group/btn cursor-pointer font-sans text-center ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
-                 title="Spark"
-               >
-                 <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center bg-black/30 hover:bg-black/50 backdrop-blur-md border border-white/10 transition-all duration-300 active:scale-90 shadow-lg">
-                   <Zap className={`w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-300 group-hover/btn:scale-110 ${post.isLikedByUser ? 'fill-pink-500 text-pink-500' : 'text-white'}`} />
-                 </div>
-                 <span className="font-mono text-[11px] sm:text-xs font-bold text-white drop-shadow-md select-none">{post.likes}</span>
-               </button>
-
-               {/* 💬 Comment Button */}
-               <button
-                 type="button"
-                 disabled={Boolean(post.commentsDisabled)}
-                 onClick={(e) => { e.stopPropagation(); if (!post.commentsDisabled) onCommentToggle?.(); }}
-                 className="flex flex-col items-center gap-1 group/btn cursor-pointer font-sans text-center disabled:cursor-not-allowed disabled:opacity-45"
-                 title={post.commentsDisabled ? 'Comments are turned off for this post' : 'Comments'}
-                 aria-label={post.commentsDisabled ? 'Comments are turned off' : 'Open comments'}
-               >
-                 <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center bg-black/30 hover:bg-black/50 backdrop-blur-md border border-white/10 transition-all duration-300 active:scale-90 shadow-lg">
-                   <MessageSquare className="w-5 h-5 sm:w-6 sm:h-6 text-white transition-transform duration-300 group-hover/btn:scale-110" />
-                 </div>
-                 <span className="font-mono text-[11px] sm:text-xs font-bold text-white drop-shadow-md select-none">{post.comments?.length || 0}</span>
-               </button>
-
-               {/* ↗ Share Button */}
-               <button 
-                 onClick={(e) => { 
-                   e.stopPropagation(); 
-                   setShowShareSheet(true);
-                   recordRecommendationEvent('share', { tags: post.tags, creatorId: post.userId, creatorUsername: post.username });
-                 }}
-                 className="flex flex-col items-center gap-1 group/btn cursor-pointer font-sans text-center"
-                 title="Share"
-               >
-                 <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center bg-black/30 hover:bg-black/50 backdrop-blur-md border border-white/10 transition-all duration-300 active:scale-90 shadow-lg">
-                   <Send className="w-5 h-5 sm:w-6 sm:h-6 text-white transition-transform duration-300 group-hover/btn:scale-110" />
-                 </div>
-                 <span className="font-mono text-[11px] sm:text-xs font-bold text-white drop-shadow-md select-none">{post.shares || 0}</span>
-               </button>
-
-               {/* 🔖 Save Button */}
-               <button 
-                 onClick={(e) => { e.stopPropagation(); setShowSaveModal(true); }}
-                 className="flex flex-col items-center gap-1 group/btn cursor-pointer font-sans text-center"
-                 title="Save"
-               >
-                 <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center bg-black/30 hover:bg-black/50 backdrop-blur-md border border-white/10 transition-all duration-300 active:scale-90 shadow-lg">
-                   <Bookmark className={`w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-300 group-hover/btn:scale-110 ${savedCollectionForThis ? 'fill-yellow-400 text-yellow-400' : 'text-white'}`} />
-                 </div>
-                 <span className="font-mono text-[11px] sm:text-xs font-bold text-white drop-shadow-md select-none">{post.bookmarksCount || post.saves || 0}</span>
-               </button>
-
-               {/* ⚙️ More Options Button */}
-               <div className="relative flex flex-col items-center">
-                 <button 
-                   onClick={(e) => { 
-                     e.stopPropagation(); 
-                     setIsQuickActionsOpen(true);
-                   }}
-                   className="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center bg-black/30 hover:bg-black/50 backdrop-blur-md border border-white/10 transition-all duration-300 active:scale-90 shadow-lg"
-                   title="More options"
-                 >
-                   <MoreVertical className="w-5 h-5 text-white" />
-                 </button>
-               </div>
-             </div>
+             {/* Engagement actions are rendered in the shared horizontal feed row below the video. */}
 
              {/* 4. BOTTOM-LEFT INFORMATION OVERLAY */}
              <div 
@@ -1670,14 +1580,6 @@ export default function NexoraVideoPlayer({
                    </button>
                  )}
                </div>
-
-               {/* Creators can see the current view total on their own Reel. */}
-               {isOwnPost && (
-                 <div className="mb-0.5 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-white/90 backdrop-blur-md" aria-label={formatPostViews(displayedViews) + ' views'}>
-                   <Eye className="h-3.5 w-3.5 text-violet-200" />
-                   <span>{formatPostViews(displayedViews)}</span>
-                 </div>
-               )}
 
                {/* Search Suggestion if available */}
                {post.searchSuggestion && (

@@ -317,17 +317,19 @@ test('unimplemented hidden-chat PIN controls cannot collect or store a real secr
 });
 
 
-test('video player refreshes view totals from the authenticated Render API response', async () => {
-  const player = await read('../src/components/NexoraVideoPlayer.tsx');
-  assert.match(player, /const \[displayedViews, setDisplayedViews\] = useState/);
-  assert.match(player, /setDisplayedViews\(Math\.max\(0, Number\(post\.views\) \|\| 0\)\)/);
+test('video player publishes authenticated Render view totals for the feed row below media', async () => {
+  const [player, card] = await Promise.all([
+    read('../src/components/NexoraVideoPlayer.tsx'),
+    read('../src/components/FeedPostCard.tsx'),
+  ]);
   assert.match(player, /const authenticatedUser = auth\.currentUser/);
   assert.match(player, /fetch\(apiRequestUrl\('api\/social\/post-view'\)/);
   assert.match(player, /body: JSON\.stringify\(\{ postId: post\.id, kind: 'video', viewSessionId: requestViewSessionId \}\)/);
   assert.match(player, /return await response\.json\(\) as \{ counted\?: boolean; views\?: number \}/);
   assert.match(player, /Number\.isSafeInteger\(payload\?\.views\)/);
-  assert.match(player, /setDisplayedViews\(payload\.views as number\)/);
-  assert.match(player, /<span>\{formatPostViews\(displayedViews\)\}<\/span>/);
+  assert.match(player, /nexora-post-views-updated/);
+  assert.match(player, /detail: \{ postId: post\.id, views: payload\.views \}/);
+  assert.match(card, /nx-video-feed-actions[\s\S]*?\{\(post\.views \|\| 0\)\.toLocaleString\(\)\} views/);
 });
 
 

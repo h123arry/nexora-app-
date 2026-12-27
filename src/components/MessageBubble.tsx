@@ -272,7 +272,7 @@ export default function MessageBubble({
         onLongPress(message.id, e);
       }}
     >
-      <div className={`flex items-start gap-2 max-w-[85%] ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
+      <div className={`flex items-start gap-2 ${isFullBleedMedia ? 'max-w-[92%]' : 'max-w-[85%]'} ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
         
         {/* Avatar for incoming */}
         {!isMe && !isGrouped ? (
@@ -315,7 +315,7 @@ export default function MessageBubble({
           <div
             className={`relative text-xs leading-relaxed group/item ${
               isFullBleedMedia
-                ? 'max-w-[min(72vw,420px)] overflow-hidden rounded-xl bg-transparent p-0 shadow-none'
+                ? 'max-w-[min(82vw,480px)] overflow-hidden rounded-xl bg-transparent p-0 shadow-none'
                 : `rounded-2xl px-3.5 py-2.5 ${isMe
                     ? 'bg-gradient-to-r from-violet-600 via-[#8B5CF6] to-[#4B10F2] text-white rounded-tr-none'
                     : 'bg-[#0e0a29]/95 text-violet-100 border border-white/10 rounded-tl-none'} ${isLastInGroup ? (isMe ? 'rounded-br-sm' : 'rounded-bl-sm') : ''} shadow-lg`
@@ -394,7 +394,7 @@ export default function MessageBubble({
 
             {/* Media is placed in the message stream immediately. Upload controls stay on the media itself. */}
             {isUploadingAttachment ? (
-              <div className="relative mb-1 w-full min-w-[220px] max-w-[min(72vw,420px)] overflow-hidden bg-transparent">
+              <div className="relative mb-1 w-full min-w-[220px] max-w-[min(82vw,480px)] overflow-hidden bg-transparent">
                 {message.customMediaData?.uploadPreviewUrl && message.customMediaData?.uploadType === 'image' ? (
                   <img src={message.customMediaData.uploadPreviewUrl} alt={message.fileName || 'Photo being sent'} className="block max-h-[520px] w-full object-contain opacity-90" />
                 ) : message.customMediaData?.uploadPreviewUrl && message.customMediaData?.uploadType === 'video' ? (
@@ -504,7 +504,7 @@ export default function MessageBubble({
                 <span className="select-none text-7xl drop-shadow-[0_5px_12px_rgba(0,0,0,0.35)]">{message.customMediaData.emoji}</span>
               </div>
             ) : message.mediaStoragePath && message.mediaType ? (
-              <div ref={mediaPreviewRef} className="mb-1 block w-full min-w-[220px] max-w-[min(72vw,420px)] overflow-hidden bg-transparent">
+              <div ref={mediaPreviewRef} className="mb-1 block w-full min-w-[220px] max-w-[min(82vw,480px)] overflow-hidden bg-transparent">
                 {message.mediaType === 'image' ? (
                   privateMediaUrl
                     ? <a href={privateMediaUrl} target="_blank" rel="noreferrer"><img src={privateMediaUrl} alt={message.fileName || 'Shared image'} className="block h-auto max-h-[520px] w-full object-contain" loading="lazy" /></a>

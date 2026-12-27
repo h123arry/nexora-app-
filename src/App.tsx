@@ -2872,7 +2872,9 @@ export default function App() {
                       currentUser={getRichUser(viewedUser && viewedUser.id !== currentUser.id ? (globalUsersMap[viewedUser.id] || viewedUser) : currentUser)}
                       isLoggedIn={isLoggedIn}
                       posts={resolvedPosts}
-                      userSparks={!viewedUser || viewedUser.id === currentUser.id ? userSparks : []}
+                      // Spark state belongs to the signed-in viewer, not the profile owner.
+                      // Keep it available on visited profiles so grid-opened posts match the feed.
+                      userSparks={userSparks}
                       onUpdateProfile={handleUpdateProfile}
                       onLikePost={handleLikePost}
                       onAddComment={handleAddComment}

@@ -385,7 +385,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveDotsMenuPostId(activeDotsMenuPostId === post.id ? null : post.id)}
-                className="min-w-11 min-h-11 p-2 rounded-xl hover:bg-white/10 text-violet-400 transition-colors cursor-pointer"
+                className={`min-w-11 min-h-11 p-2 rounded-xl hover:bg-white/10 text-violet-400 transition-colors cursor-pointer ${post.videoUrl ? 'hidden' : ''}`}
                 title="Post Options"
                 aria-label={`Post options for ${post.name}`}
                 aria-haspopup="menu"
@@ -691,12 +691,6 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
             onReportPost={() => setReportingPost(post)}
             onViewProfile={(userId) => onViewProfile?.(userId)}
           />
-          {!isOwnPost && typeof post.views === 'number' && Number.isFinite(post.views) && post.views >= 0 && (
-            <div className="pointer-events-none absolute bottom-3 left-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
-              <Eye className="h-3.5 w-3.5 text-violet-200" />
-              <span>{post.views.toLocaleString()}</span>
-            </div>
-          )}
         </div>
       ) : (post.image || (post.images && post.images.length > 0)) && !post.opportunityType ? (
         <div className="nx-feed-media mb-0 w-full overflow-hidden bg-black">
@@ -720,6 +714,40 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
           />
         </div>
       ) : null}
+
+      {/* Video engagement lives below the media, matching NEXORA's horizontal post actions. */}
+      {post.videoUrl && (
+        <div className="nx-video-feed-actions mx-4 sm:mx-6 mt-2 mb-1 border-b border-white/[0.045] pb-2">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium text-white/45" aria-label={`${(post.views || 0).toLocaleString()} video views`}>
+            <Eye className="h-3.5 w-3.5" />
+            <span>{(post.views || 0).toLocaleString()} views</span>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-white">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+              <button type="button" onClick={() => onSpark(post.id)} aria-label={`${post.isLikedByUser ? 'Un-spark' : 'Spark'} video; ${post.likes} sparks`} aria-pressed={!!post.isLikedByUser} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200">
+                <Zap className={`h-[18px] w-[18px] ${post.isLikedByUser ? 'fill-violet-400 text-violet-300' : ''}`} /><span>{post.likes || 0}</span>
+              </button>
+              <button type="button" disabled={Boolean(post.commentsDisabled)} onClick={() => { if (!post.commentsDisabled) onCommentToggle(post.id); }} aria-label={`Comments; ${post.comments?.length || 0}`} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200 disabled:opacity-40">
+                <MessageCircle className="h-[18px] w-[18px]" /><span>{post.comments?.length || 0}</span>
+              </button>
+              <button type="button" onClick={() => { onSharePost?.(post.id); setIsShareSheetOpen(true); }} aria-label={`Share video; ${post.shares || 0} shares`} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200">
+                <Send className="h-[18px] w-[18px]" /><span>{post.shares || 0}</span>
+              </button>
+            </div>
+            <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+              <button type="button" disabled={!onRepostPost || isReposting} onClick={async () => { if (!onRepostPost || isReposting) return; setIsReposting(true); try { await onRepostPost(post.id); } finally { setIsReposting(false); } }} aria-label={`Repost video; ${post.shares || 0} reposts`} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200 disabled:opacity-50">
+                <Repeat className={`h-[18px] w-[18px] ${isReposting ? 'animate-spin' : ''}`} />
+              </button>
+              <button type="button" onClick={() => onSave(post.id)} aria-label={`Bookmark video; ${post.bookmarksCount || post.saves || 0} saves`} aria-pressed={!!post.isBookmarkedByUser} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200">
+                <Bookmark className={`h-[18px] w-[18px] ${post.isBookmarkedByUser ? 'fill-violet-400 text-violet-300' : ''}`} /><span>{post.bookmarksCount || post.saves || 0}</span>
+              </button>
+              <button type="button" onClick={() => setActiveDotsMenuPostId(activeDotsMenuPostId === post.id ? null : post.id)} aria-label="More video options" aria-haspopup="menu" aria-expanded={activeDotsMenuPostId === post.id} className="inline-flex h-10 w-8 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white">
+                <MoreHorizontal className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {post.isQuoteRepost && (
         <div className="mx-4 sm:mx-6 mb-2 rounded-2xl border border-violet-400/15 bg-violet-500/[0.045] p-3.5">

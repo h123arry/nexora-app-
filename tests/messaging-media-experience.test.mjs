@@ -30,6 +30,8 @@ test('chat image and video uploads appear inline with progress and a cancel acti
   assert.match(inbox, /onProgress: progress => setLocalMessages/);
   assert.match(inbox, /onCancelUpload=\{cancelPendingAttachmentUpload\}/);
   assert.match(bubble, /uploadPreviewUrl/);
+  assert.ok(bubble.includes('max-w-[92%]'));
+  assert.ok(bubble.includes('max-w-[min(82vw,480px)]'));
   assert.match(bubble, /uploadProgress/);
   assert.match(bubble, /Cancel upload/);
   assert.match(bubble, /onRetry\?\.\(message\)/);
@@ -47,6 +49,9 @@ test('voice notes use inline transfer progress and a waveform playback experienc
   assert.match(bubble, /Voice note waveform/);
   assert.match(bubble, /Voice note uploading/);
   assert.match(bubble, /Seek voice note/);
+  assert.match(recorder, /if \(sendingRef\.current\) return/);
+  assert.match(recorder, /setRecordedBlob\(null\)/);
+  assert.match(recorder, /catch \(error\) \{\s*setSendError/);
   assert.match(bubble, /toggleVoicePlayback/);
   assert.doesNotMatch(bubble, /rounded-xl border border-white\/10 bg-black\/25 p-2/);
 });
@@ -63,4 +68,26 @@ test('profile-grid video playback uses the same repeatable qualified-view path a
   assert.match(player, /viewSessionIdRef\.current = ''/);
   assert.match(server, /lastViewSessionId/);
   assert.match(server, /sameVideoSession/);
+});
+
+test('voice note remains available for retry until the message is confirmed sent', async () => {
+  const recorder = await read('src/components/VoiceRecorder.tsx');
+  const send = recorder.slice(recorder.indexOf('const sendRecordedAudio'), recorder.indexOf('const stopAndSend'));
+  assert.ok(send.indexOf('await onSendMessage(blob, duration)') < send.indexOf('setRecordedBlob(null)'));
+  assert.match(send, /catch \(error\) \{\s*setSendError/);
+  assert.match(recorder, /onClick=\{\(\) => void sendRecordedAudio\(recordedBlob, recordedDuration\)\}/);
+  assert.match(recorder, /\{isSending \? 'Sending' : sendError \? 'Retry' : 'Send'\}/);
+  assert.match(send, /if \(sendingRef\.current\) return/);
+});
+
+test('direct and group message receipts distinguish sent, delivered and read states', async () => {
+  const bubble = await read('src/components/MessageBubble.tsx');
+  const inbox = await read('src/components/NewInboxView.tsx');
+  assert.match(bubble, /message\.status === 'sending'/);
+  assert.match(bubble, /message\.status === 'sent'/);
+  assert.match(bubble, /message\.status === 'read' \? 'text-violet-300'/);
+  assert.match(bubble, /\{groupReadCount\}\/\{groupRecipientCount\} read/);
+  assert.match(bubble, /groupDeliveredCount > groupReadCount/);
+  assert.match(inbox, /recipientReceipts \|\| \{\}\)\.filter\(receipt => receipt\.status === 'read'\)/);
+  assert.match(inbox, /recipientReceipts \|\| \{\}\)\.filter\(receipt => receipt\.status === 'delivered' \|\| receipt\.status === 'read'\)/);
 });
