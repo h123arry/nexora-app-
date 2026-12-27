@@ -3112,15 +3112,19 @@ body {
   border-radius: 2px !important;
   background: #070d17;
 }
-.nx-profile-shell .nx-profile-media-item > button,
-.nx-profile-shell .nx-profile-media-item > div:first-child {
+.nx-profile-shell .nx-profile-media-item > button {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 4 !important;
   border-radius: 2px;
-}
-.nx-profile-shell .nx-profile-media-item > button {
   background: #070d17 !important;
+}
+.nx-profile-shell .nx-profile-media-item > div:first-child {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  aspect-ratio: 3 / 4 !important;
+  border-radius: 2px;
 }
 .nx-profile-shell .nx-profile-media-stats {
   min-height: 31px;
