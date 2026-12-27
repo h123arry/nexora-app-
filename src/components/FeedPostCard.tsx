@@ -691,12 +691,6 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
             onReportPost={() => setReportingPost(post)}
             onViewProfile={(userId) => onViewProfile?.(userId)}
           />
-          {!isOwnPost && typeof post.views === 'number' && Number.isFinite(post.views) && post.views >= 0 && (
-            <div className="pointer-events-none absolute bottom-3 left-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
-              <Eye className="h-3.5 w-3.5 text-violet-200" />
-              <span>{post.views.toLocaleString()}</span>
-            </div>
-          )}
         </div>
       ) : (post.image || (post.images && post.images.length > 0)) && !post.opportunityType ? (
         <div className="nx-feed-media mb-0 w-full overflow-hidden bg-black">
@@ -737,7 +731,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                 <MessageCircle className="h-[18px] w-[18px]" /><span>{post.comments?.length || 0}</span>
               </button>
               <button type="button" onClick={() => setIsShareSheetOpen(true)} aria-label="Share video" className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200">
-                <Send className="h-[18px] w-[18px]" /><span className="hidden xs:inline">Share</span>
+                <Send className="h-[18px] w-[18px]" /><span>Share</span>
               </button>
             </div>
             <div className="flex shrink-0 items-center gap-3 sm:gap-5">
