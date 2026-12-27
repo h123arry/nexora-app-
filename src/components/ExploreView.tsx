@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, Flame, ArrowRight, Play, X, UserPlus, Check, Trash2, Clock, Globe, Users, Radio } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { User, Post } from '../types';
+import { User, Post, Chat } from '../types';
 import { SettingsService } from '../services/firebase/settingsService';
 import { normalizeFeedPreferences } from '../services/discovery/feedPreferences';
 import { auth } from '../services/firebase/config';
@@ -12,14 +12,10 @@ import { getNexoraTrendingTopics, searchNexora, type NexoraSearchResult } from '
 import { getTranslations } from '../utils/translations';
 import { readUserScopedJson } from '../utils/userScopedStorage';
 
-function readExploreRecentSearches(userId: string): string[] {
-  if (!userId) return [];
-  try { const saved = localStorage.getItem('nexora_recent_searches_' + userId); const parsed = saved ? JSON.parse(saved) : []; return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string').slice(0, 8) : []; } catch { return []; }
-}
-
 interface ExploreViewProps {
   creators: User[];
   posts: Post[];
+  chats: Chat[];
   setSelectedTag: (tag: string | null) => void;
   setActiveTab: (tab: any) => void;
   onLikePost: (postId: string) => void;
@@ -35,6 +31,7 @@ interface ExploreViewProps {
 export default function ExploreView({
   creators,
   posts,
+  chats,
   setSelectedTag,
   setActiveTab,
   onLikePost,
@@ -74,8 +71,6 @@ export default function ExploreView({
     });
     return () => { cancelled = true; };
   }, [currentUserId]);
-  const [recentSearches, setRecentSearches] = useState<string[]>(() => readExploreRecentSearches(currentUserId));
-  useEffect(() => { setRecentSearches(readExploreRecentSearches(currentUserId)); }, [currentUserId]);
 
   const [directoryResults, setDirectoryResults] = useState<PublicDirectoryResult | null>(null);
   const [directoryLoading, setDirectoryLoading] = useState(false);
@@ -192,39 +187,6 @@ export default function ExploreView({
     return () => clearTimeout(timer);
   }, [localSearch]);
 
-  // Save search to recent searches when submitted or selected
-  const addRecentSearch = (term: string) => {
-    if (!currentUserId || !term.trim()) return;
-    const trimmed = term.trim();
-    setRecentSearches(prev => {
-      const updated = [trimmed, ...prev.filter(item => item !== trimmed)].slice(0, 8);
-      try {
-        localStorage.setItem('nexora_recent_searches_' + currentUserId, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-  };
-
-  const removeRecentSearch = (term: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!currentUserId) return;
-    setRecentSearches(prev => {
-      const updated = prev.filter(item => item !== term);
-      try {
-        localStorage.setItem('nexora_recent_searches_' + currentUserId, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-  };
-
-  const clearAllRecentSearches = () => {
-    setRecentSearches([]);
-    if (!currentUserId) return;
-    try {
-      localStorage.removeItem('nexora_recent_searches_' + currentUserId);
-    } catch {}
-  };
-
   // Recent topic momentum is based on real loaded posts from multiple creators.
   const localTrendingTags = useMemo(() => rankTrendingTopics(posts, { windowHours: 168, minPosts: 2, limit: 6 })
     .map(topic => [`#${topic.tag}`, topic.postCount] as [string, number]), [posts]);
@@ -238,6 +200,7 @@ export default function ExploreView({
     interests: interestDNA,
     limit: 12,
   }).map(item => item.creator), [creators, followingIds, blockedCreatorIds, mutedCreatorIds, interestDNA]);
+  const recentChats = chats.filter(chat => chat.requestStatus !== 'pending' && chat.requestStatus !== 'declined' && chat.requestStatus !== 'blocked').slice(0, 8);
 
   // Use the same quality, freshness, interest and safety ranking as the main feed,
   // then diversify creators so Explore introduces people beyond the accounts you own.
@@ -266,6 +229,13 @@ export default function ExploreView({
   }, [posts, debouncedSearch, universalResults]);
 
   const hasActiveSearch = debouncedSearch.trim().length > 0;
+  const matchedChats = chats.filter(chat =>
+    chat.requestStatus !== 'blocked' && (
+      (chat.partnerName || '').toLocaleLowerCase().includes(debouncedSearch.trim().toLocaleLowerCase()) ||
+      (chat.lastMessage || '').toLocaleLowerCase().includes(debouncedSearch.trim().toLocaleLowerCase()) ||
+      (chat.groupCategory || '').toLocaleLowerCase().includes(debouncedSearch.trim().toLocaleLowerCase())
+    )
+  ).slice(0, 6);
   const hasUniversalHits = Boolean(universalResults?.results.length);
   const indexedPersonIds = new Set((universalResults?.results || []).filter(hit => hit.kind === 'person').map(hit => hit.targetId));
   const searchPeople = currentUserId && directoryResults
@@ -289,7 +259,7 @@ export default function ExploreView({
     if (searchFilterType === 'hashtags') return hit.kind === 'hashtag';
     return false;
   });
-  const visibleResultCount = filteredServerHits.length + searchPeople.length + (hasUniversalHits ? 0 : filteredPosts.length + filteredVideos.length) + directoryEntryCount;
+  const visibleResultCount = filteredServerHits.length + searchPeople.length + matchedChats.length + (hasUniversalHits ? 0 : filteredPosts.length + filteredVideos.length) + directoryEntryCount;
 
   const openFeedPost = (postId: string) => {
     if (!postId) return;
@@ -312,16 +282,11 @@ export default function ExploreView({
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-violet-400" />
             <input
               type="text"
-              placeholder="Search people, posts, videos and topics"
+              placeholder="Search people, posts, videos, chats, Pages and more"
               aria-label="Search people, posts, videos, hashtags and communities"
               autoComplete="off"
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && localSearch.trim()) {
-                  addRecentSearch(localSearch.trim());
-                }
-              }}
               className="nx-field w-full pl-11 pr-10 text-sm font-sans"
             />
             {localSearch && (
@@ -419,6 +384,27 @@ export default function ExploreView({
                 </section>
               )}
               
+              {matchedChats.length > 0 && (
+                <section className="space-y-3">
+                  <h3 className="text-[10px] font-mono text-violet-400 uppercase tracking-wider font-bold">Chats ({matchedChats.length})</h3>
+                  <div className="divide-y divide-white/5">
+                    {matchedChats.map(chat => (
+                      <button key={chat.id} type="button" onClick={() => {
+                        setActiveTab('inbox');
+                        window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: chat.id } })), 500);
+                      }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
+                        <img src={chat.partnerAvatar || ''} alt="" className="h-10 w-10 shrink-0 rounded-full bg-white/5 object-cover" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-white">{chat.partnerName || 'NEXORA member'}</span>
+                          <span className="mt-0.5 block truncate text-xs text-zinc-500">{chat.lastMessage || chat.groupCategory || 'Conversation'}</span>
+                        </span>
+                        <span className="text-xs text-zinc-600">Open</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {/* Users Section */}
               {(searchFilterType === 'all' || searchFilterType === 'users') && searchPeople.length > 0 && (
                 <div className="space-y-3">
@@ -433,7 +419,6 @@ export default function ExploreView({
                           type="button"
                           aria-label={`View ${user.name}'s profile`}
                           onClick={() => {
-                            addRecentSearch(user.username);
                             onViewProfile?.(user.id);
                           }}
                           className="min-w-0 flex flex-1 items-center gap-3 overflow-hidden rounded-lg text-left focus-visible:outline-2 focus-visible:outline-violet-300"
@@ -605,23 +590,25 @@ export default function ExploreView({
       ) : (
         /* SEARCH HOME: recent searches and suggested people only */
         <div className="space-y-8 text-left">
-          {recentSearches.length > 0 && (
-            <section aria-labelledby="recent-searches-heading" className="space-y-3">
+          {recentChats.length > 0 && (
+            <section aria-labelledby="explore-recent-chats-heading" className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <h3 id="recent-searches-heading" className="text-sm font-semibold text-white">Recent searches</h3>
-                <button type="button" onClick={clearAllRecentSearches} className="text-xs text-zinc-500 hover:text-zinc-300">Clear</button>
+                <h3 id="explore-recent-chats-heading" className="text-sm font-semibold text-white">Recent chats</h3>
+                <button type="button" onClick={() => setActiveTab('inbox')} className="text-xs text-zinc-500 hover:text-zinc-300">See all</button>
               </div>
               <div className="divide-y divide-white/5">
-                {recentSearches.map(term => (
-                  <div key={term} className="flex items-center gap-3 py-2.5">
-                    <Clock className="h-4 w-4 shrink-0 text-zinc-500" />
-                    <button type="button" onClick={() => { setLocalSearch(term); addRecentSearch(term); }} className="min-h-10 min-w-0 flex-1 truncate text-left text-sm text-zinc-200">
-                      {term}
-                    </button>
-                    <button type="button" aria-label={`Remove ${term} from recent searches`} onClick={(event) => removeRecentSearch(term, event)} className="flex h-9 w-9 items-center justify-center text-zinc-500 hover:text-white">
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
+                {recentChats.map(chat => (
+                  <button key={chat.id} type="button" onClick={() => {
+                    setActiveTab('inbox');
+                    window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: chat.id } })), 500);
+                  }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
+                    <img src={chat.partnerAvatar || ''} alt="" className="h-11 w-11 shrink-0 rounded-full bg-white/5 object-cover" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-white">{chat.partnerName || 'NEXORA member'}</span>
+                      <span className="mt-0.5 block truncate text-xs text-zinc-500">{chat.lastMessage || (chat.isGroup ? 'Group conversation' : 'Start a conversation')}</span>
+                    </span>
+                    {chat.unreadCount > 0 && <span className="min-w-5 rounded-full bg-violet-600 px-1.5 py-0.5 text-center text-[10px] font-semibold text-white">{chat.unreadCount > 99 ? '99+' : chat.unreadCount}</span>}
+                  </button>
                 ))}
               </div>
             </section>
