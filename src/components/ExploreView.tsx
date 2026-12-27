@@ -15,7 +15,7 @@ import { readUserScopedJson } from '../utils/userScopedStorage';
 interface ExploreViewProps {
   creators: User[];
   posts: Post[];
-  chats: Chat[];
+  chats?: Chat[];
   setSelectedTag: (tag: string | null) => void;
   setActiveTab: (tab: any) => void;
   onLikePost: (postId: string) => void;
@@ -31,7 +31,7 @@ interface ExploreViewProps {
 export default function ExploreView({
   creators,
   posts,
-  chats,
+  chats = [],
   setSelectedTag,
   setActiveTab,
   onLikePost,
@@ -338,7 +338,8 @@ export default function ExploreView({
               <Search className="mx-auto h-7 w-7 text-zinc-600" />
               <h3 className="text-sm font-semibold text-white">No matches found</h3>
               <p className="text-xs text-zinc-400 max-w-sm mx-auto font-sans">We couldn't find anything matching “{debouncedSearch}”. Try another name, username or keyword.</p>
-            </div>          ) : (
+            </div>
+          ) : (
             <div className="space-y-8">
               {hasUniversalHits && (
                 <section aria-label="NEXORA-wide search results" className="space-y-3">
