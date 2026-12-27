@@ -69,3 +69,13 @@ test('profile-grid video playback uses the same repeatable qualified-view path a
   assert.match(server, /lastViewSessionId/);
   assert.match(server, /sameVideoSession/);
 });
+
+test('voice note remains available for retry until the message is confirmed sent', async () => {
+  const recorder = await read('src/components/VoiceRecorder.tsx');
+  const send = recorder.slice(recorder.indexOf('const sendRecordedAudio'), recorder.indexOf('const stopAndSend'));
+  assert.ok(send.indexOf('await onSendMessage(blob, duration)') < send.indexOf('setRecordedBlob(null)'));
+  assert.match(send, /catch \(error\) \{\s*setSendError/);
+  assert.match(recorder, /onClick=\{\(\) => void sendRecordedAudio\(recordedBlob, recordedDuration\)\}/);
+  assert.match(recorder, /\{isSending \? 'Sending' : sendError \? 'Retry' : 'Send'\}/);
+  assert.match(send, /if \(sendingRef\.current\) return/);
+});
