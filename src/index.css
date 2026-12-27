@@ -3265,3 +3265,142 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* NEXORA interface finish: consistent premium surfaces, readable controls,
+   and deliberate mobile spacing across profile, discovery, and settings. */
+.nx-profile-shell .nx-profile-media-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-self: start;
+}
+.nx-profile-shell .nx-profile-media-item > button,
+.nx-profile-shell .nx-profile-media-item > div:first-child {
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+.nx-profile-shell .nx-profile-media-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  min-width: 0;
+  border-top: 1px solid rgba(148, 163, 184, .1);
+  background: #070d19;
+}
+.nx-profile-shell .nx-profile-media-stats > div {
+  min-width: 0;
+  white-space: nowrap;
+}
+.nx-profile-shell .nx-profile-media-stats > div + div {
+  border-left: 1px solid rgba(148, 163, 184, .08);
+}
+.nx-profile-shell .nx-profile-media-item:focus-within {
+  outline: 2px solid rgba(168, 85, 247, .72);
+  outline-offset: -2px;
+}
+
+#explore-view-master-panel.nx-explore-shell {
+  width: 100%;
+  max-width: 1080px;
+  padding-bottom: max(6rem, calc(5rem + env(safe-area-inset-bottom, 0px)));
+}
+#explore-view-master-panel .nx-page-header {
+  z-index: 30;
+  -webkit-backdrop-filter: blur(22px) saturate(125%);
+  backdrop-filter: blur(22px) saturate(125%);
+}
+#explore-view-master-panel .nx-page-header h1,
+#explore-view-master-panel .nx-page-header h2 {
+  letter-spacing: -.035em;
+}
+#explore-view-master-panel .nx-field {
+  min-height: 50px;
+  border-radius: 13px;
+  padding-block: 12px;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+#explore-view-master-panel .nx-field::placeholder {
+  color: #718096;
+}
+#explore-view-master-panel section {
+  min-width: 0;
+}
+#explore-view-master-panel section > div:first-child {
+  align-items: center;
+}
+#explore-view-master-panel .divide-y > button {
+  min-height: 62px;
+  border-radius: 9px;
+}
+#explore-view-master-panel button:focus-visible,
+.nx-settings-shell button:focus-visible,
+.nx-profile-shell button:focus-visible {
+  outline: 2px solid rgba(168, 85, 247, .78);
+  outline-offset: 3px;
+}
+#explore-view-master-panel .nx-discovery-card {
+  overflow: hidden;
+  border-radius: 14px;
+}
+#explore-view-master-panel img {
+  background: #0b1424;
+}
+
+.nx-settings-shell {
+  min-height: 100%;
+  padding-bottom: max(7rem, calc(6rem + env(safe-area-inset-bottom, 0px)));
+}
+.nx-settings-shell input,
+.nx-settings-shell select,
+.nx-settings-shell textarea {
+  min-height: 42px;
+  border-radius: 10px;
+}
+.nx-settings-shell button.group {
+  -webkit-tap-highlight-color: transparent;
+}
+.nx-settings-shell .group.flex.w-full.items-center {
+  min-height: 58px;
+}
+.nx-settings-shell [role="switch"],
+.nx-settings-shell input[type="checkbox"] {
+  flex-shrink: 0;
+}
+.nx-settings-shell :is(input, select, textarea):focus-visible {
+  outline: 2px solid rgba(168, 85, 247, .48);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  #explore-view-master-panel.nx-explore-shell {
+    padding-inline: 12px;
+  }
+  #explore-view-master-panel .nx-page-header {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+  #explore-view-master-panel .divide-y > button {
+    min-height: 58px;
+    padding-inline: 7px;
+  }
+  .nx-profile-shell .nx-profile-media-stats > div {
+    gap: 2px;
+    padding-inline: 1px;
+    font-size: clamp(8px, 2.3vw, 10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #explore-view-master-panel *,
+  #explore-view-master-panel *::before,
+  #explore-view-master-panel *::after,
+  .nx-settings-shell *,
+  .nx-settings-shell *::before,
+  .nx-settings-shell *::after,
+  .nx-profile-shell .nx-profile-media-item * {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
