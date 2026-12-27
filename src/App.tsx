@@ -2811,6 +2811,7 @@ export default function App() {
                     <ExploreView
                       creators={Object.values(globalUsersMap) as User[]}
                       posts={resolvedPosts}
+                      chats={resolvedChats}
                       setSelectedTag={setSelectedTag}
                       setActiveTab={(t) => navigateTo(t as typeof activeTab)}
                       onLikePost={handleLikePost}
