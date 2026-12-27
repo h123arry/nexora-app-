@@ -267,7 +267,10 @@ export default function ExploreView({
 
   const hasActiveSearch = debouncedSearch.trim().length > 0;
   const hasUniversalHits = Boolean(universalResults?.results.length);
-  const searchPeople = hasUniversalHits ? [] : currentUserId && directoryResults ? directoryResults.people : filteredCreators;
+  const indexedPersonIds = new Set((universalResults?.results || []).filter(hit => hit.kind === 'person').map(hit => hit.targetId));
+  const searchPeople = currentUserId && directoryResults
+    ? directoryResults.people.filter(person => !indexedPersonIds.has(person.id))
+    : filteredCreators;
   const searchPages = hasUniversalHits ? [] : directoryResults?.pages || [];
   const searchCircles = hasUniversalHits ? [] : directoryResults?.circles || [];
   const directoryEntryCount = searchPages.length + searchCircles.length;
@@ -284,13 +287,7 @@ export default function ExploreView({
     if (searchFilterType === 'hashtags') return hit.kind === 'hashtag';
     return false;
   });
-  const visibleResultCount = hasUniversalHits
-    ? filteredServerHits.length
-    : searchFilterType === 'users' ? searchPeople.length
-      : searchFilterType === 'posts' ? filteredPosts.length
-        : searchFilterType === 'videos' ? filteredVideos.length
-          : searchFilterType === 'communities' ? directoryEntryCount
-            : searchPeople.length + filteredPosts.length + filteredVideos.length + directoryEntryCount;
+  const visibleResultCount = filteredServerHits.length + searchPeople.length + (hasUniversalHits ? 0 : filteredPosts.length + filteredVideos.length) + directoryEntryCount;
 
   const openFeedPost = (postId: string) => {
     if (!postId) return;
@@ -306,7 +303,7 @@ export default function ExploreView({
       <div className="nx-page-header sticky top-0 z-30 pb-3 pt-3 px-3 sm:px-0 space-y-3 border-b">
         <div className="flex items-baseline gap-2 px-1">
           <span className="text-lg sm:text-xl font-extrabold tracking-tight nx-gradient-text leading-none">NEXORA</span>
-          <span className="nx-eyebrow">Explore</span>
+          <span className="nx-eyebrow">Search</span>
         </div>
         <div className="flex items-center gap-3">
           <div className="relative flex-1">
@@ -338,34 +335,7 @@ export default function ExploreView({
           </div>
         </div>
 
-        {/* Quick Filter Tabs */}
-        <div role="group" aria-label="Filter discovery results" className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {[
-            { id: 'all', label: copy.filterAll },
-            { id: 'users', label: copy.filterUsers },
-            { id: 'posts', label: copy.filterPosts },
-            { id: 'videos', label: copy.filterVideos },
-            { id: 'communities', label: copy.filterCommunities },
-            { id: 'live', label: 'Live' },
-            { id: 'events', label: 'Events' },
-            { id: 'services', label: 'Services' },
-            { id: 'hashtags', label: 'Hashtags' }
-          ].map(f => (
-            <button
-              type="button"
-              key={f.id}
-              aria-pressed={searchFilterType === f.id}
-              onClick={() => setSearchFilterType(f.id as any)}
-                className={`nx-explore-filter px-4 py-1.5 rounded-xl text-xs font-mono font-bold uppercase transition-all shrink-0 cursor-pointer border ${
-                  searchFilterType === f.id
-                  ? 'bg-violet-600/20 text-violet-100 border-violet-300/40 shadow-[inset_0_0_0_1px_rgba(182,155,255,0.08)]'
-                  : 'bg-transparent text-zinc-400 hover:text-white border-[#1b2940]'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+
       </div>
 
       {/* Recent Searches (shown when search is empty) */}
@@ -462,9 +432,9 @@ export default function ExploreView({
                         else if (hit.kind === 'post' || hit.kind === 'video') openFeedPost(hit.targetId);
                         else if (hit.kind === 'live') setActiveTab('live');
                         else setActiveTab('communities');
-                      }} className="nx-soft-card min-h-24 p-3 text-left transition-colors hover:border-violet-400/40">
+                      }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
                         <div className="flex items-start gap-3">
-                          {hit.image ? <img src={hit.image} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-xl object-cover" referrerPolicy="no-referrer" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-xs font-bold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0,1).toUpperCase()}</span>}
+                          {hit.image ? <img src={hit.image} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-xl object-cover" referrerPolicy="no-referrer" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-xs font-bold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0,1).toUpperCase()}</span>}
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">
                               <span className="truncate text-xs font-bold text-white">{hit.title}</span>
@@ -507,7 +477,7 @@ export default function ExploreView({
                           }}
                           className="min-w-0 flex flex-1 items-center gap-3 overflow-hidden rounded-lg text-left focus-visible:outline-2 focus-visible:outline-violet-300"
                         >
-                          <img src={user.avatar} alt="" loading="lazy" decoding="async" className="w-12 h-12 rounded-xl object-cover ring-2 ring-violet-500/30 group-hover:scale-105 transition-transform" />
+                          <img src={user.avatar} alt="" loading="lazy" decoding="async" className="w-11 h-11 rounded-full object-cover bg-white/5" />
                           <div className="overflow-hidden">
                             <div className="flex items-center gap-1.5">
                               <h4 className="text-xs font-bold text-white truncate">{user.name}</h4>
@@ -672,150 +642,58 @@ export default function ExploreView({
           )}
         </div>
       ) : (
-        /* DEFAULT DISCOVERY LANDING */
-        <div className="space-y-7">
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-zinc-400 mr-1">Browse</span>
-            <button
-              type="button"
-              onClick={() => setActiveTab('communities')}
-              className="group inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.035] px-4 py-2 text-left transition-colors hover:border-violet-300/30 hover:bg-violet-500/10"
-            >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-200"><Users className="h-5 w-5" aria-hidden="true" /></span>
-              <span className="text-xs font-semibold text-white">Communities</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('pulse')}
-              className="group inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.035] px-4 py-2 text-left transition-colors hover:border-violet-300/30 hover:bg-violet-500/10"
-            >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-200"><Radio className="h-4 w-4" aria-hidden="true" /></span>
-              <span className="text-xs font-semibold text-white">Trending</span>
-            </button>
-            <button type="button" onClick={onOpenVohAi} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-violet-400/25 bg-violet-500/10 px-4 py-2 text-xs font-semibold text-violet-200 transition-colors hover:bg-violet-500/20">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-500/15">✦</span>
-              Ask VOH AI
-            </button>
-          </div>
-
-          {/* Trending topics: locally observed post topics, not network-wide aggregation */}
-          <div className="nx-surface rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm text-left">
-            <div className="flex items-center justify-between border-b border-white/5 pb-3">
-              <h3 className="text-sm font-sans font-semibold text-white flex items-center gap-2">
-                <Flame className="w-4 h-4 text-violet-300" /> Trending topics
-              </h3>
-              <button 
-                onClick={() => setShowAllPulse(!showAllPulse)} 
-                className="text-[11px] font-mono font-bold text-violet-300 hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
-              >
-                {showAllPulse ? 'Show less' : 'View more'} →
-              </button>
-            </div>
-            <div className="grid grid-cols-1 gap-4">
-              <div className="space-y-2">
-                <span className="text-xs font-sans text-zinc-400 block">Popular this week</span>
-                {trendingTags.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-white/10 p-4 text-xs leading-relaxed text-zinc-500">No trending hashtags yet. Start the next conversation from your feed.</div>
-                ) : trendingTags.slice(0, showAllPulse ? 6 : 4).map(([tag, count]) => (
-                  <button
-                    key={tag}
-                    onClick={() => {
-                      const clean = tag.startsWith('#') ? tag.slice(1) : tag;
-                      setLocalSearch(clean);
-                      addRecentSearch(tag);
-                    }}
-                    className="w-full text-left p-2.5 rounded-xl bg-white/5 hover:bg-violet-600/15 border border-white/5 text-xs text-zinc-200 font-medium transition-all flex items-center justify-between cursor-pointer"
-                  >
-                    <span className="font-mono text-violet-300">{tag}</span>
-                    <span className="text-[10px] font-mono text-zinc-500">{count} posts</span>
-                  </button>
+        /* SEARCH HOME: recent searches and suggested people only */
+        <div className="space-y-8 text-left">
+          {recentSearches.length > 0 && (
+            <section aria-labelledby="recent-searches-heading" className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <h3 id="recent-searches-heading" className="text-sm font-semibold text-white">Recent searches</h3>
+                <button type="button" onClick={clearAllRecentSearches} className="text-xs text-zinc-500 hover:text-zinc-300">Clear</button>
+              </div>
+              <div className="divide-y divide-white/5">
+                {recentSearches.map(term => (
+                  <div key={term} className="flex items-center gap-3 py-2.5">
+                    <Clock className="h-4 w-4 shrink-0 text-zinc-500" />
+                    <button type="button" onClick={() => { setLocalSearch(term); addRecentSearch(term); }} className="min-h-10 min-w-0 flex-1 truncate text-left text-sm text-zinc-200">
+                      {term}
+                    </button>
+                    <button type="button" aria-label={`Remove ${term} from recent searches`} onClick={(event) => removeRecentSearch(term, event)} className="flex h-9 w-9 items-center justify-center text-zinc-500 hover:text-white">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
                 ))}
               </div>
-            </div>
-          </div>
+            </section>
+          )}
 
-          {/* Suggested Accounts (Real Creators from DB) */}
-          <div className="space-y-3 text-left">
+          <section aria-labelledby="suggested-people-heading" className="space-y-3">
             <div className="flex items-center justify-between px-1">
-              <h3 className="text-sm font-sans font-semibold text-white">People you may like</h3>
+              <h3 id="suggested-people-heading" className="text-sm font-semibold text-white">People you may know</h3>
             </div>
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none">
-              {suggestedCreators.length === 0 ? (
-                <div className="nx-surface rounded-2xl p-5 text-xs text-zinc-500">People you may like will appear here.</div>
-              ) : suggestedCreators.map(user => (
-                <div
-                  key={user.id}
-                  onClick={() => onViewProfile?.(user.id)}
-                  className="w-[150px] shrink-0 p-4 nx-surface hover:border-white/10 rounded-2xl flex flex-col items-center text-center gap-2.5 cursor-pointer transition-all group shadow-sm"
-                >
-                  <img src={user.avatar} alt={user.name} className="w-12 h-12 rounded-xl object-cover ring-2 ring-violet-500/30 group-hover:scale-105 transition-all" />
-                  <div className="w-full overflow-hidden">
-                    <div className="flex items-center justify-center gap-1">
-                      <h4 className="text-xs font-bold text-white truncate">{user.name}</h4>
-                      {user.isVerified && <PurpleVerifiedBadge />}
-                    </div>
-                    <span className="text-[9px] font-mono text-violet-400 truncate block">@{user.username}</span>
-                    {Object.keys(interestDNA).some(tag => (user.interestDNA || {})[tag] > 0) && <span className="text-[9px] text-zinc-500">You have things in common</span>}
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleFollow?.(user.id);
-                    }}
-                    className={`w-full py-1.5 rounded-xl text-[10px] font-mono font-bold uppercase transition-all cursor-pointer ${
-                      followingIds.includes(user.id)
-                        ? 'bg-white/10 text-zinc-300 hover:bg-white/20'
-                        : 'bg-violet-600 text-white hover:bg-violet-500 shadow-[0_0_10px_rgba(139,92,246,0.3)]'
-                    }`}
-                  >
-                    {followingIds.includes(user.id) ? 'Following' : 'Follow'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Recommended posts: a visual, varied grid that opens into the main feed. */}
-          <section className="space-y-3 text-left" aria-labelledby="explore-posts-heading">
-            <div className="flex items-center justify-between px-1">
-              <div>
-                <h3 id="explore-posts-heading" className="text-sm font-semibold text-white">Posts you might like</h3>
-                <p className="mt-0.5 text-xs text-zinc-400">A mix of new ideas, people and videos</p>
-              </div>
-              <button type="button" onClick={() => setActiveTab('feed')} className="text-xs font-semibold text-violet-300 hover:text-white">See feed</button>
-            </div>
-            {discoveryPosts.length === 0 ? (
-              <div className="nx-surface rounded-2xl p-6 text-center">
-                <p className="text-sm font-medium text-white">Your discovery feed is getting ready</p>
-                <p className="mt-1 text-xs text-zinc-400">New public posts will appear here as people share them.</p>
-              </div>
+            {suggestedCreators.length === 0 ? (
+              <p className="py-3 text-sm text-zinc-500">People will appear here as your network grows.</p>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
-                {discoveryPosts.map(post => (
-                  <button key={post.id} type="button" onClick={() => openFeedPost(post.id)} aria-label={`Open post by @${post.username}`}
-                    className="group relative aspect-[4/5] min-w-0 overflow-hidden rounded-xl bg-[#0B1424] text-left focus-visible:outline-2 focus-visible:outline-violet-300">
-                    {post.image ? (
-                      <img src={post.image} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" />
-                    ) : post.videoUrl ? (
-                      <video src={post.videoUrl} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#24134e] to-[#080d1a] p-3">
-                        <p className="line-clamp-6 text-sm font-medium leading-relaxed text-white">{post.content}</p>
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/5 to-transparent" />
-                    {post.videoUrl && <span className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-white"><Play className="h-3.5 w-3.5 fill-current" /></span>}
-                    <div className="absolute inset-x-0 bottom-0 p-2.5">
-                      <span className="block truncate text-[11px] font-semibold text-white">@{post.username}</span>
-                      <span className="mt-0.5 block line-clamp-2 text-[10px] leading-snug text-white/80">{post.content}</span>
-                    </div>
-                  </button>
+              <div className="divide-y divide-white/5">
+                {suggestedCreators.slice(0, 12).map(user => (
+                  <div key={user.id} className="flex items-center gap-3 py-3">
+                    <button type="button" onClick={() => onViewProfile?.(user.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                      <img src={user.avatar} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-full object-cover bg-white/5" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-semibold text-white">{user.name}</span>
+                          {user.isVerified && <PurpleVerifiedBadge />}
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-zinc-500">@{user.username}</span>
+                      </span>
+                    </button>
+                    <button type="button" onClick={() => onToggleFollow?.(user.id)} className={`min-h-9 rounded-full px-4 text-xs font-semibold transition-colors ${followingIds.includes(user.id) ? 'text-zinc-400 bg-white/5' : 'text-white bg-violet-600 hover:bg-violet-500'}`}>
+                      {followingIds.includes(user.id) ? 'Following' : 'Follow'}
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
           </section>
-
         </div>
       )}
 
