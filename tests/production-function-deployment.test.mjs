@@ -7,6 +7,9 @@ test('production deployment includes critical live messaging, account lifecycle 
   const allowlist = workflow.slice(workflow.indexOf('--only functions:') + 7).split('--config firebase.json')[0].replaceAll('\\' + String.fromCharCode(10), '').replaceAll(String.fromCharCode(10), ' ').trim();
   assert.ok(allowlist.startsWith('functions:'), 'production workflow must declare an explicit Firebase deployment allowlist');
   assert.ok(workflow.includes('--project=nexora-prod-voiceharrison'), 'production Functions deployment must pin the Firebase project ID explicitly');
+  const firebaseRc = JSON.parse(await readFile(new URL('../.firebaserc', import.meta.url), 'utf8'));
+  assert.equal(firebaseRc.projects?.production, 'nexora-prod-voiceharrison', 'production alias must resolve to the pinned production project');
+  assert.ok(workflow.includes('firebase-tools@15.33.0 use production'), 'Functions deployment must select the production alias before discovery');
   for (const name of [
     'createGroupChat',
     'processAccountLifecycleRequest',
