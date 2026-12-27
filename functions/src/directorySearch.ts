@@ -165,7 +165,8 @@ export async function searchPublicDirectory(
   }))).filter((item): item is NonNullable<typeof item> => item !== null);
 
   const pages = [...new Map([...pagesByUsername, ...pagesByName, ...pagesByTitle].map(doc => [doc.id, doc])).values()]
-    .filter(item => item.get('status') !== 'suspended')
+    .filter(item => item.get('isPrivate') !== true && item.get('privacy') !== 'private'
+      && !['private', 'suspended', 'deleted', 'draft'].includes(String(item.get('status') || '').toLowerCase()))
     .map(item => ({
       id: item.id, username: String(item.get('username') || ''),
       name: String(item.get('name') || 'NEXORA Page'),
@@ -175,7 +176,9 @@ export async function searchPublicDirectory(
     }));
 
   const circles = [...new Map([...circlesByName, ...circlesByTitle].map(doc => [doc.id, doc])).values()]
-    .filter(item => item.get('type') === 'public' && !strings(item.get('bannedUsers')).includes(viewerUid))
+    .filter(item => item.get('type') === 'public' && item.get('isPrivate') !== true
+      && !['suspended', 'deleted'].includes(String(item.get('status') || '').toLowerCase())
+      && !strings(item.get('bannedUsers')).includes(viewerUid))
     .map(item => ({
       id: item.id, name: String(item.get('name') || 'Circle'),
       description: String(item.get('description') || '').slice(0, 240),
