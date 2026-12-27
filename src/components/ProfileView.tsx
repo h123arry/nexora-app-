@@ -436,7 +436,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                       decoding="async"
                       aria-hidden="true"
                       className="absolute inset-0 z-0 h-full w-full object-cover"
-                      onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                      onError={retryProfileMediaLoad}
                     />
                   )}
                   <div className="absolute inset-0 z-0 bg-gradient-to-tr from-violet-950/15 via-[#0a0521]/15 to-[#2c0b3d]/10 pointer-events-none" />
@@ -477,12 +477,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   alt=""
                   aria-hidden="true"
                   referrerPolicy="no-referrer"
-                  onError={(event) => {
-                    const image = event.currentTarget;
-                    image.onerror = null;
-                    image.removeAttribute('src');
-                    image.style.display = 'none';
-                  }}
+                  onError={retryProfileMediaLoad}
                 />
                 </>
               ) : isVoice ? (
