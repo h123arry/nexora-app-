@@ -9,12 +9,16 @@ const db = getFirestore(app);
 
 before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Directory search tests require the Firestore Emulator.');
-  await Promise.all(['viewer', 'public-person', 'private-person', 'blocked-person'].map(id => db.doc('users/' + id).delete().catch(() => undefined)));
+  await Promise.all(['viewer', 'public-person', 'private-person', 'blocked-person', 'private-account-person', 'blocks-viewer-person'].map(id => db.doc('users/' + id).delete().catch(() => undefined)));
   await db.doc('users/viewer').set({ id: 'viewer', username: 'viewer' });
   await db.doc('users/public-person').set({ id: 'public-person', username: 'nexora_public', name: 'Public Person' });
   await db.doc('users/private-person').set({ id: 'private-person', username: 'nexora_private', name: 'Private Person' });
   await db.doc('users/blocked-person').set({ id: 'blocked-person', username: 'nexora_blocked', name: 'Blocked Person' });
+  await db.doc('users/private-account-person').set({ id: 'private-account-person', username: 'nexora_private_account', name: 'Private Account Person' });
+  await db.doc('users/blocks-viewer-person').set({ id: 'blocks-viewer-person', username: 'nexora_blocks_viewer', name: 'Blocks Viewer Person' });
   await db.doc('users/private-person/settings/preferences').set({ privacy: { isPrivate: true } });
+  await db.doc('users/private-account-person/settings/preferences').set({ privacy: { isPrivateAccount: true } });
+  await db.doc('users/blocks-viewer-person/settings/preferences').set({ feed: { blockedCreatorIds: ['viewer'] } });
   await db.doc('users/blocked-person/settings/preferences').set({ privacy: { blockedUserIds: ['viewer'] } });
   // A block-heavy prefix must not crowd eligible accounts out of the result cap.
   for (let index = 0; index < 8; index += 1) {
@@ -32,7 +36,7 @@ before(async () => {
 });
 
 after(async () => {
-  for (const path of ['users/viewer','users/public-person','users/private-person','users/blocked-person','users/visible-late','pages/nexora-business','communities/nexora-circle']) await db.doc(path).delete().catch(() => undefined);
+  for (const path of ['users/viewer','users/public-person','users/private-person','users/blocked-person','users/private-account-person','users/blocks-viewer-person','users/visible-late','pages/nexora-business','communities/nexora-circle']) await db.doc(path).delete().catch(() => undefined);
   for (let index = 0; index < 8; index += 1) await db.doc('pages/nexora-business-' + index).delete().catch(() => undefined);
   for (let index = 0; index < 8; index += 1) {
     const id = 'blocked-prefix-' + index;
@@ -50,6 +54,7 @@ describe('server-backed directory search', () => {
     assert.ok(firstPage.nextCursor, 'Full query pages should provide a continuation cursor');
     const secondPage = await searchPublicDirectory(db, 'viewer', 'nexora', firstPage.nextCursor);
     assert.deepEqual(secondPage.people.map(item => item.id), ['public-person', 'visible-late']);
+    assert.ok(![...firstPage.people, ...secondPage.people].some(item => item.id === 'private-account-person' || item.id === 'blocks-viewer-person'));
     assert.equal(secondPage.pages.length, 1);
     assert.equal(secondPage.nextCursor, null);
   });
