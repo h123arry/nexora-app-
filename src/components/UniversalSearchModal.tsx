@@ -15,6 +15,7 @@ interface UniversalSearchModalProps {
   users: User[];
   chats: Chat[];
   onSelectTab: (tab: string) => void;
+  onSelectTag?: (tag: string | null) => void;
   onOpenCreatePost: (mode?: string) => void;
   onViewProfile: (user: User) => void;
 }
@@ -30,6 +31,7 @@ export default function UniversalSearchModal({
   users,
   chats,
   onSelectTab,
+  onSelectTag,
   onOpenCreatePost,
   onViewProfile,
 }: UniversalSearchModalProps) {
@@ -393,7 +395,10 @@ export default function UniversalSearchModal({
                           reputationPoints: 0, reputationBreakdown: { contributions: 0, helpfulness: 0, missionsCompleted: 0, skillsVerified: 0 },
                           interestDNA: {}, skills: [],
                         });
-                        else if (hit.kind === 'hashtag') onSelectTab('explore');
+                        else if (hit.kind === 'hashtag') {
+                          onSelectTag?.(hit.targetId);
+                          onSelectTab('feed');
+                        }
                         else if (hit.kind === 'live') {
                           onSelectTab('live');
                           window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-live', { detail: { sessionId: hit.targetId } })), 650);
