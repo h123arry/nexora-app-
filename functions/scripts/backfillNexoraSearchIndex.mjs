@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { FieldPath, getFirestore } from 'firebase-admin/firestore';
 import { syncUniversalSearchRecord } from '../lib/universalSearch.js';
@@ -75,7 +76,10 @@ async function syncDocument(source, document) {
           : (data.videoUrl || data.mediaType === 'video' || data.type === 'video') ? 'video' : 'post';
   if (source === 'posts') {
     const staleKind = kind === 'video' ? 'post' : 'video';
-    await syncUniversalSearchRecord(db, staleKind, document.id, document.ref.path, null);
+    const staleId = staleKind + '_' + createHash('sha256').update(document.ref.path).digest('hex');
+    const staleRef = db.collection('searchIndex').doc(staleId);
+    const staleSnapshot = await staleRef.get();
+    if (staleSnapshot.exists) await staleRef.delete();
   }
   await syncUniversalSearchRecord(db, kind, document.id, document.ref.path, data);
   return true;
