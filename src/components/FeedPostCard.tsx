@@ -730,16 +730,16 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
               <button type="button" disabled={Boolean(post.commentsDisabled)} onClick={() => { if (!post.commentsDisabled) onCommentToggle(post.id); }} aria-label={`Comments; ${post.comments?.length || 0}`} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200 disabled:opacity-40">
                 <MessageCircle className="h-[18px] w-[18px]" /><span>{post.comments?.length || 0}</span>
               </button>
-              <button type="button" onClick={() => setIsShareSheetOpen(true)} aria-label="Share video" className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200">
-                <Send className="h-[18px] w-[18px]" /><span>Share</span>
+              <button type="button" onClick={() => { onSharePost?.(post.id); setIsShareSheetOpen(true); }} aria-label={`Share video; ${post.shares || 0} shares`} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200">
+                <Send className="h-[18px] w-[18px]" /><span>{post.shares || 0}</span>
               </button>
             </div>
             <div className="flex shrink-0 items-center gap-3 sm:gap-5">
               <button type="button" disabled={!onRepostPost || isReposting} onClick={async () => { if (!onRepostPost || isReposting) return; setIsReposting(true); try { await onRepostPost(post.id); } finally { setIsReposting(false); } }} aria-label={`Repost video; ${post.shares || 0} reposts`} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200 disabled:opacity-50">
                 <Repeat className={`h-[18px] w-[18px] ${isReposting ? 'animate-spin' : ''}`} /><span>{post.shares || 0}</span>
               </button>
-              <button type="button" onClick={() => onSave(post.id)} aria-label={`Bookmark video; ${post.bookmarksCount || 0} saves`} aria-pressed={!!post.isBookmarkedByUser} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200">
-                <Bookmark className={`h-[18px] w-[18px] ${post.isBookmarkedByUser ? 'fill-violet-400 text-violet-300' : ''}`} /><span>{post.bookmarksCount || 0}</span>
+              <button type="button" onClick={() => onSave(post.id)} aria-label={`Bookmark video; ${post.bookmarksCount || post.saves || 0} saves`} aria-pressed={!!post.isBookmarkedByUser} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200">
+                <Bookmark className={`h-[18px] w-[18px] ${post.isBookmarkedByUser ? 'fill-violet-400 text-violet-300' : ''}`} /><span>{post.bookmarksCount || post.saves || 0}</span>
               </button>
               <button type="button" onClick={() => setActiveDotsMenuPostId(activeDotsMenuPostId === post.id ? null : post.id)} aria-label="More video options" aria-haspopup="menu" aria-expanded={activeDotsMenuPostId === post.id} className="inline-flex h-10 w-8 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white">
                 <MoreHorizontal className="h-5 w-5" />
