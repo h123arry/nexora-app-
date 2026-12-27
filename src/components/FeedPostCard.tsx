@@ -736,7 +736,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
             </div>
             <div className="flex shrink-0 items-center gap-3 sm:gap-5">
               <button type="button" disabled={!onRepostPost || isReposting} onClick={async () => { if (!onRepostPost || isReposting) return; setIsReposting(true); try { await onRepostPost(post.id); } finally { setIsReposting(false); } }} aria-label={`Repost video; ${post.shares || 0} reposts`} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200 disabled:opacity-50">
-                <Repeat className={`h-[18px] w-[18px] ${isReposting ? 'animate-spin' : ''}`} /><span>{post.shares || 0}</span>
+                <Repeat className={`h-[18px] w-[18px] ${isReposting ? 'animate-spin' : ''}`} />
               </button>
               <button type="button" onClick={() => onSave(post.id)} aria-label={`Bookmark video; ${post.bookmarksCount || post.saves || 0} saves`} aria-pressed={!!post.isBookmarkedByUser} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200">
                 <Bookmark className={`h-[18px] w-[18px] ${post.isBookmarkedByUser ? 'fill-violet-400 text-violet-300' : ''}`} /><span>{post.bookmarksCount || post.saves || 0}</span>
