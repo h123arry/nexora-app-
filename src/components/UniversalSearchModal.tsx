@@ -58,8 +58,9 @@ export default function UniversalSearchModal({
     let active = true;
     setServerResults(null);
     setServerCursorLoading(false);
+    setServerSearchLoading(true);
+    setServerSearchError('');
     const timer = window.setTimeout(async () => {
-      setServerSearchLoading(true); setServerSearchError('');
       trackClientObservation({ eventType: 'search_started', properties: { surface: 'universal_directory' } });
       try {
         const result = await searchPublicDirectory(term);
@@ -91,8 +92,8 @@ export default function UniversalSearchModal({
     if (!isOpen || term.length < 2) { setUniversalSearchResults(null); setUniversalSearchLoading(false); setUniversalSearchError(''); return; }
     let active = true;
     setUniversalSearchResults(null); setUniversalSearchError('');
+    setUniversalSearchLoading(true);
     const timer = window.setTimeout(async () => {
-      setUniversalSearchLoading(true);
       try { const result = await searchNexora(term); if (active) setUniversalSearchResults(result); }
       catch (error) { if (active) setUniversalSearchError(error instanceof Error ? error.message : 'NEXORA-wide search is temporarily unavailable.'); }
       finally { if (active) setUniversalSearchLoading(false); }
