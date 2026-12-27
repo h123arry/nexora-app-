@@ -268,7 +268,7 @@ export default function ExploreView({
   };
 
   return (
-    <div id="explore-view-master-panel" className="nx-page-shell space-y-5 pb-12 max-w-5xl mx-auto px-4 sm:px-6">
+    <div id="explore-view-master-panel" className="nx-page-shell nx-explore-shell space-y-5 pb-12 max-w-5xl mx-auto px-4 sm:px-6">
       
       {/* Search Header & Input */}
       <div className="nx-page-header sticky top-0 z-30 pb-3 pt-3 px-3 sm:px-0 space-y-3 border-b">
