@@ -2,7 +2,7 @@
 
 ## Historical index backfill
 
-<badge>Complete</badge>
+**Status: Complete**
 
 - Firebase project: `nexora-prod-voiceharrison`
 - Firestore database: `default`
