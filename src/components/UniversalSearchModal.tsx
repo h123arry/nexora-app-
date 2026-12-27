@@ -398,7 +398,7 @@ export default function UniversalSearchModal({
                         else if (hit.kind === 'event' || hit.kind === 'page' || hit.kind === 'circle' || hit.kind === 'poll' || hit.kind === 'announcement' || hit.kind === 'service' || hit.kind === 'update') onSelectTab('communities');
                         else {
                           onSelectTab('feed');
-                          window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId: hit.targetId } })), 100);
+                          window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', { detail: { postId: hit.targetId } })), 650);
                         }
                         handleSaveSearch(query);
                         onClose();
