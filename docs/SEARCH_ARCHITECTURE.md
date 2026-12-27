@@ -79,6 +79,8 @@ For a complete historical index:
 
 The callable is restricted to users with an admin/founder/super-admin claim. Do not attempt to bypass that check or run the backfill with a normal user account.
 
+Production backfill completion and the remaining Functions/web release gates are recorded in [the 2026-12-27 production status report](./releases/nexora-search-backfill-2026-12-27.md). The index being populated does not mean the Search callables or write triggers are deployed.
+
 ## Query behavior and known limits
 
 - Universal search accepts 2–80 characters and evaluates up to six query terms.
