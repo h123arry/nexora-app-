@@ -567,7 +567,7 @@ export default function ExploreView({
                       <button key={'circle-' + circle.id} type="button" onClick={() => {
                         try { window.sessionStorage.setItem('nexora_community_search_handoff', debouncedSearch); } catch {}
                         setActiveTab('communities');
-                      }} className="nx-soft-card min-h-24 p-3 text-left hover:border-violet-400/30">
+                      }} className="w-full py-3 text-left transition-colors hover:bg-white/[0.025]">
                         <span className="block text-xs font-bold text-white">{circle.name}</span>
                         <span className="block text-[10px] text-violet-300">Public Circle</span>
                         <span className="mt-1 block text-[10px] leading-relaxed text-zinc-400">{circle.description || 'Explore this public Circle'}</span>
