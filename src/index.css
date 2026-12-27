@@ -3219,3 +3219,49 @@ body {
     font-size: 9px;
   }
 }
+
+
+/* Quiet, tactile interaction states for discovery and settings lists. */
+#explore-view-master-panel section {
+  scroll-margin-top: 112px;
+}
+#explore-view-master-panel .divide-y > button,
+#explore-view-master-panel .divide-y > div {
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+#explore-view-master-panel .divide-y > button {
+  border-radius: 10px;
+  padding-inline: 10px;
+}
+#explore-view-master-panel .divide-y > button:hover {
+  background: rgba(148, 163, 184, .055) !important;
+}
+#explore-view-master-panel .divide-y > button:active {
+  background: rgba(148, 163, 184, .085) !important;
+}
+#explore-view-master-panel section > div:first-child h2,
+#explore-view-master-panel section > div:first-child h3 {
+  letter-spacing: -.015em;
+}
+#explore-view-master-panel img {
+  border: 1px solid rgba(148, 163, 184, .12);
+}
+.nx-settings-shell .group.flex.w-full.items-center {
+  border-color: rgba(148, 163, 184, .11) !important;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.nx-settings-shell .group.flex.w-full.items-center:hover {
+  background: rgba(148, 163, 184, .045) !important;
+}
+.nx-settings-shell .group.flex.w-full.items-center:active {
+  background: rgba(148, 163, 184, .075) !important;
+}
+.nx-settings-shell [class*="text-[10px]"][class*="uppercase"] {
+  letter-spacing: .16em;
+}
+@media (prefers-reduced-motion: reduce) {
+  #explore-view-master-panel *,
+  .nx-settings-shell * {
+    transition-duration: 0.01ms !important;
+  }
+}
