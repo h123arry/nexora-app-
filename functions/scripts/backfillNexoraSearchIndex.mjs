@@ -73,6 +73,10 @@ async function syncDocument(source, document) {
       : source === 'communities' ? 'circle'
         : source === 'liveSessions' ? 'live'
           : (data.videoUrl || data.mediaType === 'video' || data.type === 'video') ? 'video' : 'post';
+  if (source === 'posts') {
+    const staleKind = kind === 'video' ? 'post' : 'video';
+    await syncUniversalSearchRecord(db, staleKind, document.id, document.ref.path, null);
+  }
   await syncUniversalSearchRecord(db, kind, document.id, document.ref.path, data);
   return true;
 }
