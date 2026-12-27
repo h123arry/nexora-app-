@@ -30,15 +30,17 @@ before(async () => {
   }
   await db.doc('users/visible-late').set({ id: 'visible-late', username: 'nexora_zz_visible', name: 'Visible Late' });
   await db.doc('pages/nexora-business').set({ id: 'nexora-business', username: 'nexora_business', name: 'Nexora Business', category: 'Business' });
+  await db.doc('pages/nexora-private-business').set({ id: 'nexora-private-business', username: 'nexora_private_business', name: 'Nexora Private Business', category: 'Business', isPrivate: true });
   for (let index = 0; index < 8; index += 1) {
     const id = 'nexora-business-' + index;
     await db.doc('pages/' + id).set({ id, username: 'nexora_business_' + index, name: 'Nexora Business ' + index, category: 'Business' });
   }
   await db.doc('communities/nexora-circle').set({ id: 'nexora-circle', name: 'Nexora Circle', type: 'public', bannedUsers: [] });
+  await db.doc('communities/nexora-private-circle').set({ id: 'nexora-private-circle', name: 'Nexora Private Circle', type: 'public', isPrivate: true, bannedUsers: [] });
 });
 
 after(async () => {
-  for (const path of ['users/viewer','users/public-person','users/private-person','users/blocked-person','users/private-account-person','users/blocks-viewer-person','users/status-restricted-person','users/visible-late','pages/nexora-business','communities/nexora-circle']) await db.doc(path).delete().catch(() => undefined);
+  for (const path of ['users/viewer','users/public-person','users/private-person','users/blocked-person','users/private-account-person','users/blocks-viewer-person','users/status-restricted-person','users/visible-late','pages/nexora-business','pages/nexora-private-business','communities/nexora-circle','communities/nexora-private-circle']) await db.doc(path).delete().catch(() => undefined);
   for (let index = 0; index < 8; index += 1) await db.doc('pages/nexora-business-' + index).delete().catch(() => undefined);
   for (let index = 0; index < 8; index += 1) {
     const id = 'blocked-prefix-' + index;
@@ -54,6 +56,8 @@ describe('server-backed directory search', () => {
     assert.equal(firstPage.pages.length, 8);
     assert.ok(firstPage.pages.some(item => item.id === 'nexora-business'));
     assert.equal(firstPage.circles[0]?.id, 'nexora-circle');
+    assert.ok(!firstPage.circles.some(item => item.id === 'nexora-private-circle'));
+    assert.ok(![...firstPage.pages, ...(await searchPublicDirectory(db, 'viewer', 'nexora', firstPage.nextCursor)).pages].some(item => item.id === 'nexora-private-business'));
     assert.ok(firstPage.nextCursor, 'Full query pages should provide a continuation cursor');
     const secondPage = await searchPublicDirectory(db, 'viewer', 'nexora', firstPage.nextCursor);
     assert.deepEqual(secondPage.people.map(item => item.id), ['public-person', 'visible-late']);
