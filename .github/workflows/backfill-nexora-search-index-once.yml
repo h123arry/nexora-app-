@@ -1,0 +1,65 @@
+name: One-time NEXORA Production Search Index Backfill
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/backfill-nexora-search-index-once.yml'
+      - 'functions/scripts/backfillNexoraSearchIndex.mjs'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: nexora-production-search-index-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: nexora-production
+    env:
+      NEXORA_ENV: production
+      NODE_ENV: production
+      NEXORA_PRODUCTION_PROJECT_ID: nexora-prod-voiceharrison
+      GCLOUD_PROJECT: nexora-prod-voiceharrison
+      FIRESTORE_DATABASE_ID: default
+    steps:
+      - name: Check out the reviewed backfill runner
+        uses: actions/checkout@v4
+
+      - name: Require the pinned production target and credentials
+        env:
+          WIF_PROVIDER: ${{ secrets.GCP_PRODUCTION_WORKLOAD_IDENTITY_PROVIDER }}
+          SERVICE_ACCOUNT: ${{ secrets.GCP_PRODUCTION_SERVICE_ACCOUNT }}
+        run: |
+          test "$NEXORA_PRODUCTION_PROJECT_ID" = "nexora-prod-voiceharrison"
+          test "$GCLOUD_PROJECT" = "$NEXORA_PRODUCTION_PROJECT_ID"
+          test "$FIRESTORE_DATABASE_ID" = "default"
+          test -n "$WIF_PROVIDER"
+          test -n "$SERVICE_ACCOUNT"
+
+      - name: Authenticate with production Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_PRODUCTION_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_PRODUCTION_SERVICE_ACCOUNT }}
+          project_id: nexora-prod-voiceharrison
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install trusted Admin SDK and build the shared search indexer
+        run: |
+          npm ci --include=dev --prefix functions --no-audit --no-fund
+          npm --prefix functions run build
+          node --check functions/scripts/backfillNexoraSearchIndex.mjs
+
+      - name: Backfill production search index with a free-tier safety cap
+        run: node functions/scripts/backfillNexoraSearchIndex.mjs
