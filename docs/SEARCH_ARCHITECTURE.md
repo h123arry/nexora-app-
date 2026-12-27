@@ -2,7 +2,7 @@
 
 ## Product contract
 
-NEXORA Search is the in-app discovery entry point. It searches NEXORA data only; it is not a web search engine and it does not expose private conversations or private content.
+NEXORA Search is the in-app discovery entry point. It searches NEXORA data only; it is not a web search engine and it never exposes another user's private content.
 
 The global Search landing state is intentionally restrained:
 - Search field.
