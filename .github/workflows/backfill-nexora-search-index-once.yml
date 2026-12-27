@@ -31,12 +31,15 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Require the pinned production target and credentials
+        env:
+          WIF_PROVIDER: ${{ secrets.GCP_PRODUCTION_WORKLOAD_IDENTITY_PROVIDER }}
+          SERVICE_ACCOUNT: ${{ secrets.GCP_PRODUCTION_SERVICE_ACCOUNT }}
         run: |
           test "$NEXORA_PRODUCTION_PROJECT_ID" = "nexora-prod-voiceharrison"
           test "$GCLOUD_PROJECT" = "$NEXORA_PRODUCTION_PROJECT_ID"
           test "$FIRESTORE_DATABASE_ID" = "default"
-          test -n "${{ secrets.GCP_PRODUCTION_WORKLOAD_IDENTITY_PROVIDER }}"
-          test -n "${{ secrets.GCP_PRODUCTION_SERVICE_ACCOUNT }}"
+          test -n "$WIF_PROVIDER"
+          test -n "$SERVICE_ACCOUNT"
 
       - name: Authenticate with production Workload Identity Federation
         uses: google-github-actions/auth@v2
