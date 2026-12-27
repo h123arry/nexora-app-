@@ -102,6 +102,7 @@ export async function searchPublicDirectory(
   const viewerBlocks = new Set([
     ...strings(viewerData?.messaging?.blockedUserIds),
     ...strings(viewerData?.privacy?.blockedUserIds),
+    ...strings(viewerData?.feed?.blockedCreatorIds),
   ]);
   const candidates = [...new Map([...peopleByUsername, ...peopleByName, ...peopleByTitle].map(doc => [doc.id, doc])).values()]
     .filter(doc => doc.id !== viewerUid && doc.get('isBanned') !== true && doc.get('isSuspended') !== true && doc.get('isSeedProfile') !== true)
@@ -128,9 +129,11 @@ export async function searchPublicDirectory(
     const candidateBlocks = [
       ...strings(privacy?.messaging?.blockedUserIds),
       ...strings(privacy?.privacy?.blockedUserIds),
+      ...strings(privacy?.feed?.blockedCreatorIds),
     ];
     if (candidateBlocks.includes(viewerUid)) return null;
-    if (privacy?.privacy?.isPrivate === true && !follow.exists) return null;
+    const isPrivateProfile = privacy?.privacy?.isPrivate === true || privacy?.privacy?.isPrivateAccount === true;
+    if (isPrivateProfile && !follow.exists) return null;
     const data = candidate.data();
     return {
       id: candidate.id,
