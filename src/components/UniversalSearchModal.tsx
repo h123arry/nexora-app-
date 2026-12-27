@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, X, Users, MessageSquare, Briefcase, Bookmark, Cpu, Globe, ArrowRight, Sparkles, Hash, Clock, Trash2, Plus, Shield, Heart, Play, Radio, ChevronRight } from 'lucide-react';
+import { Search, X, Users, Bookmark, Sparkles, ChevronRight } from 'lucide-react';
 import { User, Post, Chat } from '../types';
 import { searchPublicDirectory, type PublicDirectoryResult } from '../services/firebase/directorySearchService';
 import { searchNexora, type NexoraSearchResult } from '../services/firebase/universalSearchService';
-import { clearRecentSearches, deleteRecentSearch, listRecentSearches, saveRecentSearch } from '../services/firebase/searchHistoryService';
+import { saveRecentSearch } from '../services/firebase/searchHistoryService';
 import { trackClientObservation } from '../services/analyticsService';
 
 interface UniversalSearchModalProps {
@@ -21,7 +21,6 @@ interface UniversalSearchModalProps {
 }
 
 function searchText(value: unknown): string { return typeof value === 'string' ? value.normalize('NFKC').toLocaleLowerCase().trim() : ''; }
-function readRecentSearches(userId: string): string[] { try { const saved = localStorage.getItem('nexora_recent_searches_' + userId); const parsed = saved ? JSON.parse(saved) : []; return Array.isArray(parsed) ? [...new Set(parsed.filter((item): item is string => typeof item === 'string').map(item => item.trim()).filter(Boolean))].slice(0, 10) : []; } catch { return []; } }
 
 export default function UniversalSearchModal({
   isOpen,
@@ -40,7 +39,6 @@ export default function UniversalSearchModal({
     if (isOpen) setQuery(initialQuery.trim());
   }, [isOpen, initialQuery]);
 
-  const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches(currentUser.id));
   const [serverResults, setServerResults] = useState<PublicDirectoryResult | null>(null);
   const [serverSearchLoading, setServerSearchLoading] = useState(false);
   const [serverSearchError, setServerSearchError] = useState('');
@@ -53,19 +51,6 @@ export default function UniversalSearchModal({
   universalQueryRef.current = query.trim();
   const activeDirectoryQueryRef = useRef('');
   activeDirectoryQueryRef.current = query.trim();
-  useEffect(() => {
-    setRecentSearches(readRecentSearches(currentUser.id));
-    let active = true;
-    listRecentSearches(currentUser.id).then(remoteTerms => {
-      if (!active || remoteTerms.length === 0) return;
-      setRecentSearches(remoteTerms);
-      try { localStorage.setItem('nexora_recent_searches_' + currentUser.id, JSON.stringify(remoteTerms)); } catch {}
-    }).catch(() => {
-      // Local history remains available when the account history is temporarily offline.
-    });
-    return () => { active = false; };
-  }, [currentUser.id]);
-
   useEffect(() => {
     const term = query.trim();
     if (!isOpen || term.length < 2) {
@@ -211,34 +196,9 @@ export default function UniversalSearchModal({
   if (!isOpen) return null;
 
   const handleSaveSearch = (searchKeyword: string) => {
-    if (!searchKeyword.trim()) return;
     const trimmed = searchKeyword.trim();
-    const updated = [trimmed, ...recentSearches.filter(s => s.toLowerCase() !== trimmed.toLowerCase())].slice(0, 10);
-    setRecentSearches(updated);
-    try {
-      localStorage.setItem('nexora_recent_searches_' + currentUser.id, JSON.stringify(updated));
-    } catch {}
-    void saveRecentSearch(currentUser.id, trimmed).catch(() => {
-      // Keep the device-local fallback; cloud history can retry on a later search.
-    });
-  };
-
-  const handleRemoveRecent = (term: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const updated = recentSearches.filter(s => s !== term);
-    setRecentSearches(updated);
-    try {
-      localStorage.setItem('nexora_recent_searches_' + currentUser.id, JSON.stringify(updated));
-    } catch {}
-    void deleteRecentSearch(currentUser.id, term).catch(() => undefined);
-  };
-
-  const handleClearAllRecent = () => {
-    setRecentSearches([]);
-    try {
-      localStorage.removeItem('nexora_recent_searches_' + currentUser.id);
-    } catch {}
-    void clearRecentSearches(currentUser.id).catch(() => undefined);
+    if (!trimmed) return;
+    void saveRecentSearch(currentUser.id, trimmed).catch(() => undefined);
   };
 
   const trimmedQ = searchText(query);
