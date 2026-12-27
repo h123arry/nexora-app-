@@ -59,7 +59,7 @@ function safeString(value: unknown, max = 500): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 function publicRecord(kind: SearchKind, id: string, path: string, data: Record<string, unknown>, parent?: Record<string, unknown>) {
-  const title = safeString(data.name || data.title || data.content || data.question || data.serviceName, 180);
+  const title = safeString(data.name || (kind === 'person' ? data.username : '') || data.title || data.content || data.question || data.serviceName, 180);
   const body = safeString(data.description || data.bio || data.content || data.caption || data.body || data.question, 1800);
   const tags = Array.isArray(data.tags) ? [...new Set(data.tags.filter((tag): tag is string => typeof tag === 'string'))].slice(0, 24) : [];
   const ownerId = kind === 'person' ? id : safeString(data.userId || data.authorId || data.ownerId || data.hostId || data.createdBy, 150);
