@@ -1,4 +1,4 @@
-export type ActivityCategory = 'Account' | 'Messages' | 'Comments' | 'Mentions' | 'Sparks' | 'Reposts' | 'Followers' | 'Circles';
+export type ActivityCategory = 'Account' | 'Creator' | 'Live' | 'Messages' | 'Comments' | 'Mentions' | 'Sparks' | 'Reposts' | 'Followers' | 'Circles';
 
 const CATEGORY_ALIASES: Record<string, ActivityCategory> = {
   account: 'Account', accounts: 'Account', security: 'Account', system: 'Account', verification: 'Account',
@@ -9,14 +9,14 @@ const CATEGORY_ALIASES: Record<string, ActivityCategory> = {
   repost: 'Reposts', reposts: 'Reposts', quote: 'Reposts', quotes: 'Reposts',
   follower: 'Followers', followers: 'Followers', follow: 'Followers', follows: 'Followers',
   circle: 'Circles', circles: 'Circles', community: 'Circles', communities: 'Circles',
-  creator: 'Account', world_pulse: 'Account', 'world pulse': 'Account', live: 'Account',
-  voh_ai: 'Account', 'voh ai': 'Account', profile_views: 'Followers', 'profile views': 'Followers',
+  creator: 'Creator', world_pulse: 'Live', 'world pulse': 'Live', live: 'Live',
+  voh_ai: 'Creator', 'voh ai': 'Creator', profile_views: 'Followers', 'profile views': 'Followers',
 };
 
 const TYPE_CATEGORIES: Record<string, ActivityCategory> = {
   system: 'Account', security: 'Account', verification: 'Account', account: 'Account',
   password_reset: 'Account', email_verification: 'Account', mission_milestone: 'Account',
-  reputation_milestone: 'Account', account_security: 'Account',
+  reputation_milestone: 'Creator', account_security: 'Account',
   message: 'Messages', chat: 'Messages', new_message: 'Messages', message_request: 'Messages',
   comment: 'Comments', comment_like: 'Comments', comment_reply: 'Comments', reply: 'Comments',
   mention: 'Mentions',
@@ -25,7 +25,7 @@ const TYPE_CATEGORIES: Record<string, ActivityCategory> = {
   follow: 'Followers', new_follower: 'Followers', profile_view: 'Followers',
   circle_join: 'Circles', community_join: 'Circles', circle_invite: 'Circles', community: 'Circles',
   community_invite: 'Circles', circle_announcement: 'Circles', community_announcement: 'Circles',
-  gift: 'Sparks', pulse_alert: 'Account', ai_recommendation: 'Account', origin_attribution: 'Account',
+  gift: 'Sparks', pulse_alert: 'Live', ai_recommendation: 'Creator', origin_attribution: 'Account',
 };
 
 export function getActivityCategory(notification: { type?: unknown; category?: unknown }): ActivityCategory | null {
