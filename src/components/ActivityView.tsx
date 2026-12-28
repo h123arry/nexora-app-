@@ -1,11 +1,18 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { collection, query, onSnapshot, orderBy, limit, doc, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, query, onSnapshot, orderBy, limit, doc, deleteDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { User, Notification } from '../types';
 import OriginAttributionInbox from './OriginAttributionInbox';
-import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight, RefreshCw } from 'lucide-react';
+import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight, RefreshCw, Radio } from 'lucide-react';
 import { matchesActivityCategory } from '../utils/activityCategories';
+
+function toNotificationDate(value: unknown): Date | null {
+  const candidate = value && typeof value === 'object' && 'toDate' in value && typeof (value as { toDate?: unknown }).toDate === 'function'
+    ? (value as { toDate: () => Date }).toDate()
+    : value instanceof Date ? value : new Date(value as string | number);
+  return Number.isFinite(candidate.getTime()) ? candidate : null;
+}
 
 interface ActivityViewProps {
   currentUser: User;
@@ -18,6 +25,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
   const [activeTab, setActiveTab] = useState<'All' | 'Account' | 'Messages' | 'Comments' | 'Mentions' | 'Sparks' | 'Reposts' | 'Followers' | 'Circles'>('All');
   const [expandedNotificationId, setExpandedNotificationId] = useState<string | null>(null);
   const [retryVersion, setRetryVersion] = useState(0);
+  const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
 
   useEffect(() => {
     const uid = auth.currentUser?.uid;
@@ -82,8 +90,24 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
   const unreadCount = notifications.filter(notification => !notification.isRead).length;
 
   const markAllAsRead = async () => {
+    if (!db || !auth.currentUser || auth.currentUser.uid !== currentUser.id || isMarkingAllRead) return;
     const unread = notifications.filter(notification => !notification.isRead);
-    await Promise.all(unread.map(notification => markAsRead(notification.id)));
+    if (!unread.length) return;
+    setIsMarkingAllRead(true);
+    try {
+      // The live inbox is capped at 100 records, so one atomic batch safely
+      // updates the whole visible inbox without a burst of individual writes.
+      const batch = writeBatch(db);
+      unread.forEach(notification => batch.update(
+        doc(db, 'users', currentUser.id, 'notifications', notification.id),
+        { isRead: true },
+      ));
+      await batch.commit();
+    } catch {
+      console.warn('[ActivityView] Mark-all-read operation failed.');
+    } finally {
+      setIsMarkingAllRead(false);
+    }
   };
 
   const groupedNotifications = useMemo(() => {
@@ -95,8 +119,8 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     const yesterdayStr = yesterday.toDateString();
 
     filteredNotifications.forEach(notif => {
-        const date = new Date(notif.timestamp);
-        let dateKey = Number.isNaN(date.getTime()) ? 'Earlier' : date.toDateString();
+        const date = toNotificationDate(notif.timestamp);
+        let dateKey = date ? date.toDateString() : 'Earlier';
         if (dateKey === today) dateKey = 'Today';
         else if (dateKey === yesterdayStr) dateKey = 'Yesterday';
         
@@ -109,7 +133,9 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
         if (b[0] === 'Today') return 1;
         if (a[0] === 'Yesterday') return -1;
         if (b[0] === 'Yesterday') return 1;
-        return new Date(b[1][0].timestamp).getTime() - new Date(a[1][0].timestamp).getTime();
+        const aTime = toNotificationDate(a[1][0].timestamp)?.getTime() ?? Number.NEGATIVE_INFINITY;
+        const bTime = toNotificationDate(b[1][0].timestamp)?.getTime() ?? Number.NEGATIVE_INFINITY;
+        return bTime - aTime;
     });
   }, [filteredNotifications]);
 
@@ -133,6 +159,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       case 'mission_milestone': return <Award className="w-5 h-5 text-amber-500" />;
       case 'quote':
       case 'repost': return <ArrowUpRight className="w-5 h-5 text-violet-300" />;
+      case 'pulse_alert': return <Radio className="w-5 h-5 text-rose-300" />;
       case 'reputation_milestone': return <Star className="w-5 h-5 text-yellow-400" />;
       case 'system':
       case 'security': return <Shield className="w-5 h-5 text-cyan-400" />;
@@ -162,6 +189,11 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     if (!notification.isRead) void markAsRead(notification.id);
     const type = String(notification.type || '').toLowerCase();
     const targetId = String((notification as any).targetId || '');
+    if (type === 'pulse_alert' && targetId) {
+      window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'live' } }));
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-live', { detail: { sessionId: targetId } })), 650);
+      return;
+    }
     if (['message', 'chat', 'new_message', 'message_request'].includes(type) && targetId) {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'inbox' } }));
       window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: targetId } })), 500);
@@ -203,7 +235,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
           );
         })}
         </div>
-        <button type="button" onClick={() => void markAllAsRead()} disabled={unreadCount === 0} className="mr-2 rounded-full px-3 py-2 text-[10px] font-semibold text-violet-300 transition-colors hover:bg-violet-400/10 hover:text-white disabled:cursor-not-allowed disabled:text-zinc-600 whitespace-nowrap">Read all</button>
+        <button type="button" onClick={() => void markAllAsRead()} disabled={unreadCount === 0 || isMarkingAllRead} aria-label="Mark all notifications as read" className="mr-2 rounded-full px-3 py-2 text-[10px] font-semibold text-violet-300 transition-colors hover:bg-violet-400/10 hover:text-white disabled:cursor-not-allowed disabled:text-zinc-600 whitespace-nowrap">{isMarkingAllRead ? 'Marking…' : 'Read all'}</button>
       </div>
 
       {/* List */}
@@ -256,11 +288,11 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                     <p className="text-sm text-zinc-200">
                         <span className="font-bold text-white">{notif.username} </span>
                         {expandedNotificationId === notif.id || notif.content.length <= 100
-                          ? notif.content
-                          : `${notif.content.slice(0, 100)}…`}
+                          ? (notif.content || 'You have a new NEXORA update.')
+                          : String(notif.content).slice(0, 100) + '…'}
                     </p>
                     <p className="text-xs text-zinc-500 mt-1">
-                      {Number.isNaN(new Date(notif.timestamp).getTime()) ? 'Time unavailable' : new Date(notif.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                      {toNotificationDate(notif.timestamp)?.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) || 'Time unavailable'}
                       <span className="ml-2 inline-flex items-center gap-1 text-violet-300">{(notif as any).targetId ? 'Open' : expandedNotificationId === notif.id ? 'Close details' : 'Open details'}{(notif as any).targetId && <ArrowUpRight className="h-3 w-3" />}</span>
                     </p>
                   </div>
