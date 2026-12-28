@@ -3301,3 +3301,32 @@ body {
   -webkit-backdrop-filter: blur(18px) saturate(125%);
   backdrop-filter: blur(18px) saturate(125%);
 }
+
+
+/* NEXORA home-feed section selector: fixed visual anchor with a distinct brand-purple state. */
+.nx-feed-category-row {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 80 !important;
+  min-height: 54px !important;
+  background: #070D19 !important;
+  border-bottom: 1px solid rgba(168, 85, 247, .24) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .24);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+.nx-feed-category-row [role="group"] { gap: clamp(1.25rem, 5vw, 3rem) !important; }
+.nx-feed-category-row button { min-height: 48px !important; color: #9AA9BD; }
+.nx-feed-category-row button[aria-pressed="true"] {
+  color: #FFFFFF !important;
+  text-shadow: 0 0 18px rgba(168, 85, 247, .2);
+}
+.nx-feed-category-row button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 7px -12px 7px;
+  z-index: -1;
+  border-radius: 10px;
+  background: rgba(113, 56, 255, .16);
+  border: 1px solid rgba(168, 85, 247, .28);
+}
