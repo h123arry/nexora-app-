@@ -338,7 +338,7 @@ export default function NewGroupModal({ isOpen, onClose, onCreateGroup }: NewGro
                           selectedBanner === url && !customBanner ? 'border-violet-500 scale-105' : 'border-transparent opacity-60 hover:opacity-100'
                         }`}
                       >
-                        <img src={url} alt={`Banner option ${i}`} className="w-full h-full object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(url))} alt={`Banner option ${i}`} className="w-full h-full object-cover" />
                       </button>
                     ))}
                     <div className="flex-1 min-w-[150px]">
