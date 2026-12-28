@@ -32,6 +32,7 @@ test('comments sheet is portaled above animated feed cards and keeps its compose
   const [server, app] = await Promise.all([
     readFile(new URL('../server.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
   ]);
   assert.match(server, /app\.use\('\/api\/social\/comment-reply-spark-state', requireFirebaseUser, socialSparkHttpLimiter\)/);
   assert.match(server, /setPublicPostCommentReplyLike\(serverDb, uid, postId, commentId, replyId, liked\)/);
@@ -249,7 +250,7 @@ test('reply Spark state is restored from authenticated server markers before tog
 
 
 test('profile video viewer keeps the playing video visible while compact comments resize for the keyboard', async () => {
-  const [viewer, profile, app] = await Promise.all([
+  const [viewer, profile, app, css] = await Promise.all([
     readFile(new URL('../src/components/ImmersiveVideoViewer.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
