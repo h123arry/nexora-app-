@@ -2553,9 +2553,10 @@ body {
 }
 .nx-reels-viewer {
   width: 100vw !important;
-  height: 100dvh !important;
-  min-height: 100dvh !important;
-  max-height: 100dvh !important;
+  /* The React viewer tracks visualViewport so the split comments layout also
+     resizes when the mobile keyboard is visible. Do not pin this to svh/dvh. */
+  min-height: 0 !important;
+  max-height: none !important;
   padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -2579,13 +2580,6 @@ body {
   height: 100%;
   max-height: none;
   object-fit: cover;
-}
-@supports (height: 100svh) {
-  .nx-reels-viewer {
-    height: 100svh !important;
-    min-height: 100svh !important;
-    max-height: 100svh !important;
-  }
 }
 
 
