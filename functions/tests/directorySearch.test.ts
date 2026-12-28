@@ -10,8 +10,9 @@ const db = getFirestore(app);
 before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Directory search tests require the Firestore Emulator.');
   await Promise.all([
-    ...['viewer', 'public-person', 'private-person', 'blocked-person', 'private-account-person', 'blocks-viewer-person', 'status-restricted-person'].map(id => db.doc('users/' + id).delete().catch(() => undefined)),
+    ...['viewer', 'public-person', 'private-person', 'blocked-person', 'private-account-person', 'blocks-viewer-person', 'status-restricted-person', 'legacy-flag-cleared', 'legacy-flag-blocked'].map(id => db.doc('users/' + id).delete().catch(() => undefined)),
     db.doc('verifiedIdentities/public-person').delete().catch(() => undefined),
+    db.doc('accountStatus/legacy-flag-cleared').delete().catch(() => undefined),
   ]);
   await db.doc('users/viewer').set({ id: 'viewer', username: 'viewer' });
   await db.doc('users/public-person').set({ id: 'public-person', username: 'nexora_public', name: 'Public Person', isVerified: false });
@@ -21,6 +22,9 @@ before(async () => {
   await db.doc('users/private-account-person').set({ id: 'private-account-person', username: 'nexora_private_account', name: 'Private Account Person' });
   await db.doc('users/blocks-viewer-person').set({ id: 'blocks-viewer-person', username: 'nexora_blocks_viewer', name: 'Blocks Viewer Person' });
   await db.doc('users/status-restricted-person').set({ id: 'status-restricted-person', username: 'nexora_status_restricted', name: 'Status Restricted Person' });
+  await db.doc('users/legacy-flag-cleared').set({ id: 'legacy-flag-cleared', username: 'cleared_status_nexora', name: 'Cleared Status', isSuspended: true });
+  await db.doc('accountStatus/legacy-flag-cleared').set({ suspended: false });
+  await db.doc('users/legacy-flag-blocked').set({ id: 'legacy-flag-blocked', username: 'legacyblocked_nexora', name: 'Legacy Blocked', isBanned: true });
   await db.doc('accountStatus/status-restricted-person').set({ suspended: true, expiresAt: new Date(Date.now() + 60_000) });
   await db.doc('users/private-person/settings/preferences').set({ privacy: { isPrivate: true } });
   await db.doc('users/private-account-person/settings/preferences').set({ privacy: { isPrivateAccount: true } });
@@ -44,7 +48,7 @@ before(async () => {
 });
 
 after(async () => {
-  for (const path of ['users/viewer','users/public-person','users/private-person','users/blocked-person','users/private-account-person','users/blocks-viewer-person','users/status-restricted-person','users/visible-late','verifiedIdentities/public-person','pages/nexora-business','pages/nexora-private-business','communities/nexora-circle','communities/nexora-private-circle']) await db.doc(path).delete().catch(() => undefined);
+  for (const path of ['users/viewer','users/public-person','users/private-person','users/blocked-person','users/private-account-person','users/blocks-viewer-person','users/status-restricted-person','users/visible-late','users/legacy-flag-cleared','users/legacy-flag-blocked','accountStatus/legacy-flag-cleared','verifiedIdentities/public-person','pages/nexora-business','pages/nexora-private-business','communities/nexora-circle','communities/nexora-private-circle']) await db.doc(path).delete().catch(() => undefined);
   for (let index = 0; index < 8; index += 1) await db.doc('pages/nexora-business-' + index).delete().catch(() => undefined);
   for (let index = 0; index < 8; index += 1) {
     const id = 'blocked-prefix-' + index;
@@ -72,6 +76,12 @@ describe('server-backed directory search', () => {
     assert.ok(![...firstPage.people, ...secondPage.people].some(item => ['private-account-person', 'blocks-viewer-person', 'status-restricted-person'].includes(item.id)));
     assert.equal(secondPage.pages.length, 1);
     assert.equal(secondPage.nextCursor, null);
+  });
+  it('treats accountStatus as authoritative over stale profile restriction flags', async () => {
+    const cleared = await searchPublicDirectory(db, 'viewer', 'cleared');
+    assert.deepEqual(cleared.people.map(item => item.id), ['legacy-flag-cleared']);
+    const legacyBlocked = await searchPublicDirectory(db, 'viewer', 'legacyblocked');
+    assert.deepEqual(legacyBlocked.people, []);
   });
   it('requires a bounded query and authenticated viewer', async () => {
     await assert.rejects(searchPublicDirectory(db, '', 'nexora'), /Sign in/);
