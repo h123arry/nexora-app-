@@ -24,6 +24,13 @@ test('video tiles keep engagement counts outside the video frame', () => {
 });
 
 
+test('an open profile-grid viewer resolves its post from the latest Spark-aware projection', () => {
+  assert.match(profile, /const selectedGridPostForViewer = selectedGridPost/);
+  assert.match(profile, /myPosts\.find\(post => post\.id === selectedGridPost\.id\) \|\| selectedGridPost/);
+  assert.match(profile, /initialPost=\{selectedGridPostForViewer\}/);
+  assert.match(profile, /isLikedByUser: userSparks\.includes\(post\.id\)/);
+});
+
 test('profile video tiles retain a saved poster when the video source cannot load', () => {
   const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
   assert.match(grid, /data-profile-video-poster-fallback/);
