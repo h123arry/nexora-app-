@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Users, Wand2, Check, X, Send, FileText, Calendar, Shield, Megaphone, BarChart2 } from 'lucide-react';
@@ -382,7 +383,7 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
                 {/* Banner illustration */}
                 <div className="relative h-28 w-full bg-slate-900 border-b border-white/5 overflow-hidden">
                   <img 
-                    src={circle.bannerImage} 
+                    src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(circle.bannerImage))} 
                     alt={circle.name} 
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 brightness-85" 
@@ -458,7 +459,7 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
               {/* Header block with cover banner */}
               <div className="relative h-24 sm:h-32 bg-slate-900 overflow-hidden shrink-0 flex items-end p-4 border-b border-white/10">
                 <img 
-                  src={selectedCircle.bannerImage} 
+                  src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(selectedCircle.bannerImage))} 
                   alt={selectedCircle.name} 
                   referrerPolicy="no-referrer"
                   className="absolute inset-0 w-full h-full object-cover brightness-50" 
