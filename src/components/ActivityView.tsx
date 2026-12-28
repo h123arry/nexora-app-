@@ -5,7 +5,7 @@ import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { User, Notification } from '../types';
 import OriginAttributionInbox from './OriginAttributionInbox';
-import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight, RefreshCw, Radio } from 'lucide-react';
+import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight, RefreshCw, Radio, Gift, Brain, Scale } from 'lucide-react';
 import { matchesActivityCategory } from '../utils/activityCategories';
 import { parseNotificationDate } from '../utils/notificationTime';
 import { addFollow } from '../services/dataService';
@@ -237,6 +237,9 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       case 'quote':
       case 'repost': return <ArrowUpRight className="w-5 h-5 text-violet-300" />;
       case 'pulse_alert': return <Radio className="w-5 h-5 text-rose-300" />;
+      case 'gift': return <Gift className="w-5 h-5 text-amber-300" />;
+      case 'ai_recommendation': return <Brain className="w-5 h-5 text-violet-300" />;
+      case 'origin_attribution': return <Scale className="w-5 h-5 text-sky-300" />;
       case 'reputation_milestone': return <Star className="w-5 h-5 text-yellow-400" />;
       case 'system':
       case 'security': return <Shield className="w-5 h-5 text-cyan-400" />;
