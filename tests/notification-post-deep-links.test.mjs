@@ -15,3 +15,13 @@ test('notification post actions use the shared feed deep-link and focus comment 
   assert.match(app, /'repost', 'quote'\]/);
   assert.ok(app.includes("new CustomEvent('nexora-open-live'"));
 });
+
+test('Activity Centre keeps older history cursor-paginated and bulk reads batched', async () => {
+  const activity = await readFile(new URL('../src/components/ActivityView.tsx', import.meta.url), 'utf8');
+  assert.ok(activity.includes('startAfter(pageCursor)'));
+  assert.ok(activity.includes('limit(50)'));
+  assert.ok(activity.includes('writeBatch(db)'));
+  assert.ok(activity.includes('Load older activity'));
+  assert.ok(activity.includes('Mark all notifications as read'));
+  assert.ok(!activity.includes('offset('));
+});
