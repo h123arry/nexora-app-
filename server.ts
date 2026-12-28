@@ -18,6 +18,7 @@ import { setPublicPostCommentReplyLike } from './server/postCommentReactions';
 import { setCreatorFollowStateForUser, SocialFollowError } from './server/socialFollow';
 import { evaluateProfileIdentityCooldown } from './server/profileIdentityPolicy';
 import { createPublicProfileProjection } from './src/services/firebase/publicProfileProjection';
+import { searchPublicDirectory } from './functions/src/directorySearch';
 import { updateBlockedUserLists } from './src/services/firebase/blockListPolicy';
 import { buildPostSharePreviewHtml } from './server/sharePreview';
 import { resolveServerFirebaseConfig } from './server/runtimeConfig';
@@ -2076,6 +2077,40 @@ async function requireFirebaseUser(req: express.Request, res: express.Response, 
   res.locals.userClaims = decoded;
   return next();
 }
+
+const directorySearchHttpLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (_req, res) => String(res.locals.userId || 'unauthenticated'),
+  message: { code: 'directory_search_rate_limited', error: 'You are searching too quickly. Please wait a moment.' },
+});
+
+app.post('/api/search/directory', requireFirebaseUser, directorySearchHttpLimiter, async (req, res) => {
+  const uid = res.locals.userId;
+  if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
+    return res.status(401).json({ code: 'unauthenticated', error: 'Sign in to search NEXORA.' });
+  }
+  try {
+    const result = await searchPublicDirectory(serverDb, uid, req.body?.query, req.body?.cursor);
+    return res.json(result);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (message.includes('between 2 and 40') || message.includes('Enter a search term')
+      || message.includes('cursor is invalid') || message.includes('cursor is stale')) {
+      return res.status(400).json({ code: 'invalid_directory_search', error: message });
+    }
+    if (isResourceExhaustedError(error)) {
+      return res.status(503).json({ code: 'database_rate_limited', error: 'NEXORA has reached a temporary database usage limit. Please try again later.' });
+    }
+    console.error('[DirectorySearch] Authenticated directory search failed.', {
+      uid,
+      code: (error as { code?: string } | null)?.code || 'unknown',
+    });
+    return res.status(503).json({ code: 'directory_search_unavailable', error: 'Directory search is temporarily unavailable. Please retry.' });
+  }
+});
 
 const postRepostHttpLimiter = rateLimit({
   windowMs: 60_000,
