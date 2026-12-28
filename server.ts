@@ -2541,7 +2541,7 @@ type PublicMediaResolutionCacheEntry = {
 };
 const publicMediaResolutionCache = new Map<string, PublicMediaResolutionCacheEntry>();
 const PUBLIC_MEDIA_CACHE_TTL_MS = 5 * 60_000;
-const PUBLIC_MEDIA_CACHE_STALE_MS = 30 * 60_000;
+const PUBLIC_MEDIA_CACHE_STALE_MS = 5 * 60_000;
 const PUBLIC_MEDIA_CACHE_MAX_ENTRIES = 20_000;
 
 function rememberPublicMediaResolution(key: string, playbackPath: string): void {
