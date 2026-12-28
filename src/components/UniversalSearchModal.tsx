@@ -479,7 +479,7 @@ export default function UniversalSearchModal({
                         onSelectTab('inbox');
                         window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: chat.id } })), 500);
                       }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
-                        <img src={chat.partnerAvatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(chat.partnerAvatar || ''))} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{chat.partnerName}</span><span className="block truncate text-xs text-zinc-500">{chat.lastMessage}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
                       </button>
