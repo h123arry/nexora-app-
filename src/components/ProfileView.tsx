@@ -243,7 +243,8 @@ function createRemoteVideoPoster(videoUrl: string, preferredTimeSeconds?: number
 }
 
 const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVideoPosters = false, ownerId }: MediaGridProps) => {
-  void pinnedPostIds; // Pin state is intentionally not overlaid on clean profile thumbnails.\n  const attemptedPosterRepairs = useRef(new Set<string>());
+  void pinnedPostIds; // Pin state is intentionally not overlaid on clean profile thumbnails.
+  const attemptedPosterRepairs = useRef(new Set<string>());
   const temporaryPosterUrls = useRef<string[]>([]);
   const [repairedPosters, setRepairedPosters] = useState<Record<string, string>>({});
   const posterRepairSignature = gridPosts.map(post => `${post.id}:${post.videoUrl || ''}:${post.media || ''}:${(post as any).mediaType || (post as any).type || ''}:${(post as any).videoThumbnailUrl || ''}:${(post as any).posterUrl || ''}`).join('|');
