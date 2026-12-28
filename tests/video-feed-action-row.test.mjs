@@ -16,7 +16,7 @@ assert.match(feedCard, /\{post\.videoUrl && \(/);
   assert.match(feedCard, /video views/);
   assert.match(feedCard, /post\.bookmarksCount \|\| post\.saves/);
   assert.match(feedCard, /nx-video-feed-actions[^\n]*!mt-0/);
-  assert.ok(feedCard.indexOf('Spark video;') < feedCard.indexOf('video views'), 'video actions should sit directly below media before the secondary view label');
+  assert.ok(feedCard.indexOf('onClick={() => onSpark(post.id)}') < feedCard.indexOf('video views'), 'video actions should sit directly below media before the secondary view label');
 });
 
 test('video player no longer overlays the engagement rail or view totals on the video', () => {
