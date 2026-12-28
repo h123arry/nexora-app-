@@ -89,12 +89,12 @@ test('temporary navigation menu and report dialog support outside dismissal', as
 });
 
 
-test('profile grid keeps the Midnight Luxury identity and places engagement below clean media tiles', async () => {
+test('profile grid keeps the Midnight Luxury identity and shows only views over clean media tiles', async () => {
   const [profile, styles] = await Promise.all([
     read('../src/components/ProfileView.tsx'),
     read('../src/index.css'),
   ]);
-  const gridStart = profile.indexOf('interface MediaGridProps');
+  const gridStart = profile.indexOf('const MediaGrid =');
   const gridEnd = profile.indexOf('interface ProfileViewProps');
   assert.notEqual(gridStart, -1, 'profile media grid should exist');
   assert.notEqual(gridEnd, -1, 'profile view should follow the media grid');
@@ -105,11 +105,12 @@ test('profile grid keeps the Midnight Luxury identity and places engagement belo
   assert.ok(grid.includes('bg-[#080713]'), 'posts without loaded media should use the deep-midnight empty placeholder');
   assert.doesNotMatch(grid, /\{post\.content\}|\{post\.voiceTranscript/, 'captions and transcripts must never be rendered as profile-grid thumbnail fallbacks');
   assert.doesNotMatch(grid, /pink-|fuchsia-|rose-|bg-pink|to-pink/i, 'avoid childish pink and fuchsia grid treatments');
-  assert.ok(grid.includes('<ProfileMediaStats post={post} />'), 'engagement metrics must render below the media tile');
-  assert.doesNotMatch(grid, /md:group-hover:opacity-100|Consistent Bottom overlays for video count/, 'engagement counts must not overlay the video or stick over tapped mobile tiles');
-  assert.match(styles, /\.nx-profile-media-stats/);
+  assert.ok(grid.includes('nx-profile-grid-views'), 'only the total views count should overlay the thumbnail');
+  assert.doesNotMatch(grid, /ProfileMediaStats|Pinned Post|videoDuration \|\| 'Video'|<video/, 'no engagement rows, video badges, or inline playback in profile tiles');
+  assert.match(styles, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(styles, /\.nx-profile-grid-views/);
+  assert.doesNotMatch(styles, /\.nx-profile-media-stats/);
 });
-
 
 test('Create choices preserve their origin and gallery opens without requesting camera access', async () => {
   const app = await read('../src/App.tsx');
