@@ -1603,7 +1603,9 @@ export default function ProfileView({
     // Drive profile tabs from the complete author subscription, not the bounded
     // home-feed page. Keep post order and media visible after refresh/pagination.
     const allActive = [...myPosts].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    const userMyPosts = allActive;
+    // Reposts and quote posts are attributed publications, not original posts authored by this profile.
+    // Keep them available to their dedicated tabs while excluding them from the normal media/posts grid.
+    const userMyPosts = allActive.filter(post => !post.isRepost && !post.isQuoteRepost);
 
     switch (profileTab) {
       case 'media':
