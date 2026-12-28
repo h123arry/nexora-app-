@@ -128,8 +128,8 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
         if (b[0] === 'Today') return 1;
         if (a[0] === 'Yesterday') return -1;
         if (b[0] === 'Yesterday') return 1;
-        const aTime = toNotificationDate(a[1][0].timestamp)?.getTime() ?? Number.NEGATIVE_INFINITY;
-        const bTime = toNotificationDate(b[1][0].timestamp)?.getTime() ?? Number.NEGATIVE_INFINITY;
+        const aTime = parseNotificationDate(a[1][0].timestamp)?.getTime() ?? Number.NEGATIVE_INFINITY;
+        const bTime = parseNotificationDate(b[1][0].timestamp)?.getTime() ?? Number.NEGATIVE_INFINITY;
         return bTime - aTime;
     });
   }, [filteredNotifications]);
@@ -292,7 +292,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                           : String(notif.content).slice(0, 100) + '…'}
                     </p>
                     <p className="text-xs text-zinc-500 mt-1">
-                      {toNotificationDate(notif.timestamp)?.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) || 'Time unavailable'}
+                      {parseNotificationDate(notif.timestamp)?.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) || 'Time unavailable'}
                       <span className="ml-2 inline-flex items-center gap-1 text-violet-300">{(notif as any).targetId ? 'Open' : expandedNotificationId === notif.id ? 'Close details' : 'Open details'}{(notif as any).targetId && <ArrowUpRight className="h-3 w-3" />}</span>
                     </p>
                   </div>
