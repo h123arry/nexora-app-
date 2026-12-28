@@ -4300,7 +4300,10 @@ export default function ProfileView({
             creatorPosts={orderedGridPosts}
             currentUser={currentUser}
             onClose={() => setSelectedGridPost(null)}
-            onLikePost={onLikePost}
+            onLikePost={(postId) => {
+              const activePost = orderedGridPosts.find(post => post.id === postId) || selectedGridPostForViewer;
+              return onLikePost(activePost?.isRepost && activePost.sourcePostId ? activePost.sourcePostId : postId);
+            }}
             onToggleFollow={onToggleFollow}
             isFollowing={isFollowing}
             onAddComment={onAddComment}
