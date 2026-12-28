@@ -23,7 +23,7 @@ before(async () => {
   await db.doc(`publicProfiles/${authorId}`).set({ username: authorId, name: 'Repost Author', avatar: '', isVerified: false });
   await db.doc(`posts/${sourcePostId}`).set({
     id: sourcePostId, userId: authorId, username: authorId, name: 'Repost Author', content: 'Original post',
-    audience: 'public', tags: ['nexora'], likes: 0, commentsCount: 0, shares: 0,
+    audience: 'public', tags: ['nexora'], likes: 12, commentsCount: 0, shares: 0,
     timestamp: new Date().toISOString(), image: 'https://example.test/post.png',
   });
   await db.doc(`posts/${privatePostId}`).set({ id: privatePostId, userId: authorId, audience: 'followers', shares: 0 });
@@ -61,6 +61,7 @@ test('creates an attributed public repost and increments the source share count 
   assert.equal(repost.get('sourcePostId'), sourcePostId);
   assert.equal(repost.get('content'), 'Original post');
   assert.equal(repost.get('sourceAuthorUsername'), authorId);
+  assert.equal(repost.get('likes'), 12, 'a repost starts with the original publication likes');
   assert.equal(repost.get('image'), 'https://example.test/post.png');
   assert.equal((await db.doc(`users/${actorId}/postReposts/${sourcePostId}`).get()).exists, true);
   const notifications = await db.collection('users').doc(authorId).collection('notifications').get();

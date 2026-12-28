@@ -106,7 +106,7 @@ test('home feed uses three restrained sticky sections above scrolling media', as
   assert.ok(header.includes("label: 'Trending'"));
   assert.doesNotMatch(header, /label: 'Videos'|label: 'Friends'|label: 'Reels'/);
   assert.ok(header.includes('nx-feed-category-row sticky top-0'));
-  assert.ok(header.includes('bg-[#B69AFB]'));
+  assert.ok(header.includes('bg-[#A855F7]'));
 });
 
 

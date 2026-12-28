@@ -1559,7 +1559,7 @@ export default function ProfileView({
       // The profile-grid viewer receives the same authoritative Spark state
       // as the feed. Without this projection, reopening a video from the grid
       // can render its stale post snapshot with an unfilled Spark icon.
-      isLikedByUser: userSparks.includes(post.id),
+      isLikedByUser: userSparks.includes(post.id) || (Boolean(post.isRepost && post.sourcePostId) && userSparks.includes(String(post.sourcePostId))),
       isVerified: false,
       identityVerified: Boolean(identityVerification),
       comments: (post.comments || []).map(comment => comment.userId === currentUser.id
@@ -1603,7 +1603,9 @@ export default function ProfileView({
     // Drive profile tabs from the complete author subscription, not the bounded
     // home-feed page. Keep post order and media visible after refresh/pagination.
     const allActive = [...myPosts].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    const userMyPosts = allActive;
+    // Reposts and quote posts are attributed publications, not original posts authored by this profile.
+    // Keep them available to their dedicated tabs while excluding them from the normal media/posts grid.
+    const userMyPosts = allActive.filter(post => !post.isRepost && !post.isQuoteRepost);
 
     switch (profileTab) {
       case 'media':
@@ -4298,7 +4300,10 @@ export default function ProfileView({
             creatorPosts={orderedGridPosts}
             currentUser={currentUser}
             onClose={() => setSelectedGridPost(null)}
-            onLikePost={onLikePost}
+            onLikePost={(postId) => {
+              const activePost = orderedGridPosts.find(post => post.id === postId) || selectedGridPostForViewer;
+              return onLikePost(activePost?.isRepost && activePost.sourcePostId ? activePost.sourcePostId : postId);
+            }}
             onToggleFollow={onToggleFollow}
             isFollowing={isFollowing}
             onAddComment={onAddComment}

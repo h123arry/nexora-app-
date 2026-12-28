@@ -5,6 +5,7 @@ export interface PostLikeResult {
   liked: boolean;
   likes: number;
   changed: boolean;
+  postId: string;
 }
 
 export async function setPostLike(
@@ -17,16 +18,30 @@ export async function setPostLike(
   if (typeof postId !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(postId)) throw new Error('Invalid post ID.');
   if (typeof desiredLiked !== 'boolean') throw new Error('A desired like state is required.');
 
-  const postRef = db.collection('posts').doc(postId);
-  const likeRef = db.collection('users').doc(uid).collection('postLikes').doc(postId);
+  const requestedPostRef = db.collection('posts').doc(postId);
   return db.runTransaction(async (transaction) => {
-    const [postSnapshot, likeSnapshot] = await Promise.all([
-      transaction.get(postRef),
-      transaction.get(likeRef),
-    ]);
+    const requestedPostSnapshot = await transaction.get(requestedPostRef);
+    if (!requestedPostSnapshot.exists || requestedPostSnapshot.get('audience') !== 'public') {
+      throw new Error('This public post is unavailable.');
+    }
+
+    // A repost is an attributed pointer to the source publication. Store the Spark
+    // against the source so every repost shares one canonical like state and count.
+    const candidateSourcePostId = requestedPostSnapshot.get('sourcePostId');
+    const sourcePostId = requestedPostSnapshot.get('isRepost') === true
+      && typeof candidateSourcePostId === 'string'
+      && /^[A-Za-z0-9_-]{1,150}$/.test(candidateSourcePostId)
+      ? candidateSourcePostId
+      : postId;
+    const postRef = db.collection('posts').doc(sourcePostId);
+    const postSnapshot = sourcePostId === postId
+      ? requestedPostSnapshot
+      : await transaction.get(postRef);
     if (!postSnapshot.exists || postSnapshot.get('audience') !== 'public') {
       throw new Error('This public post is unavailable.');
     }
+    const likeRef = db.collection('users').doc(uid).collection('postLikes').doc(sourcePostId);
+    const likeSnapshot = await transaction.get(likeRef);
     const currentlyLiked = likeSnapshot.exists;
     const rawAuthorId = postSnapshot.get('userId') || postSnapshot.get('authorId');
     const authorId = typeof rawAuthorId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(rawAuthorId) ? rawAuthorId : '';
@@ -43,7 +58,7 @@ export async function setPostLike(
     const recipientPrivateRef = authorId && authorId !== uid
       ? db.collection('users').doc(authorId)
       : null;
-    const sparkEventId = createHash('sha256').update(uid + ':' + postId).digest('hex').slice(0, 48);
+    const sparkEventId = createHash('sha256').update(uid + ':' + sourcePostId).digest('hex').slice(0, 48);
     const sparkEventRef = authorId && authorId !== uid
       ? db.collection('users').doc(authorId).collection('sparkEvents').doc(sparkEventId)
       : null;
@@ -54,11 +69,11 @@ export async function setPostLike(
     ]);
     const countValue = postSnapshot.get('likes');
     const count = Number.isSafeInteger(countValue) && countValue >= 0 ? countValue as number : 0;
-    if (currentlyLiked === desiredLiked) return { liked: currentlyLiked, likes: count, changed: false };
+    if (currentlyLiked === desiredLiked) return { liked: currentlyLiked, likes: count, changed: false, postId: sourcePostId };
 
     if (desiredLiked) {
       transaction.create(likeRef, {
-        postId,
+        postId: sourcePostId,
         userId: uid,
         createdAt: FieldValue.serverTimestamp(),
       });
@@ -100,7 +115,7 @@ export async function setPostLike(
         const actor = actorProfileSnapshot?.data() || {};
         transaction.set(sparkEventRef, {
           id: sparkEventId,
-          postId,
+          postId: sourcePostId,
           creatorId: authorId,
           fromUserId: uid,
           username: typeof actor.username === 'string' ? actor.username.slice(0, 80) : 'member',
@@ -121,12 +136,12 @@ export async function setPostLike(
         username: typeof profile.username === 'string' ? profile.username.slice(0, 80) : 'A Nexora member',
         actorName: typeof profile.name === 'string' ? profile.name.slice(0, 100) : '',
         avatar: typeof profile.avatar === 'string' ? profile.avatar.slice(0, 1000) : '',
-        targetId: postId,
+        targetId: sourcePostId,
         content: 'sparked your post.',
         timestamp: new Date().toISOString(),
         isRead: false,
       });
     }
-    return { liked: desiredLiked, likes: nextCount, changed: true };
+    return { liked: desiredLiked, likes: nextCount, changed: true, postId: sourcePostId };
   });
 }

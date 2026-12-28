@@ -458,7 +458,7 @@ export async function publishPostNow(post: any, signal?: AbortSignal): Promise<v
   cacheManager.setPost(sanitizedPost.id, sanitizedPost);
 }
 
-export async function setPostSparkState(uid: string, postId: string, liked: boolean): Promise<{ liked: boolean; likes: number; changed?: boolean }> {
+export async function setPostSparkState(uid: string, postId: string, liked: boolean): Promise<{ liked: boolean; likes: number; changed?: boolean; postId?: string }> {
   const user = auth.currentUser;
   if (!user || user.uid !== uid) throw new Error('Sign in to this account before sending a Spark.');
   if (typeof postId !== 'string' || !postId.trim() || postId.length > 150 || typeof liked !== 'boolean') {
@@ -470,12 +470,12 @@ export async function setPostSparkState(uid: string, postId: string, liked: bool
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ postId, liked }),
   });
-  const payload = await response.json().catch(() => ({})) as { liked?: boolean; likes?: number; changed?: boolean; error?: string };
+  const payload = await response.json().catch(() => ({})) as { liked?: boolean; likes?: number; changed?: boolean; postId?: string; error?: string };
   if (!response.ok) throw new Error(payload.error || 'NEXORA could not save this Spark right now. Please try again.');
   if (payload.liked !== liked || !Number.isSafeInteger(payload.likes) || (payload.likes as number) < 0) {
     throw new Error('The Spark service returned an invalid confirmation.');
   }
-  return { liked: payload.liked, likes: payload.likes as number, changed: payload.changed };
+  return { liked: payload.liked, likes: payload.likes as number, changed: payload.changed, postId: payload.postId };
 }
 
 export async function addFollow(followerId: string, followingId: string) {

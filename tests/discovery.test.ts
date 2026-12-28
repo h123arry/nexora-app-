@@ -95,6 +95,20 @@ describe('discovery service', () => {
     assert.deepEqual(ranked.slice(0, 5).map(item => item.post.userId), ['same', 'same', 'other', 'same', 'same']);
   });
 
+  it('interleaves different creators by default so the same creator is not consecutive', () => {
+    const ranked = rankPosts([
+      post({ id: 'a1', userId: 'same', likes: 1000 }),
+      post({ id: 'a2', userId: 'same', likes: 900 }),
+      post({ id: 'a3', userId: 'same', likes: 800 }),
+      post({ id: 'b1', userId: 'other', likes: 10 }),
+      post({ id: 'c1', userId: 'third', likes: 5 }),
+    ]);
+    const authors = ranked.map(item => item.post.userId);
+    for (let index = 1; index < authors.length; index += 1) {
+      assert.notEqual(authors[index], authors[index - 1]);
+    }
+  });
+
   it('keeps a single creator feed usable while respecting the per-creator cap', () => {
     const ranked = rankPosts([
       post({ id: 'a1', userId: 'only', likes: 100 }),
