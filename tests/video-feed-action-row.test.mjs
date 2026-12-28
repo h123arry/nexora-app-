@@ -15,7 +15,7 @@ assert.match(feedCard, /\{post\.videoUrl && \(/);
   assert.match(feedCard, /More video options/);
   assert.match(feedCard, /video views/);
   assert.match(feedCard, /post\.bookmarksCount \|\| post\.saves/);
-  assert.match(feedCard, /nx-video-feed-actions[^\n]*!mt-0/);
+  assert.match(feedCard, /nx-video-feed-actions[^\n]*mt-0!/);
   const actionBlockStart = feedCard.indexOf('nx-video-feed-actions');
   const sparkAction = feedCard.indexOf('onClick={() => onSpark(post.id)}', actionBlockStart);
   const viewLabel = feedCard.indexOf('video views', actionBlockStart);
