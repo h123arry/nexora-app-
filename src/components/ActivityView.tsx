@@ -5,7 +5,7 @@ import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { User, Notification } from '../types';
 import OriginAttributionInbox from './OriginAttributionInbox';
-import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight, RefreshCw, Radio, Gift, Brain, Scale } from 'lucide-react';
+import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight, RefreshCw, Radio, Gift, Brain, Scale, Check, Mail } from 'lucide-react';
 import { matchesActivityCategory } from '../utils/activityCategories';
 import { parseNotificationDate } from '../utils/notificationTime';
 import { addFollow } from '../services/dataService';
@@ -266,6 +266,17 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     }
   };
 
+  const toggleNotificationRead = async (notification: Notification) => {
+    if (!db || !auth.currentUser || auth.currentUser.uid !== currentUser.id) return;
+    try {
+      await updateDoc(doc(db, 'users', currentUser.id, 'notifications', notification.id), {
+        isRead: !notification.isRead,
+      });
+    } catch {
+      console.warn('[ActivityView] Notification read-state toggle failed.');
+    }
+  };
+
   const openNotification = (notification: Notification) => {
     if (!notification.isRead) void markAsRead(notification.id);
     const type = String(notification.type || '').toLowerCase();
@@ -395,6 +406,9 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                       </button>
                     )}
                   </div>
+                  <button type="button" onClick={(event) => { event.stopPropagation(); void toggleNotificationRead(notif); }} aria-label={notif.isRead ? 'Mark as unread' : 'Mark as read'} title={notif.isRead ? 'Mark as unread' : 'Mark as read'} className="mt-0.5 rounded-full p-2 text-zinc-600 transition-colors hover:bg-white/[0.04] hover:text-violet-200 focus-visible:text-violet-200">
+                    {notif.isRead ? <Mail className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+                  </button>
                   <button onClick={(e) => { e.stopPropagation(); deleteNotification(notif.id); }} aria-label="Delete notification" className="mt-0.5 rounded-full p-2 text-zinc-600 opacity-70 transition-colors hover:bg-white/[0.04] hover:text-red-300 focus-visible:opacity-100 focus-visible:text-red-300 group-hover:opacity-100">
                     <Trash2 className='h-4 w-4'/>
                   </button>
