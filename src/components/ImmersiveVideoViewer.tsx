@@ -409,6 +409,7 @@ export default function ImmersiveVideoViewer({
       transition={{ duration: 0.15, ease: "easeOut" }}
       className="nx-reels-viewer fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center overflow-hidden w-full select-none"
       style={{ height: viewerViewportHeight ? `${viewerViewportHeight}px` : '100dvh', top: 0 }}
+      data-comments-open={isCommentsOpen ? 'true' : 'false'}
     >
       {/* Related-content discovery replaces redundant top-right viewer controls. */}
       <div
