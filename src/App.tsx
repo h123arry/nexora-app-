@@ -1899,6 +1899,10 @@ export default function App() {
         setUserBookmarks(previous => shouldBookmark
           ? [...new Set([...previous, postId])]
           : previous.filter(id => id !== postId));
+        setPosts(previous => previous.map(post => post.id !== postId ? post : ({
+          ...post,
+          bookmarksCount: Math.max(0, (post.bookmarksCount ?? post.saves ?? 0) + (shouldBookmark ? 1 : -1)),
+        })));
         window.dispatchEvent(new CustomEvent('update-collections'));
       }).catch(() => {
         window.dispatchEvent(new CustomEvent('toast', {
