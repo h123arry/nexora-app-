@@ -717,11 +717,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
 
       {/* Video engagement lives below the media, matching NEXORA's horizontal post actions. */}
       {post.videoUrl && (
-        <div className="nx-video-feed-actions mx-4 sm:mx-6 mt-2 mb-1 border-b border-white/[0.045] pb-2">
-          <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium text-white/45" aria-label={`${(post.views || 0).toLocaleString()} video views`}>
-            <Eye className="h-3.5 w-3.5" />
-            <span>{(post.views || 0).toLocaleString()} views</span>
-          </div>
+        <div className="nx-video-feed-actions mx-4 sm:mx-6 mt-0 mb-1 border-b border-white/[0.045] pb-2">
           <div className="flex items-center justify-between gap-2 text-white">
             <div className="flex min-w-0 items-center gap-3 sm:gap-5">
               <button type="button" onClick={() => onSpark(post.id)} aria-label={`${post.isLikedByUser ? 'Un-spark' : 'Spark'} video; ${post.likes} sparks`} aria-pressed={!!post.isLikedByUser} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-violet-200">
@@ -745,6 +741,10 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                 <MoreHorizontal className="h-5 w-5" />
               </button>
             </div>
+          </div>
+          <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium text-white/45" aria-label={`${(post.views || 0).toLocaleString()} video views`}>
+            <Eye className="h-3.5 w-3.5" />
+            <span>{(post.views || 0).toLocaleString()} views</span>
           </div>
         </div>
       )}
