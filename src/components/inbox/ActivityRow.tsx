@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../../lib/apiBaseUrl';
 import React from 'react';
 import { Notification } from '../../types';
 
@@ -9,7 +10,7 @@ export const ActivityRow: React.FC<ActivityRowProps> = ({ notification }) => {
   return (
     <div className={`flex items-start gap-4 p-4 hover:bg-violet-950/15 cursor-pointer transition-all ${notification.isRead ? 'opacity-60' : ''}`}>
       <img 
-        src={notification.avatar} 
+        src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(notification.avatar))} 
         alt={notification.username} 
         className="w-10 h-10 rounded-full"
         referrerPolicy="no-referrer"
