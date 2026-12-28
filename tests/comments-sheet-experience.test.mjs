@@ -254,8 +254,10 @@ test('profile video viewer keeps the playing video visible while compact comment
     readFile(new URL('../src/components/ImmersiveVideoViewer.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
   ]);
   assert.match(viewer, /window\.visualViewport/);
+  assert.doesNotMatch(css, /\.nx-reels-viewer\s*\{[^}]*height:\s*100svh\s*!important/);
   assert.match(viewer, /height: isCommentsOpen \? '42%' : '100%'/);
   assert.match(viewer, /flex: '1 1 58%'/);
   assert.match(viewer, /nx-profile-video-actions/);
