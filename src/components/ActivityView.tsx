@@ -190,6 +190,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     const type = String(notification.type || '').toLowerCase();
     const targetId = String((notification as any).targetId || '');
     if (type === 'security' || targetId === 'account-security') {
+      window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'settings' } }));
       window.dispatchEvent(new CustomEvent('nexora-open-settings', { detail: { section: 'security' } }));
       return;
     }
