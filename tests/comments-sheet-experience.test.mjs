@@ -246,3 +246,28 @@ test('reply Spark state is restored from authenticated server markers before tog
   assert.match(feed, /setLocalPosts\(previous => previous\.map/);
   assert.match(feed, /replySparkLoadFailedPostId === post\.id/);
 });
+
+
+test('profile video viewer keeps the playing video visible while compact comments resize for the keyboard', async () => {
+  const [viewer, profile, app] = await Promise.all([
+    readFile(new URL('../src/components/ImmersiveVideoViewer.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
+  ]);
+  assert.match(viewer, /window\.visualViewport/);
+  assert.match(viewer, /height: isCommentsOpen \? '42%' : '100%'/);
+  assert.match(viewer, /flex: '1 1 58%'/);
+  assert.match(viewer, /nx-profile-video-actions/);
+  assert.match(viewer, /aria-label="Open comments"/);
+  assert.match(viewer, /aria-label="Repost video"/);
+  assert.match(viewer, /Bookmark video/);
+  assert.match(viewer, /video views/);
+  assert.doesNotMatch(viewer, /p-3 rounded-2xl bg-slate-950\/40/);
+  assert.doesNotMatch(viewer, /bg-white\/2 p-2 rounded-xl border border-white\/3/);
+  assert.match(viewer, /border-b border-white\/\[0\.07\] px-1 py-2\.5/);
+  assert.match(profile, /onAddReply=\{onAddReply\}/);
+  assert.match(profile, /onRepostPost=\{onRepostPost\}/);
+  assert.match(profile, /onBookmarkPost=\{onBookmarkPost\}/);
+  assert.match(app, /bookmarkedPostIds=\{userBookmarks\}/);
+  assert.match(app, /onAddReply=\{handleAddReply\}/);
+});
