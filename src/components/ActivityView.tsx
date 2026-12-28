@@ -26,6 +26,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
   const [loadError, setLoadError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'All' | 'Account' | 'Creator' | 'Live' | 'Messages' | 'Comments' | 'Mentions' | 'Sparks' | 'Reposts' | 'Followers' | 'Circles'>('All');
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [expandedNotificationId, setExpandedNotificationId] = useState<string | null>(null);
   const [retryVersion, setRetryVersion] = useState(0);
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
@@ -96,8 +97,8 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
   }, [currentUser.id]);
 
   const filteredNotifications = useMemo(
-    () => allNotifications.filter(notification => matchesActivityCategory(notification, activeTab)),
-    [allNotifications, activeTab],
+    () => allNotifications.filter(notification => matchesActivityCategory(notification, activeTab) && (!unreadOnly || !notification.isRead)),
+    [allNotifications, activeTab, unreadOnly],
   );
 
   // A device push can deep-link directly to the saved inbox item.
@@ -321,6 +322,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
           );
         })}
         </div>
+        <button type="button" onClick={() => setUnreadOnly(value => !value)} aria-pressed={unreadOnly} className={`mr-1 rounded-full px-2.5 py-2 text-[10px] font-semibold transition-colors ${unreadOnly ? 'bg-violet-500/15 text-violet-200' : 'text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200'}`}>Unread{unreadCount > 0 ? ` ${unreadCount > 99 ? '99+' : unreadCount}` : ''}</button>
         <button type="button" onClick={() => void markAllAsRead()} disabled={unreadCount === 0 || isMarkingAllRead} aria-label="Mark all notifications as read" className="mr-2 rounded-full px-3 py-2 text-[10px] font-semibold text-violet-300 transition-colors hover:bg-violet-400/10 hover:text-white disabled:cursor-not-allowed disabled:text-zinc-600 whitespace-nowrap">{isMarkingAllRead ? 'Marking…' : 'Read all'}</button>
       </div>
 
@@ -342,8 +344,8 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
               <Bell className="w-10 h-10 text-zinc-700" />
             </div>
             <div className='space-y-1'>
-                <p className="text-white text-lg font-bold">{activeTab === 'All' ? 'You’re all caught up.' : `No ${activeTab.toLowerCase()} activity yet.`}</p>
-                <p className="text-zinc-500 text-sm max-w-[250px]">{activeTab === 'All' ? "When people interact with you, you’ll see everything here." : `New ${activeTab.toLowerCase()} notifications will appear here.`}</p>
+                <p className="text-white text-lg font-bold">{unreadOnly ? 'You’re all caught up.' : activeTab === 'All' ? 'You’re all caught up.' : `No ${activeTab.toLowerCase()} activity yet.`}</p>
+                <p className="text-zinc-500 text-sm max-w-[250px]">{unreadOnly ? 'There are no unread notifications in this view.' : activeTab === 'All' ? "When people interact with you, you’ll see everything here." : `New ${activeTab.toLowerCase()} notifications will appear here.`}</p>
             </div>
           </div>
         ) : (
