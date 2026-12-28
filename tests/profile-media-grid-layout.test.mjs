@@ -24,6 +24,7 @@ test('profile video tiles render still posters, never inline-playing video eleme
   const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
   assert.match(grid, /data-profile-video-poster-fallback/);
   assert.match(grid, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(thumbnail\)\)/);
+  assert.match(grid, /src=\{safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(thumbnail\)\)\}/);
   assert.doesNotMatch(grid, /<video[\s\S]*?onLoadedMetadata/);
   assert.match(grid, /onError=\{handleProfileGridThumbnailError\}/);
   assert.match(profile, /function handleProfileGridThumbnailError\(/);
