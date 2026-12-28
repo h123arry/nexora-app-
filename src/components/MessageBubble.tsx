@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Play, Pause, Check, CheckCheck, Pin, Trash2, Edit, Globe, Quote, MapPin, FileText, Download, Loader2, Copy, Info, Star, CheckSquare, X } from 'lucide-react';
 import { ExtendedMessage } from '../types';
 import RelativeTime from './RelativeTime';
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 
 const MESSAGE_REACTION_OPTIONS = ['❤️', '😂', '🥹', '😊', '😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😇', '🙂', '🐶', '🐱', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🍏', '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍈', '🍒'] as const;
 
@@ -279,7 +280,7 @@ export default function MessageBubble({
           onViewProfile ? (
             <button type="button" onClick={onViewProfile} aria-label={`View ${partnerName || 'sender'}'s profile`} className="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-violet-300">
               <img
-                src={partnerAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
+                src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(partnerAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'))}
                 alt=""
                 className="w-7 h-7 rounded-lg object-cover border border-white/10 shadow-md"
                 referrerPolicy="no-referrer"
@@ -287,7 +288,7 @@ export default function MessageBubble({
             </button>
           ) : (
             <img
-              src={partnerAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
+              src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(partnerAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'))}
               alt="Partner avatar"
               className="w-7 h-7 rounded-lg object-cover shrink-0 border border-white/10 shadow-md"
               referrerPolicy="no-referrer"
@@ -370,7 +371,7 @@ export default function MessageBubble({
               >
                 {message.customMediaData.mediaUrl ? (
                   <img 
-                    src={message.customMediaData.mediaUrl} 
+                    src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(message.customMediaData.mediaUrl))} 
                     alt="Story preview" 
                     className="w-10 h-10 rounded-lg object-cover border border-white/10 shrink-0 group-hover/story-preview:scale-105 transition-transform" 
                     referrerPolicy="no-referrer"
@@ -456,7 +457,7 @@ export default function MessageBubble({
                     <div className="flex min-w-0 items-center gap-3">
                       <audio
                         ref={voiceAudioRef}
-                        src={voiceSource}
+                        src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(voiceSource))}
                         preload="metadata"
                         onLoadedMetadata={event => setVoiceTotalDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
                         onTimeUpdate={event => setVoiceCurrentTime(event.currentTarget.currentTime)}
@@ -507,22 +508,22 @@ export default function MessageBubble({
               <div ref={mediaPreviewRef} className="mb-1 block w-full min-w-[220px] max-w-[min(82vw,480px)] overflow-hidden bg-transparent">
                 {message.mediaType === 'image' ? (
                   privateMediaUrl
-                    ? <a href={privateMediaUrl} target="_blank" rel="noreferrer"><img src={privateMediaUrl} alt={message.fileName || 'Shared image'} className="block h-auto max-h-[520px] w-full object-contain" loading="lazy" /></a>
+                    ? <a href={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(privateMediaUrl))} target="_blank" rel="noreferrer"><img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(privateMediaUrl))} alt={message.fileName || 'Shared image'} className="block h-auto max-h-[520px] w-full object-contain" loading="lazy" /></a>
                     : <button type="button" onClick={() => void loadPrivateMedia()} className="flex min-h-28 w-full flex-col items-center justify-center gap-2 p-4 text-xs text-violet-200"><span>{loadingPrivateMedia ? 'Loading private media…' : 'Tap to load photo'}</span>{privateMediaError && <span role="status" className="text-rose-300">{privateMediaError}</span>}</button>
                 ) : message.mediaType === 'video' ? (
                   privateMediaUrl
-                    ? <video controls playsInline preload="metadata" src={privateMediaUrl} className="block h-auto max-h-[520px] w-full bg-transparent object-contain" aria-label={message.fileName || 'Shared video'} />
+                    ? <video controls playsInline preload="metadata" src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(privateMediaUrl))} className="block h-auto max-h-[520px] w-full bg-transparent object-contain" aria-label={message.fileName || 'Shared video'} />
                     : <button type="button" onClick={() => void loadPrivateMedia()} className="flex min-h-28 w-full flex-col items-center justify-center gap-2 p-4 text-xs text-violet-200"><Play className="h-7 w-7"/>{loadingPrivateMedia ? 'Loading private video…' : 'Tap to load video'}{privateMediaError && <span role="status" className="text-rose-300">{privateMediaError}</span>}</button>
                 ) : message.mediaType === 'audio' ? (
                   privateMediaUrl
-                    ? <audio controls preload="none" src={privateMediaUrl} className="w-full p-2" aria-label={message.fileName || 'Shared audio'} />
+                    ? <audio controls preload="none" src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(privateMediaUrl))} className="w-full p-2" aria-label={message.fileName || 'Shared audio'} />
                     : <button type="button" onClick={() => void loadPrivateMedia()} className="flex min-h-16 w-full items-center gap-3 p-3 text-left text-xs text-violet-100"><Play className="h-6 w-6"/><span className="min-w-0 flex-1 truncate">{message.fileName || 'Audio file'}<small className="block text-[10px] text-white/45">{loadingPrivateMedia ? 'Loading securely…' : 'Tap to play'}</small></span></button>
                 ) : (
                   <div className="flex items-center gap-3 p-3">
                     <FileText className="h-7 w-7 shrink-0 text-violet-300"/>
                     <span className="min-w-0 flex-1 truncate text-xs text-white">{message.fileName || 'Document'}<small className="block text-[10px] text-white/45">{message.fileSize || 'Private attachment'}</small></span>
                     {privateMediaUrl
-                      ? <a href={privateMediaUrl} download={message.fileName || 'attachment'} aria-label="Download attachment" className="rounded-lg bg-violet-600 p-2 text-white"><Download className="h-4 w-4"/></a>
+                      ? <a href={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(privateMediaUrl))} download={message.fileName || 'attachment'} aria-label="Download attachment" className="rounded-lg bg-violet-600 p-2 text-white"><Download className="h-4 w-4"/></a>
                       : <button type="button" disabled={loadingPrivateMedia} onClick={() => void loadPrivateMedia()} aria-label="Download attachment" className="rounded-lg bg-violet-600 p-2 text-white disabled:opacity-50">{loadingPrivateMedia ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>}</button>}
                   </div>
                 )}
@@ -543,7 +544,7 @@ export default function MessageBubble({
                 </div>
                 {message.customMediaData.mediaUrl ? (
                   <img 
-                    src={message.customMediaData.mediaUrl} 
+                    src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(message.customMediaData.mediaUrl))} 
                     alt="Shared post content" 
                     className="w-full h-32 rounded-xl object-cover border border-white/5" 
                     referrerPolicy="no-referrer"
@@ -572,7 +573,7 @@ export default function MessageBubble({
                 {message.customMediaData.mediaUrl ? (
                   <div className="relative rounded-xl overflow-hidden border border-white/10 aspect-3/4">
                     <img 
-                      src={message.customMediaData.mediaUrl} 
+                      src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(message.customMediaData.mediaUrl))} 
                       alt="Reel content" 
                       className="w-full h-40 object-cover" 
                       referrerPolicy="no-referrer"
@@ -599,7 +600,7 @@ export default function MessageBubble({
               >
                 <div className="text-center">
                   <img 
-                    src={message.customMediaData.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'} 
+                    src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(message.customMediaData.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'))} 
                     alt={message.customMediaData.name} 
                     className="w-12 h-12 rounded-full border-2 border-white/10 object-cover mx-auto" 
                     referrerPolicy="no-referrer"
