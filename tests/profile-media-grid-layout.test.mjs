@@ -53,5 +53,7 @@ test('home feed exposes exactly For You, Following and Trending as its sticky ca
   assert.doesNotMatch(header, /label: 'Videos'|label: 'Friends'|label: 'Reels'/);
   assert.match(header, /nx-feed-category-row sticky top-0/);
   assert.match(styles, /\.nx-feed-category-row[\s\S]*?position: sticky !important/);
+  assert.match(feed, /const preferredTab = String\(preferences\.tab\)/);
+  assert.doesNotMatch(feed, /feedTab === 'posts' && post\.videoUrl/);
 });
 
