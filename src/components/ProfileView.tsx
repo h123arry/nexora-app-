@@ -439,7 +439,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
               ) : thumbnail ? (
                 <>
                 <img 
-                  src={normalizeMediaDeliveryUrl(thumbnail)} 
+                  src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(thumbnail))} 
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" 
