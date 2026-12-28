@@ -122,7 +122,7 @@ export async function searchPublicDirectory(
     ...strings(viewerData?.feed?.blockedCreatorIds),
   ]);
   const candidates = [...new Map([...peopleByUsername, ...peopleByName, ...peopleByTitle].map(doc => [doc.id, doc])).values()]
-    .filter(doc => doc.id !== viewerUid && doc.get('isBanned') !== true && doc.get('isSuspended') !== true && doc.get('isSeedProfile') !== true)
+    .filter(doc => doc.id !== viewerUid && doc.get('isSeedProfile') !== true)
     .sort((a, b) => {
       const relevance = (doc: QueryDocumentSnapshot) => {
         const username = String(doc.get('username') || '').toLocaleLowerCase();
@@ -138,10 +138,11 @@ export async function searchPublicDirectory(
 
   const people = (await Promise.all(candidates.map(async candidate => {
     if (viewerBlocks.has(candidate.id)) return null;
-    const [settings, follow, accountStatus] = await Promise.all([
+    const [settings, follow, accountStatus, verifiedIdentity] = await Promise.all([
       db.collection('users').doc(candidate.id).collection('settings').doc('preferences').get(),
       db.collection('follows').doc(viewerUid + '_' + candidate.id).get(),
       db.collection('accountStatus').doc(candidate.id).get(),
+      db.collection('verifiedIdentities').doc(candidate.id).get(),
     ]);
     const privacy = settings.data() || {};
     if (hasActiveAccountRestriction(candidate.data(), accountStatus.data() || {})) return null;
@@ -160,7 +161,8 @@ export async function searchPublicDirectory(
       name: String(data.name || data.username || 'NEXORA member'),
       avatar: String(data.avatar || ''),
       bio: String(data.bio || ''),
-      isVerified: data.isVerified === true,
+      // Public identity badges come only from the server-approved identity record.
+      isVerified: verifiedIdentity.exists && verifiedIdentity.get('status') === 'verified',
     };
   }))).filter((item): item is NonNullable<typeof item> => item !== null);
 
