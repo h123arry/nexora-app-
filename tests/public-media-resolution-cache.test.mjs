@@ -12,7 +12,7 @@ const cache = server.slice(cacheStart, cacheEnd);
 
 test('public media resolutions use a bounded short-lived cache', () => {
   assert.match(cache, /PUBLIC_MEDIA_CACHE_TTL_MS = 5 \* 60_000/);
-  assert.match(cache, /PUBLIC_MEDIA_CACHE_STALE_MS = 30 \* 60_000/);
+  assert.match(cache, /PUBLIC_MEDIA_CACHE_STALE_MS = 5 \* 60_000/);
   assert.match(cache, /PUBLIC_MEDIA_CACHE_MAX_ENTRIES = 20_000/);
   assert.match(cache, /while \(publicMediaResolutionCache\.size > PUBLIC_MEDIA_CACHE_MAX_ENTRIES\)/);
 });
