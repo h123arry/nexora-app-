@@ -36,6 +36,11 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     const uid = auth.currentUser?.uid;
     if (!db || !uid || uid !== currentUser.id) {
       setNotifications([]);
+      setOlderNotifications([]);
+      setPageCursor(null);
+      setHasMoreOlder(false);
+      setOlderLoadError('');
+      hasLoadedOlderRef.current = false;
       setLoadError('Sign in to see your notifications.');
       setIsLoading(false);
       return;
@@ -84,6 +89,11 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     return [...byId.values()].sort((a, b) =>
       (parseNotificationDate(b.timestamp)?.getTime() ?? 0) - (parseNotificationDate(a.timestamp)?.getTime() ?? 0));
   }, [notifications, olderNotifications]);
+
+  useEffect(() => {
+    setFollowBackPending([]);
+    setFollowedBackIds([]);
+  }, [currentUser.id]);
 
   const filteredNotifications = useMemo(
     () => allNotifications.filter(notification => matchesActivityCategory(notification, activeTab)),
