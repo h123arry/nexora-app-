@@ -30,5 +30,5 @@ test('previously authorized public media can survive Firestore quota exhaustion 
 });
 
 test('public media redirects have bounded cache headers', () => {
-  assert.match(cache, /public, max-age=60, s-maxage=300, stale-while-revalidate=120, stale-if-error=600/);
+  assert.match(cache, /public, max-age=60, s-maxage=120, stale-while-revalidate=30, stale-if-error=120/);
 });
