@@ -13,6 +13,7 @@ before(async () => {
     ...['viewer', 'public-person', 'private-person', 'blocked-person', 'private-account-person', 'blocks-viewer-person', 'status-restricted-person', 'legacy-flag-cleared', 'legacy-flag-blocked'].map(id => db.doc('users/' + id).delete().catch(() => undefined)),
     db.doc('verifiedIdentities/public-person').delete().catch(() => undefined),
     db.doc('accountStatus/legacy-flag-cleared').delete().catch(() => undefined),
+    db.doc('accountStatus/legacy-flag-blocked').delete().catch(() => undefined),
   ]);
   await db.doc('users/viewer').set({ id: 'viewer', username: 'viewer' });
   await db.doc('users/public-person').set({ id: 'public-person', username: 'nexora_public', name: 'Public Person', isVerified: false });
@@ -48,7 +49,7 @@ before(async () => {
 });
 
 after(async () => {
-  for (const path of ['users/viewer','users/public-person','users/private-person','users/blocked-person','users/private-account-person','users/blocks-viewer-person','users/status-restricted-person','users/visible-late','users/legacy-flag-cleared','users/legacy-flag-blocked','accountStatus/legacy-flag-cleared','verifiedIdentities/public-person','pages/nexora-business','pages/nexora-private-business','communities/nexora-circle','communities/nexora-private-circle']) await db.doc(path).delete().catch(() => undefined);
+  for (const path of ['users/viewer','users/public-person','users/private-person','users/blocked-person','users/private-account-person','users/blocks-viewer-person','users/status-restricted-person','users/visible-late','users/legacy-flag-cleared','users/legacy-flag-blocked','accountStatus/legacy-flag-cleared','accountStatus/legacy-flag-blocked','verifiedIdentities/public-person','pages/nexora-business','pages/nexora-private-business','communities/nexora-circle','communities/nexora-private-circle']) await db.doc(path).delete().catch(() => undefined);
   for (let index = 0; index < 8; index += 1) await db.doc('pages/nexora-business-' + index).delete().catch(() => undefined);
   for (let index = 0; index < 8; index += 1) {
     const id = 'blocked-prefix-' + index;
