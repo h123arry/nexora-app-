@@ -3120,19 +3120,6 @@ body {
   aspect-ratio: 3 / 4 !important;
   border-radius: 2px;
 }
-.nx-profile-shell .nx-profile-media-stats {
-  min-height: 31px;
-  border-top: 1px solid rgba(148, 163, 184, .085);
-  background: #070d17;
-}
-.nx-profile-shell .nx-profile-media-stats > div {
-  padding-top: 7px;
-  padding-bottom: 7px;
-  color: #aab6c7;
-}
-.nx-profile-shell .nx-profile-media-stats svg {
-  opacity: .9;
-}
 .nx-profile-shell .nx-profile-media-item audio {
   min-width: 0;
   max-width: 100%;
@@ -3204,13 +3191,6 @@ body {
 @media (max-width: 640px) {
   .nx-profile-shell .nx-profile-media-grid {
     gap: 2px !important;
-  }
-  .nx-profile-shell .nx-profile-media-stats {
-    min-height: 29px;
-  }
-  .nx-profile-shell .nx-profile-media-stats > div {
-    gap: 3px;
-    font-size: 9px;
   }
 }
 
