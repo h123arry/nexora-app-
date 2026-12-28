@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ChevronLeft, ChevronRight, Zap, Trash, Send, MessageSquare, Search } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Zap, Trash, Send, MessageSquare, Search, Repeat2, Bookmark, Eye } from 'lucide-react';
 import { getNearestMediaIndex, resolvePreservedMediaIndex } from '../utils/immersiveMediaViewerPolicy';
 import { Post, User } from '../types';
 import NexoraVideoPlayer from './NexoraVideoPlayer';
@@ -41,6 +41,9 @@ interface ImmersiveVideoViewerProps {
   followingIds?: string[];
   onAddComment?: (postId: string, content: string) => boolean | void | Promise<boolean | void>;
   onAddReply?: (postId: string, commentId: string, content: string, replyId: string) => boolean | Promise<boolean>;
+  onRepostPost?: (postId: string) => boolean | Promise<boolean>;
+  onBookmarkPost?: (postId: string) => void;
+  bookmarkedPostIds?: string[];
 }
 
 export default function ImmersiveVideoViewer({
@@ -53,7 +56,10 @@ export default function ImmersiveVideoViewer({
   isFollowing = false,
   followingIds,
   onAddComment,
-  onAddReply
+  onAddReply,
+  onRepostPost,
+  onBookmarkPost,
+  bookmarkedPostIds = [],
 }: ImmersiveVideoViewerProps) {
   if (!initialPost) {
     return (
@@ -198,6 +204,24 @@ export default function ImmersiveVideoViewer({
   const [replyInputs, setReplyInputs] = useState<Record<string, string>>({});
   const [sendingReplyIds, setSendingReplyIds] = useState<Record<string, boolean>>({});
   const [replyErrors, setReplyErrors] = useState<Record<string, string>>({});
+  const [isReposting, setIsReposting] = useState(false);
+  const [repostCountOverrides, setRepostCountOverrides] = useState<Record<string, number>>({});
+  const [viewerViewportHeight, setViewerViewportHeight] = useState(() => typeof window !== 'undefined' ? (window.visualViewport?.height || window.innerHeight) : 0);
+
+  // Keep the viewer inside the actually visible viewport when the mobile keyboard opens.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const updateHeight = () => setViewerViewportHeight(viewport?.height || window.innerHeight);
+    updateHeight();
+    viewport?.addEventListener('resize', updateHeight);
+    viewport?.addEventListener('scroll', updateHeight);
+    window.addEventListener('resize', updateHeight);
+    return () => {
+      viewport?.removeEventListener('resize', updateHeight);
+      viewport?.removeEventListener('scroll', updateHeight);
+      window.removeEventListener('resize', updateHeight);
+    };
+  }, []);
 
   // Save last watched position to localStorage whenever currentIndex changes
   useEffect(() => {
@@ -325,6 +349,17 @@ export default function ImmersiveVideoViewer({
     }
   };
 
+  const handleRepost = async (postId: string) => {
+    if (!onRepostPost || isReposting) return;
+    setIsReposting(true);
+    try {
+      const saved = await onRepostPost(postId);
+      if (saved) setRepostCountOverrides(previous => ({ ...previous, [postId]: (previous[postId] ?? (postsToShow.find(post => post.id === postId)?.shares || 0)) + 1 }));
+    } finally {
+      setIsReposting(false);
+    }
+  };
+
   const handleSparkCommentLocal = (commentId: string) => {
     window.dispatchEvent(new CustomEvent('nexora-spark-comment', { 
       detail: { postId: currentPost.id, commentId } 
@@ -372,11 +407,12 @@ export default function ImmersiveVideoViewer({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15, ease: "easeOut" }}
-      className="nx-reels-viewer fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center overflow-hidden h-[100dvh] w-full select-none"
+      className="nx-reels-viewer fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center overflow-hidden w-full select-none"
+      style={{ height: viewerViewportHeight ? `${viewerViewportHeight}px` : '100dvh', top: 0 }}
     >
       {/* Related-content discovery replaces redundant top-right viewer controls. */}
       <div
-        className="absolute left-4 right-4 z-50 flex justify-center pointer-events-none"
+        className={`absolute left-4 right-4 z-50 flex justify-center pointer-events-none ${isCommentsOpen ? 'hidden' : ''}`}
         style={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
       >
         <button
@@ -418,13 +454,13 @@ export default function ImmersiveVideoViewer({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.18, ease: "easeOut" }}
-        className="w-full h-full bg-black relative overflow-hidden"
+        className="w-full h-full min-h-0 bg-black relative overflow-hidden flex flex-col"
       >
         <div
           ref={scrollContainerRef}
           onScroll={handleStageScroll}
-          className="absolute inset-0 h-full w-full overflow-y-auto overscroll-y-contain touch-pan-y"
-          style={{ display: 'flex', flexDirection: 'column', scrollSnapType: 'y mandatory', scrollSnapStop: 'always', scrollbarWidth: 'none', overscrollBehaviorY: 'contain' }}
+          className="relative min-h-0 w-full overflow-y-auto overscroll-y-contain touch-pan-y"
+          style={{ height: isCommentsOpen ? '42%' : '100%', flex: isCommentsOpen ? '0 0 42%' : '1 1 100%', display: 'flex', flexDirection: 'column', scrollSnapType: 'y mandatory', scrollSnapStop: 'always', scrollbarWidth: 'none', overscrollBehaviorY: 'contain' }}
         >
           {postsToShow.map((post, idx) => {
             const isCurrent = idx === currentIndex;
@@ -478,6 +514,25 @@ export default function ImmersiveVideoViewer({
                       window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userIdOrUsername: userId || post.userId || post.username } }));
                     }}
                   />
+                  {isCurrent && (
+                    <div className="nx-profile-video-actions absolute right-3 z-30 flex flex-col items-center gap-3" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 112px)' }} aria-label="Video actions">
+                      <button type="button" onClick={event => { event.stopPropagation(); void handleLike(post.id); }} disabled={isProcessing} aria-label={post.isLikedByUser ? 'Un-spark video' : 'Spark video'} className={`flex min-w-11 flex-col items-center gap-1 text-white drop-shadow-lg ${post.isLikedByUser ? 'text-violet-300' : ''}`}>
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm"><Zap className={`h-6 w-6 ${post.isLikedByUser ? 'fill-current text-violet-300' : ''}`} /></span><span className="text-[10px] font-semibold tabular-nums">{post.likes || 0}</span>
+                      </button>
+                      <button type="button" onClick={event => { event.stopPropagation(); setIsCommentsOpen(true); }} aria-label="Open comments" className="flex min-w-11 flex-col items-center gap-1 text-white drop-shadow-lg">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm"><MessageSquare className="h-6 w-6" /></span><span className="text-[10px] font-semibold tabular-nums">{post.commentsCount ?? post.comments?.length ?? 0}</span>
+                      </button>
+                      <button type="button" onClick={event => { event.stopPropagation(); void handleRepost(post.id); }} disabled={!onRepostPost || isReposting} aria-label="Repost video" className="flex min-w-11 flex-col items-center gap-1 text-white drop-shadow-lg disabled:opacity-50">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm"><Repeat2 className="h-6 w-6" /></span><span className="text-[10px] font-semibold tabular-nums">{repostCountOverrides[post.id] ?? post.shares ?? 0}</span>
+                      </button>
+                      <button type="button" onClick={event => { event.stopPropagation(); onBookmarkPost?.(post.id); }} disabled={!onBookmarkPost} aria-label={bookmarkedPostIds.includes(post.id) ? 'Remove bookmark' : 'Bookmark video'} aria-pressed={bookmarkedPostIds.includes(post.id)} className={`flex min-w-11 flex-col items-center gap-1 drop-shadow-lg disabled:opacity-50 ${bookmarkedPostIds.includes(post.id) ? 'text-violet-300' : 'text-white'}`}>
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm"><Bookmark className={`h-6 w-6 ${bookmarkedPostIds.includes(post.id) ? 'fill-current' : ''}`} /></span><span className="text-[10px] font-semibold tabular-nums">{post.bookmarksCount ?? post.saves ?? 0}</span>
+                      </button>
+                      <div className="flex min-w-11 flex-col items-center gap-1 text-white drop-shadow-lg" aria-label={`${post.views || 0} video views`}>
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm"><Eye className="h-5 w-5" /></span><span className="text-[10px] font-semibold tabular-nums">{post.views || 0}</span>
+                      </div>
+                    </div>
+                  )}
                 ) : isNearby && hasImages ? (
                   <div className="h-full w-full">
                     <NexoraImagePlayer
@@ -519,13 +574,14 @@ export default function ImmersiveVideoViewer({
               initial={{ y: "100%", opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: "100%", opacity: 0 }}
-              transition={{ type: "spring", damping: 26, stiffness: 220 }}
-              className="comments-container absolute bottom-0 inset-x-0 h-[65%] rounded-t-[32px] nx-glass-strong border-t border-white/10 z-40 flex flex-col p-5 shadow-md overflow-hidden"
+              transition={{ type: "spring", damping: 30, stiffness: 260 }}
+              style={{ flex: '1 1 58%', minHeight: 0 }}
+              className="nx-profile-video-comments relative z-40 min-h-0 w-full flex-1 rounded-t-2xl nx-glass-strong border-t border-white/10 flex flex-col px-3 pt-3 pb-[max(8px,env(safe-area-inset-bottom,0px))] shadow-md overflow-hidden"
             >
               {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-white/5 mb-3 shrink-0">
-                <span className="text-[10px] font-mono tracking-widest text-violet-400 font-extrabold uppercase flex items-center gap-1.5">
-                  💬 Comments ({currentPost.comments?.length || 0})
+              <div className="flex items-center justify-between pb-2 border-b border-white/5 mb-1.5 shrink-0">
+                <span className="text-xs font-semibold tracking-normal text-white flex items-center gap-2">
+                  Comments ({currentPost.commentsCount ?? currentPost.comments?.length ?? 0})
                 </span>
                 <button
                   onClick={() => setIsCommentsOpen(false)}
@@ -536,14 +592,14 @@ export default function ImmersiveVideoViewer({
               </div>
 
               {/* Scrollable List */}
-              <div className="space-y-3.5 flex-1 overflow-y-auto pr-1 mb-4 custom-scrollbar">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain pr-1 mb-2 custom-scrollbar">
                 {(!currentPost.comments || currentPost.comments.length === 0) && (
                   <p className="text-[11px] font-mono text-violet-300/40 italic py-6 text-center">
                     No comments yet. Start the conversation!
                   </p>
                 )}
                 {currentPost.comments?.map((c, commentIndex) => (
-                  <div key={c.id} className="p-3 rounded-2xl bg-slate-950/40 border border-white/5 space-y-2.5">
+                  <div key={c.id} className="border-b border-white/[0.07] px-1 py-2.5 space-y-1.5">
                     <div className="flex items-start justify-between gap-2 text-xs">
                       <div 
                         className="flex gap-2 items-center cursor-pointer group/commentuser"
@@ -553,10 +609,10 @@ export default function ImmersiveVideoViewer({
                           window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userIdOrUsername: c.userId || c.username } }));
                         }}
                       >
-                        <img src={c.avatar} alt={c.name} className="w-7 h-7 rounded-lg object-cover ring-1 ring-violet-500/30" />
+                        <img src={c.avatar} alt={c.name} className="w-6 h-6 rounded-full object-cover shrink-0" />
                         <div>
-                          <span className="font-sans font-bold text-violet-200 group-hover/commentuser:underline">{c.name}</span>
-                          <span className="text-[10px] font-mono text-violet-400/60 block group-hover/commentuser:underline">
+                          <span className="font-sans font-semibold text-[11px] text-zinc-100 group-hover/commentuser:underline">{c.name}</span>
+                          <span className="text-[9px] text-zinc-500 block group-hover/commentuser:underline">
                             @{c.username} • <RelativeTime timestamp={c.timestamp} />
                           </span>
                         </div>
@@ -589,13 +645,13 @@ export default function ImmersiveVideoViewer({
                       </div>
                     </div>
                     
-                    <p className="text-xs text-slate-200 pl-9 font-sans">{c.content}</p>
+                    <p className="text-[12px] leading-[1.45] text-zinc-200 pl-8 font-sans break-words">{c.content}</p>
 
                     {/* Standard Threaded/Nested Replies */}
                     {c.replies && c.replies.length > 0 && (
-                      <div className="pl-9 space-y-2.5 pt-1.5 border-l border-white/10 ml-3.5">
+                      <div className="pl-8 ml-2 space-y-1.5 pt-1 border-l border-white/10">
                         {c.replies.map(rep => (
-                          <div key={rep.id} className="text-xs bg-white/2 p-2 rounded-xl border border-white/3">
+                          <div key={rep.id} className="py-1 pl-2">
                             <div 
                               className="flex items-center gap-2 mb-1 cursor-pointer group/replyuser"
                               onClick={(e) => {
@@ -604,7 +660,7 @@ export default function ImmersiveVideoViewer({
                                 window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userIdOrUsername: rep.userId || rep.username } }));
                               }}
                             >
-                              <img src={rep.avatar} alt={rep.name} className="w-5 h-5 rounded-md object-cover ring-1 ring-violet-500/20" />
+                              <img src={rep.avatar} alt={rep.name} className="w-5 h-5 rounded-full object-cover" />
                               <div>
                                 <span className="font-sans font-black text-violet-200 text-[11px] group-hover/replyuser:underline">{rep.name}</span>
                                 <span className="text-[9px] font-mono text-violet-400/50 block group-hover/replyuser:underline">
@@ -619,7 +675,7 @@ export default function ImmersiveVideoViewer({
                     )}
 
                     {/* Reply compose activator */}
-                    <div className="pl-9">
+                    <div className="pl-8">
                       {replyErrors[c.id] && <p role="alert" className="mt-1 text-[10px] text-rose-300">{replyErrors[c.id]}</p>}
                       {activeReplyFieldId === c.id ? (
                         <div className="flex gap-2 mt-2">
@@ -664,12 +720,14 @@ export default function ImmersiveVideoViewer({
               <div className="flex items-center gap-2 pt-2 border-t border-white/5 shrink-0">
                 <input 
                   type="text"
-                  placeholder="Add a friendly comment..."
+                  placeholder="Add a comment..."
                   value={commentInput}
+                  enterKeyHint="send"
+                  autoComplete="off"
                   onChange={(e) => setCommentInput(e.target.value)}
                   onKeyDown={(e) => { if(e.key === 'Enter' && !e.nativeEvent.isComposing) void handleSendComment(); }}
                   disabled={isSendingComment}
-                  className="flex-1 nx-field py-2 px-4 text-xs text-white placeholder-zinc-500"
+                  className="min-w-0 flex-1 nx-field py-2.5 px-3 text-sm text-white placeholder-zinc-500"
                 />
                 <button 
                   onClick={() => void handleSendComment()}
