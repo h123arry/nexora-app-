@@ -2378,8 +2378,7 @@ export default function FeedView({
           </div>
         </div>
 
-        {/* This row is a direct child of the scrolling feed, so it stays pinned
-            above posts and videos after the NEXORA brand row scrolls away. */}
+        {/* Keep the section selector anchored below the app top chrome; the brand row may scroll away. */}
         <div className="nx-feed-category-row sticky top-0 z-50 flex items-center px-4 sm:px-7 py-1">
           <div role="group" aria-label="Home feed sections" className="flex w-full items-center justify-center gap-7 sm:justify-start sm:gap-10">
             {([
