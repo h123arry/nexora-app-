@@ -22,7 +22,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loadError, setLoadError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'All' | 'Account' | 'Messages' | 'Comments' | 'Mentions' | 'Sparks' | 'Reposts' | 'Followers' | 'Circles'>('All');
+  const [activeTab, setActiveTab] = useState<'All' | 'Account' | 'Creator' | 'Live' | 'Messages' | 'Comments' | 'Mentions' | 'Sparks' | 'Reposts' | 'Followers' | 'Circles'>('All');
   const [expandedNotificationId, setExpandedNotificationId] = useState<string | null>(null);
   const [retryVersion, setRetryVersion] = useState(0);
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
@@ -223,7 +223,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       {/* Tabs */}
       <div className="sticky top-0 z-10 flex items-center border-b border-white/[0.06] bg-[#0A0A0A]/90 backdrop-blur-xl">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar">
-        {(['All', 'Account', 'Messages', 'Comments', 'Mentions', 'Sparks', 'Reposts', 'Followers', 'Circles'] as const).map(tab => {
+        {(['All', 'Account', 'Creator', 'Live', 'Messages', 'Comments', 'Mentions', 'Sparks', 'Reposts', 'Followers', 'Circles'] as const).map(tab => {
           const unread = notifications.filter(n => !n.isRead && matchesActivityCategory(n, tab)).length;
           return (
             <button key={tab} onClick={() => setActiveTab(tab)}
