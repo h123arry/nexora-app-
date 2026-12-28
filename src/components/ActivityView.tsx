@@ -8,6 +8,7 @@ import OriginAttributionInbox from './OriginAttributionInbox';
 import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight, RefreshCw, Radio } from 'lucide-react';
 import { matchesActivityCategory } from '../utils/activityCategories';
 import { parseNotificationDate } from '../utils/notificationTime';
+import { addFollow } from '../services/dataService';
 
 
 interface ActivityViewProps {
@@ -28,6 +29,8 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
   const [expandedNotificationId, setExpandedNotificationId] = useState<string | null>(null);
   const [retryVersion, setRetryVersion] = useState(0);
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
+  const [followBackPending, setFollowBackPending] = useState<string[]>([]);
+  const [followedBackIds, setFollowedBackIds] = useState<string[]>([]);
 
   useEffect(() => {
     const uid = auth.currentUser?.uid;
@@ -128,6 +131,21 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       console.warn('[ActivityView] Mark-all-read operation failed.');
     } finally {
       setIsMarkingAllRead(false);
+    }
+  };
+
+  const handleFollowBack = async (notification: Notification) => {
+    const actorId = notification.userId;
+    if (!actorId || actorId === 'multiple' || actorId === currentUser.id
+      || followedBackIds.includes(actorId) || followBackPending.includes(actorId)) return;
+    setFollowBackPending(previous => [...previous, actorId]);
+    try {
+      await addFollow(currentUser.id, actorId);
+      setFollowedBackIds(previous => [...previous, actorId]);
+    } catch {
+      console.warn('[ActivityView] Follow-back action failed.');
+    } finally {
+      setFollowBackPending(previous => previous.filter(id => id !== actorId));
     }
   };
 
@@ -349,6 +367,17 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                       {parseNotificationDate(notif.timestamp)?.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) || 'Time unavailable'}
                       <span className="ml-2 inline-flex items-center gap-1 text-violet-300">{(notif as any).targetId ? 'Open' : expandedNotificationId === notif.id ? 'Close details' : 'Open details'}{(notif as any).targetId && <ArrowUpRight className="h-3 w-3" />}</span>
                     </p>
+                    {['follow', 'new_follower'].includes(String(notif.type)) && notif.userId
+                      && notif.userId !== currentUser.id && notif.userId !== 'multiple' && (
+                      <button
+                        type="button"
+                        onClick={(event) => { event.stopPropagation(); void handleFollowBack(notif); }}
+                        disabled={followBackPending.includes(notif.userId) || followedBackIds.includes(notif.userId)}
+                        className="mt-2 rounded-full border border-violet-400/25 bg-violet-500/10 px-3 py-1.5 text-[10px] font-semibold text-violet-200 transition-colors hover:bg-violet-500/20 disabled:cursor-default disabled:opacity-60"
+                      >
+                        {followBackPending.includes(notif.userId) ? 'Following…' : followedBackIds.includes(notif.userId) ? 'Following' : 'Follow back'}
+                      </button>
+                    )}
                   </div>
                   <button onClick={(e) => { e.stopPropagation(); deleteNotification(notif.id); }} aria-label="Delete notification" className="mt-0.5 rounded-full p-2 text-zinc-600 opacity-70 transition-colors hover:bg-white/[0.04] hover:text-red-300 focus-visible:opacity-100 focus-visible:text-red-300 group-hover:opacity-100">
                     <Trash2 className='h-4 w-4'/>
