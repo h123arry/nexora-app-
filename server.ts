@@ -2531,12 +2531,61 @@ r2MediaRouter.delete('/:mediaId', async (req, res) => {
   }
 });
 
+// Successful public-media authorizations are reused across repeated image loads.
+ // This keeps a single public asset from consuming a fresh batch of Firestore
+ // reads for every feed card, profile tile, avatar and retry.
+type PublicMediaResolutionCacheEntry = {
+  playbackPath: string;
+  freshUntil: number;
+  staleUntil: number;
+};
+const publicMediaResolutionCache = new Map<string, PublicMediaResolutionCacheEntry>();
+const PUBLIC_MEDIA_CACHE_TTL_MS = 5 * 60_000;
+const PUBLIC_MEDIA_CACHE_STALE_MS = 30 * 60_000;
+const PUBLIC_MEDIA_CACHE_MAX_ENTRIES = 20_000;
+
+function rememberPublicMediaResolution(key: string, playbackPath: string): void {
+  const now = Date.now();
+  publicMediaResolutionCache.delete(key);
+  publicMediaResolutionCache.set(key, {
+    playbackPath,
+    freshUntil: now + PUBLIC_MEDIA_CACHE_TTL_MS,
+    staleUntil: now + PUBLIC_MEDIA_CACHE_TTL_MS + PUBLIC_MEDIA_CACHE_STALE_MS,
+  });
+  while (publicMediaResolutionCache.size > PUBLIC_MEDIA_CACHE_MAX_ENTRIES) {
+    const oldestKey = publicMediaResolutionCache.keys().next().value;
+    if (!oldestKey) break;
+    publicMediaResolutionCache.delete(oldestKey);
+  }
+}
+
+function redirectPublicMedia(res: express.Response, playbackPath: string): express.Response {
+  if (!r2Config) return res.status(503).json({ code: 'media_storage_unavailable', retryable: true });
+  const url = createR2PresignedUrl(r2Config, 'GET', playbackPath, 300);
+  // Public media is authorized before it enters this cache. Keep the shared
+  // cache window short so profile privacy changes and post removals propagate.
+  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120, stale-if-error=600');
+  return res.redirect(302, url);
+}
+
 app.get('/api/media/:mediaId', async (req, res) => {
-  // A missing storage configuration is an operational outage, not proof that
-  // the requested media was deleted. Keep it retryable for clients.
   if (!r2Config) return res.status(503).json({ code: 'media_storage_unavailable', retryable: true });
   const mediaId = req.params.mediaId;
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(mediaId)) return res.status(404).end();
+  const requestedQuality = String(req.query.quality || 'balanced');
+  const qualityPreference = requestedQuality === 'low' || requestedQuality === 'high' ? requestedQuality : 'balanced';
+  const cacheKey = mediaId + ':' + qualityPreference;
+  const cachedResolution = publicMediaResolutionCache.get(cacheKey);
+  const now = Date.now();
+  if (cachedResolution && cachedResolution.freshUntil > now) {
+    // Touch the entry for bounded LRU eviction without extending authorization.
+    publicMediaResolutionCache.delete(cacheKey);
+    publicMediaResolutionCache.set(cacheKey, cachedResolution);
+    return redirectPublicMedia(res, cachedResolution.playbackPath);
+  }
+  if (cachedResolution && cachedResolution.staleUntil <= now) {
+    publicMediaResolutionCache.delete(cacheKey);
+  }
   try {
     const assetSnapshot = await serverDb.collection('mediaAssets').doc(mediaId).get();
     const asset = assetSnapshot.data();
@@ -2570,9 +2619,6 @@ app.get('/api/media/:mediaId', async (req, res) => {
     const status = ownerStatus.data() || {};
     const profile = ownerProfile.data() || {};
     const publicProfile = publicProfileSnapshot.data() || {};
-    // Profile images are deliverable only while the public profile projection
-    // still points at this exact media gateway URL. This prevents orphaned,
-    // replaced, or private profile media from becoming public.
     const isCurrentProfileMedia = isCurrentPublicProfileMedia(asset.purpose, mediaId, publicProfile);
     const linkedGroupPhoto = Boolean(groupPhotoChats?.docs.some(group => group.get('isGroup') === true && group.get('groupPhotoUrl') === groupPhotoUrl));
     const isPrivateOwnerMedia = privacy.isPrivate === true || privacy.isPrivateAccount === true
@@ -2580,13 +2626,15 @@ app.get('/api/media/:mediaId', async (req, res) => {
       || status.banned === true || status.suspended === true;
     if ((!storyIsPublic && !linkedPublicPost && !isCurrentProfileMedia && !linkedGroupPhoto)
       || (!linkedGroupPhoto && isPrivateOwnerMedia)) return res.status(404).end();
-    const requestedQuality = String(req.query.quality || 'balanced');
-    const qualityPreference = requestedQuality === 'low' || requestedQuality === 'high' ? requestedQuality : 'balanced';
     const playbackPath = selectR2MediaDeliveryPath(asset, ownerId, mediaId, qualityPreference);
     if (!playbackPath) return res.status(404).end();
-    const url = createR2PresignedUrl(r2Config, 'GET', playbackPath, 300);
-    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
-    return res.redirect(302, url);
+
+    // Only assets proven public by the existing post/story/profile checks enter
+    // the shared cache. Private group photos remain uncached and re-authorized.
+    if (!linkedGroupPhoto && (storyIsPublic || linkedPublicPost || isCurrentProfileMedia)) {
+      rememberPublicMediaResolution(cacheKey, playbackPath);
+    }
+    return redirectPublicMedia(res, playbackPath);
   } catch (error) {
     const failure = error as { code?: unknown; name?: unknown; message?: unknown } | null;
     console.error('[R2Media] Public media resolution failed.', {
@@ -2596,12 +2644,15 @@ app.get('/api/media/:mediaId', async (req, res) => {
       projectId: firebaseProjectId,
       firestoreDatabaseId,
     });
-    // Preserve 404 for confirmed missing/private assets above; transient
-    // Firestore, signing, and upstream failures must remain retryable.
+    // If the daily Firestore free quota is exhausted, previously authorized
+    // public media remains available from the bounded stale cache. Never use
+    // this fallback for private group media or for a media ID never authorized.
+    if (isResourceExhaustedError(error) && cachedResolution && cachedResolution.staleUntil > Date.now()) {
+      return redirectPublicMedia(res, cachedResolution.playbackPath);
+    }
     if (!res.headersSent) return res.status(503).json({ code: 'media_resolution_unavailable', retryable: true });
   }
 });
-
 app.use('/api/media', r2MediaRouter);
 
 const privateChatMediaRouter = express.Router();
