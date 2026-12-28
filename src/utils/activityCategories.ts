@@ -9,6 +9,8 @@ const CATEGORY_ALIASES: Record<string, ActivityCategory> = {
   repost: 'Reposts', reposts: 'Reposts', quote: 'Reposts', quotes: 'Reposts',
   follower: 'Followers', followers: 'Followers', follow: 'Followers', follows: 'Followers',
   circle: 'Circles', circles: 'Circles', community: 'Circles', communities: 'Circles',
+  creator: 'Account', world_pulse: 'Account', 'world pulse': 'Account', live: 'Account',
+  voh_ai: 'Account', 'voh ai': 'Account', profile_views: 'Followers', 'profile views': 'Followers',
 };
 
 const TYPE_CATEGORIES: Record<string, ActivityCategory> = {
