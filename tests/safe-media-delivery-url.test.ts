@@ -30,6 +30,13 @@ test('allows same-origin blob previews and localhost HTTP development media', ()
   assert.equal(safeMediaDeliveryUrl('http://localhost:5173/media/test.mp4'), 'http://localhost:5173/media/test.mp4');
 });
 
+test('allows same-origin Capacitor app assets for native builds', () => {
+  setTestWindow('capacitor://localhost');
+  assert.equal(safeMediaDeliveryUrl('/nexora-mark.png'), 'capacitor://localhost/nexora-mark.png');
+  assert.equal(safeMediaDeliveryUrl('capacitor://localhost/assets/avatar.png'), 'capacitor://localhost/assets/avatar.png');
+  assert.equal(safeMediaDeliveryUrl('capacitor://attacker.example/avatar.png'), '');
+});
+
 test('rejects missing values and malformed URLs', () => {
   setTestWindow('https://nexoraapp.com.ng');
   assert.equal(safeMediaDeliveryUrl(null), '');
