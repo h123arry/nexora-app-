@@ -96,15 +96,17 @@ test('failed comment submissions remain visible, preserve the draft, and clear f
 });
 
 
-test('primary home feed chrome follows the restrained Midnight Luxury palette', async () => {
+test('home feed uses three restrained sticky sections above scrolling media', async () => {
   const feed = await readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8');
-  assert.ok(feed.includes('nx-icon-button text-violet-300'));
-  assert.ok(feed.includes('group-hover:text-violet-300'));
-  assert.ok(feed.includes('<span className="text-violet-300">🎬</span>'));
-  assert.ok(feed.includes('<span className="text-violet-300">●</span>'));
-  assert.ok(feed.includes('from-violet-500 to-[#A78BFA]'));
-  assert.ok(feed.includes('from-[#7138FF] to-[#3B16B8]'));
-  assert.doesNotMatch(feed, /nx-icon-button text-fuchsia-300|group-hover:text-blue-300|text-cyan-400">🔴|to-pink-400/);
+  const start = feed.indexOf('/* STAGE 1 — HOME FEED BRAND + PERSISTENT CATEGORY NAV */');
+  const end = feed.indexOf('/* STAGE 2 — STORIES RAIL + SEARCH */', start);
+  const header = feed.slice(start, end);
+  assert.ok(header.includes("label: 'For You'"));
+  assert.ok(header.includes("label: 'Following'"));
+  assert.ok(header.includes("label: 'Trending'"));
+  assert.doesNotMatch(header, /label: 'Videos'|label: 'Friends'|label: 'Reels'/);
+  assert.ok(header.includes('nx-feed-category-row sticky top-0'));
+  assert.ok(header.includes('bg-[#B69AFB]'));
 });
 
 
