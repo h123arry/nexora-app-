@@ -189,6 +189,10 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     if (!notification.isRead) void markAsRead(notification.id);
     const type = String(notification.type || '').toLowerCase();
     const targetId = String((notification as any).targetId || '');
+    if (type === 'security' || targetId === 'account-security') {
+      window.dispatchEvent(new CustomEvent('nexora-open-settings', { detail: { section: 'security' } }));
+      return;
+    }
     if (type === 'pulse_alert' && targetId) {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'live' } }));
       window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-live', { detail: { sessionId: targetId } })), 650);
@@ -281,12 +285,12 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                   layout
                 >
                   <div className="relative mt-0.5 grid size-10 shrink-0 place-items-center rounded-full border border-white/[0.055] bg-white/[0.025]">
-                    {getIcon(notif.type)}
+                    {notif.avatar ? <img src={notif.avatar} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full rounded-full object-cover" /> : getIcon(notif.type)}
                     {!notif.isRead && <div className="absolute -top-1 -right-1 w-3 h-3 bg-violet-500 rounded-full ring-2 ring-[#05030f]" />}
                   </div>
                   <div className="flex-1">
                     <p className="text-sm text-zinc-200">
-                        <span className="font-bold text-white">{notif.username} </span>
+                        <span className="font-bold text-white">{notif.actorName || notif.username || 'NEXORA'} </span>
                         {expandedNotificationId === notif.id || notif.content.length <= 100
                           ? (notif.content || 'You have a new NEXORA update.')
                           : String(notif.content).slice(0, 100) + '…'}
