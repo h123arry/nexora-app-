@@ -2878,6 +2878,10 @@ export default function App() {
                       onUpdateProfile={handleUpdateProfile}
                       onLikePost={handleLikePost}
                       onAddComment={handleAddComment}
+                      onAddReply={handleAddReply}
+                      onRepostPost={handleRepostPost}
+                      onBookmarkPost={handleBookmarkPost}
+                      bookmarkedPostIds={userBookmarks}
                       onAddPost={handleAddPost}
                       isOwnProfile={!viewedUser || viewedUser.id === currentUser.id}
                       onCloseProfile={viewedUser ? () => setViewedUser(null) : undefined}
