@@ -32,6 +32,32 @@ test('profile video tiles render still posters, never inline-playing video eleme
   assert.match(profile, /function handleProfileGridThumbnailError\(/);
 });
 
+test('social media URLs are validated across feed, stories, search, activity, circles and shared media', async () => {
+  const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+  const [feedPost, stories, circles, gallery, search, activity, notifications, activityRow, circlesView] = await Promise.all([
+    read('../src/components/FeedPostCard.tsx'),
+    read('../src/components/StoryRail.tsx'),
+    read('../src/components/CircleFeedPanel.tsx'),
+    read('../src/components/MediaGallery.tsx'),
+    read('../src/components/UniversalSearchModal.tsx'),
+    read('../src/components/ActivityView.tsx'),
+    read('../src/components/NotificationsView.tsx'),
+    read('../src/components/inbox/ActivityRow.tsx'),
+    read('../src/components/CirclesView.tsx'),
+  ]);
+  assert.match(feedPost, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.avatar\\)\\)/);
+  assert.match(feedPost, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.videoUrl\\)\\)/);
+  assert.match(feedPost, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.voiceAudioUrl\\)\\)/);
+  assert.match(stories, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(story\\.mediaUrl\\)\\)/);
+  assert.match(circles, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.authorAvatar\\)\\)/);
+  assert.equal((gallery.match(/safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(url\\)\\)/g) || []).length, 3);
+  assert.match(search, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(user\\.avatar \\|\\| ''\\)\\)/);
+  assert.match(activity, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(notif\\.avatar\\)\\)/);
+  assert.match(notifications, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(notif\\.mediaThumbnail\\)\\)/);
+  assert.match(activityRow, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(notification\\.avatar\\)\\)/);
+  assert.match(circlesView, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(circle\\.bannerImage\\)\\)/);
+});
+
 test('opening a profile tile still resolves the latest Spark-aware post projection', () => {
   assert.match(profile, /const selectedGridPostForViewer = selectedGridPost/);
   assert.match(profile, /myPosts\.find\(post => post\.id === selectedGridPost\.id\) \|\| selectedGridPost/);
