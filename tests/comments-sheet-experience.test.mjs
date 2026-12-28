@@ -271,3 +271,18 @@ test('profile video viewer keeps the playing video visible while compact comment
   assert.match(app, /bookmarkedPostIds=\{userBookmarks\}/);
   assert.match(app, /onAddReply=\{handleAddReply\}/);
 });
+
+
+test('quick actions use a compact menu list instead of a grid of separate cards', async () => {
+  const quickActions = await readFile(new URL('../src/components/QuickActionsSheet.tsx', import.meta.url), 'utf8');
+  assert.match(quickActions, /divide-y divide-white\/\[\.07\]/);
+  assert.match(quickActions, /min-h-12 w-full items-center gap-3/);
+  assert.doesNotMatch(quickActions, /grid grid-cols-1 sm:grid-cols-2 gap-3/);
+  assert.doesNotMatch(quickActions, /rounded-xl bg-white\/\[0\.04\] border border-white\/5 p-4/);
+});
+
+test('Explore community navigation is an inline list footer rather than a decorative card', async () => {
+  const explore = await readFile(new URL('../src/components/ExploreView.tsx', import.meta.url), 'utf8');
+  assert.match(explore, /border-t border-white\/\[0\.07\] py-3/);
+  assert.doesNotMatch(explore, /rounded-2xl nx-surface p-4 flex items-center justify-between gap-3/);
+});
