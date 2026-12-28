@@ -27,9 +27,11 @@ export async function setPostLike(
 
     // A repost is an attributed pointer to the source publication. Store the Spark
     // against the source so every repost shares one canonical like state and count.
+    const candidateSourcePostId = requestedPostSnapshot.get('sourcePostId');
     const sourcePostId = requestedPostSnapshot.get('isRepost') === true
-      && typeof requestedPostSnapshot.get('sourcePostId') === 'string'
-      ? String(requestedPostSnapshot.get('sourcePostId'))
+      && typeof candidateSourcePostId === 'string'
+      && /^[A-Za-z0-9_-]{1,150}$/.test(candidateSourcePostId)
+      ? candidateSourcePostId
       : postId;
     const postRef = db.collection('posts').doc(sourcePostId);
     const postSnapshot = sourcePostId === postId
