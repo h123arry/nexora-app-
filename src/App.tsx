@@ -1863,7 +1863,7 @@ export default function App() {
     const desiredLiked = !userSparks.includes(canonicalPostId);
     pendingLikeRequestsRef.current.add(canonicalPostId);
     try {
-      const data = await setPostSparkState(firebaseUser.uid, canonicalPostId, desiredLiked);
+      const data = await setPostSparkState(firebaseUser.uid, postId, desiredLiked);
       if (typeof data.liked !== 'boolean' || !Number.isSafeInteger(data.likes) || data.likes < 0) {
         throw new Error('The server returned an invalid interaction result.');
       }
@@ -1874,7 +1874,15 @@ export default function App() {
         localStorage.setItem(`nexora_sparks_${firebaseUser.uid}`, JSON.stringify(next));
         return next;
       });
-      setPosts(previous => previous.map(post => post.id === canonicalPostId || post.id === postId || (post.isRepost && post.sourcePostId === canonicalPostId) ? { ...post, likes: data.likes } : post));
+      const confirmedPostId = data.postId || canonicalPostId;
+      setUserSparks(previous => {
+        const next = data.liked
+          ? [...new Set([...previous, confirmedPostId, postId])]
+          : previous.filter(id => id !== confirmedPostId && id !== postId);
+        localStorage.setItem(`nexora_sparks_${firebaseUser.uid}`, JSON.stringify(next));
+        return next;
+      });
+      setPosts(previous => previous.map(post => post.id === confirmedPostId || post.id === canonicalPostId || post.id === postId || (post.isRepost && post.sourcePostId === confirmedPostId) ? { ...post, likes: data.likes } : post));
       return true;
     } catch (error) {
       const message = error instanceof Error && error.message.trim()
