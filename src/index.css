@@ -3325,3 +3325,44 @@ body {
   border: 1px solid rgba(168, 85, 247, .32) !important;
   text-shadow: 0 0 18px rgba(168, 85, 247, .2);
 }
+
+
+/* Feed navigation refinement: transparent strip, quiet neutral underline, and
+   a stable offset below the app's top chrome. No filled active-tab treatment. */
+.nx-feed-category-row {
+  position: sticky !important;
+  top: 56px !important;
+  z-index: 60 !important;
+  min-height: 48px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  isolation: isolate;
+}
+.nx-feed-category-row [role="group"] {
+  gap: clamp(1.25rem, 5vw, 3rem) !important;
+}
+.nx-feed-category-row button,
+.nx-feed-category-row button[aria-pressed="true"] {
+  min-height: 44px !important;
+  padding-inline: 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+.nx-feed-category-row button[aria-pressed="true"] {
+  color: #FFFFFF !important;
+}
+.nx-feed-category-row button:not([aria-pressed="true"]) {
+  color: #A7AFBC !important;
+}
+.nx-feed-category-row button [class*="absolute bottom-0"] {
+  height: 2px !important;
+  border-radius: 999px !important;
+  background: #C7CDD6 !important;
+  box-shadow: none !important;
+}
