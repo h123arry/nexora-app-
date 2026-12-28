@@ -122,7 +122,7 @@ export async function searchPublicDirectory(
     ...strings(viewerData?.feed?.blockedCreatorIds),
   ]);
   const candidates = [...new Map([...peopleByUsername, ...peopleByName, ...peopleByTitle].map(doc => [doc.id, doc])).values()]
-    .filter(doc => doc.id !== viewerUid && doc.get('isBanned') !== true && doc.get('isSuspended') !== true && doc.get('isSeedProfile') !== true)
+    .filter(doc => doc.id !== viewerUid && doc.get('isSeedProfile') !== true)
     .sort((a, b) => {
       const relevance = (doc: QueryDocumentSnapshot) => {
         const username = String(doc.get('username') || '').toLocaleLowerCase();
