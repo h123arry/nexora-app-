@@ -54,7 +54,10 @@ export function apiRequestUrl(path: string): string {
 export function safeMediaDeliveryUrl(value: string | undefined | null): string {
   if (!value || typeof window === 'undefined') return '';
   try {
-    const url = new URL(value, window.location.origin);
+    const locationBase = window.location.origin && window.location.origin !== 'null'
+      ? window.location.origin
+      : window.location.href;
+    const url = new URL(value, locationBase);
     if (url.username || url.password) return '';
     if (url.protocol === 'https:') return url.href;
     if (url.protocol === 'blob:' && url.origin === window.location.origin) return url.href;
