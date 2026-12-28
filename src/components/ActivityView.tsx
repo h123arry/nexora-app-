@@ -4,7 +4,7 @@ import { collection, query, onSnapshot, orderBy, limit, doc, deleteDoc, updateDo
 import { auth, db } from '../lib/firebase';
 import { User, Notification } from '../types';
 import OriginAttributionInbox from './OriginAttributionInbox';
-import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight } from 'lucide-react';
+import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight, RefreshCw } from 'lucide-react';
 import { matchesActivityCategory } from '../utils/activityCategories';
 
 interface ActivityViewProps {
@@ -15,8 +15,9 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loadError, setLoadError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'All' | 'Account' | 'Messages' | 'Comments' | 'Sparks' | 'Followers' | 'Circles'>('All');
+  const [activeTab, setActiveTab] = useState<'All' | 'Account' | 'Messages' | 'Comments' | 'Mentions' | 'Sparks' | 'Reposts' | 'Followers' | 'Circles'>('All');
   const [expandedNotificationId, setExpandedNotificationId] = useState<string | null>(null);
+  const [retryVersion, setRetryVersion] = useState(0);
 
   useEffect(() => {
     const uid = auth.currentUser?.uid;
@@ -52,7 +53,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     });
 
     return () => unsubscribe();
-  }, [currentUser.id]);
+  }, [currentUser.id, retryVersion]);
 
   const filteredNotifications = useMemo(
     () => notifications.filter(notification => matchesActivityCategory(notification, activeTab)),
@@ -95,7 +96,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
 
     filteredNotifications.forEach(notif => {
         const date = new Date(notif.timestamp);
-        let dateKey = date.toDateString();
+        let dateKey = Number.isNaN(date.getTime()) ? 'Earlier' : date.toDateString();
         if (dateKey === today) dateKey = 'Today';
         else if (dateKey === yesterdayStr) dateKey = 'Yesterday';
         
@@ -120,8 +121,8 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       case 'post_spark': return <Zap className="w-5 h-5 text-violet-300 fill-violet-300/15" />;
       case 'comment':
       case 'reply':
-      case 'comment_reply':
-      case 'mention': return <MessageSquare className="w-5 h-5 text-violet-400" />;
+      case 'comment_reply': return <MessageSquare className="w-5 h-5 text-violet-400" />;
+      case 'mention': return <MessageSquare className="w-5 h-5 text-amber-300" />;
       case 'comment_like': return <Heart className="w-5 h-5 text-pink-400 fill-pink-400/15" />;
       case 'follow':
       case 'new_follower': return <UserCheck className="w-5 h-5 text-emerald-400" />;
@@ -130,6 +131,8 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       case 'circle_join':
       case 'community_join': return <Users className="w-5 h-5 text-violet-300" />;
       case 'mission_milestone': return <Award className="w-5 h-5 text-amber-500" />;
+      case 'quote':
+      case 'repost': return <ArrowUpRight className="w-5 h-5 text-violet-300" />;
       case 'reputation_milestone': return <Star className="w-5 h-5 text-yellow-400" />;
       case 'system':
       case 'security': return <Shield className="w-5 h-5 text-cyan-400" />;
@@ -164,7 +167,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: targetId } })), 500);
       return;
     }
-    if (['comment', 'comment_reply', 'reply', 'comment_like', 'mention', 'spark', 'spark_received', 'like', 'post_spark', 'repost'].includes(type) && targetId) {
+    if (['comment', 'comment_reply', 'reply', 'comment_like', 'mention', 'spark', 'spark_received', 'like', 'post_spark', 'repost', 'quote'].includes(type) && targetId) {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'feed' } }));
       window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', {
         detail: { postId: targetId, focusComment: ['comment', 'comment_reply', 'reply', 'comment_like', 'mention'].includes(type) },
@@ -188,7 +191,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       {/* Tabs */}
       <div className="sticky top-0 z-10 flex items-center border-b border-white/[0.06] bg-[#0A0A0A]/90 backdrop-blur-xl">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar">
-        {(['All', 'Account', 'Messages', 'Comments', 'Sparks', 'Followers', 'Circles'] as const).map(tab => {
+        {(['All', 'Account', 'Messages', 'Comments', 'Mentions', 'Sparks', 'Reposts', 'Followers', 'Circles'] as const).map(tab => {
           const unread = notifications.filter(n => !n.isRead && matchesActivityCategory(n, tab)).length;
           return (
             <button key={tab} onClick={() => setActiveTab(tab)}
@@ -211,6 +214,9 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
           <div role="status" className="flex flex-col items-center justify-center h-full p-6 text-center space-y-3">
             <Shield className="h-8 w-8 text-zinc-600" />
             <p className="max-w-sm text-sm text-zinc-300">{loadError}</p>
+            <button type="button" onClick={() => { setIsLoading(true); setRetryVersion(version => version + 1); }} className="inline-flex items-center gap-2 rounded-full border border-white/10 px-4 py-2 text-xs font-semibold text-violet-300 transition-colors hover:bg-white/[0.04] hover:text-white">
+              <RefreshCw className="h-3.5 w-3.5" /> Try again
+            </button>
           </div>
         ) : groupedNotifications.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full p-6 text-center space-y-4">
@@ -254,7 +260,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                           : `${notif.content.slice(0, 100)}…`}
                     </p>
                     <p className="text-xs text-zinc-500 mt-1">
-                      {new Date(notif.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                      {Number.isNaN(new Date(notif.timestamp).getTime()) ? 'Time unavailable' : new Date(notif.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                       <span className="ml-2 inline-flex items-center gap-1 text-violet-300">{(notif as any).targetId ? 'Open' : expandedNotificationId === notif.id ? 'Close details' : 'Open details'}{(notif as any).targetId && <ArrowUpRight className="h-3 w-3" />}</span>
                     </p>
                   </div>
