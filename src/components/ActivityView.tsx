@@ -6,13 +6,8 @@ import { User, Notification } from '../types';
 import OriginAttributionInbox from './OriginAttributionInbox';
 import { Bell, Shield, Star, Award, Zap, Heart, MessageSquare, UserCheck, Users, Trash2, ArrowUpRight, RefreshCw, Radio } from 'lucide-react';
 import { matchesActivityCategory } from '../utils/activityCategories';
+import { parseNotificationDate } from '../utils/notificationTime';
 
-function toNotificationDate(value: unknown): Date | null {
-  const candidate = value && typeof value === 'object' && 'toDate' in value && typeof (value as { toDate?: unknown }).toDate === 'function'
-    ? (value as { toDate: () => Date }).toDate()
-    : value instanceof Date ? value : new Date(value as string | number);
-  return Number.isFinite(candidate.getTime()) ? candidate : null;
-}
 
 interface ActivityViewProps {
   currentUser: User;
@@ -119,7 +114,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     const yesterdayStr = yesterday.toDateString();
 
     filteredNotifications.forEach(notif => {
-        const date = toNotificationDate(notif.timestamp);
+        const date = parseNotificationDate(notif.timestamp);
         let dateKey = date ? date.toDateString() : 'Earlier';
         if (dateKey === today) dateKey = 'Today';
         else if (dateKey === yesterdayStr) dateKey = 'Yesterday';
