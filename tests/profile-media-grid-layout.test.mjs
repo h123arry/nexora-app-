@@ -2,46 +2,56 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [profile, styles] = await Promise.all([
+const [profile, feed, styles] = await Promise.all([
   readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/components/FeedView.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
 ]);
 
-test('profile media grid shows sparks, comments and views beneath each media tile', () => {
-  const stats = profile.slice(profile.indexOf('function ProfileMediaStats'), profile.indexOf('interface MediaGridProps'));
-  assert.match(stats, /label: 'Sparks'/);
-  assert.match(stats, /label: 'Comments'/);
-  assert.match(stats, /label: 'Views'/);
-  assert.match(profile, /<ProfileMediaStats post=\{post\} \/>/);
-});
-
-test('video tiles keep engagement counts outside the video frame', () => {
+test('profile grid is a clean three-column portrait gallery with views as its only overlay', () => {
   const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
-  assert.doesNotMatch(grid, /Consistent Bottom overlays for video count/);
-  assert.match(grid, /nx-profile-media-item/);
-  assert.match(styles, /\.nx-profile-media-item > button[\s\S]*?aspect-ratio: 3 \/ 4/);
-  assert.match(styles, /\.nx-profile-media-stats/);
+  assert.doesNotMatch(profile, /function ProfileMediaStats/);
+  assert.doesNotMatch(grid, /ProfileMediaStats/);
+  assert.match(grid, /nx-profile-grid-views/);
+  assert.match(grid, /formatProfileGridCount\(post\.views \|\| 0\)/);
+  assert.doesNotMatch(grid, /label: 'Sparks'|label: 'Comments'/);
+  assert.doesNotMatch(grid, /Pinned Post|videoDuration \|\| 'Video'|Reel/);
+  assert.match(styles, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(styles, /aspect-ratio: 3 \/ 4 !important/);
 });
 
+test('profile video tiles render still posters, never inline-playing video elements', () => {
+  const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
+  assert.match(grid, /data-profile-video-poster-fallback/);
+  assert.match(grid, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(thumbnail\)\)/);
+  assert.doesNotMatch(grid, /<video[\s\S]*?onLoadedMetadata/);
+  assert.match(grid, /onError=\{handleProfileGridThumbnailError\}/);
+  assert.match(profile, /function handleProfileGridThumbnailError\(/);
+});
 
-test('an open profile-grid viewer resolves its post from the latest Spark-aware projection', () => {
+test('opening a profile tile still resolves the latest Spark-aware post projection', () => {
   assert.match(profile, /const selectedGridPostForViewer = selectedGridPost/);
   assert.match(profile, /myPosts\.find\(post => post\.id === selectedGridPost\.id\) \|\| selectedGridPost/);
   assert.match(profile, /initialPost=\{selectedGridPostForViewer\}/);
   assert.match(profile, /isLikedByUser: userSparks\.includes\(post\.id\)/);
 });
 
-test('profile video tiles retain a saved poster when the video source cannot load', () => {
+test('profile engagement controls remain inside the opened video viewer, not the grid', () => {
+  assert.match(profile, /onRepostPost=\{onRepostPost\}/);
+  assert.match(profile, /onBookmarkPost=\{onBookmarkPost\}/);
+  assert.match(profile, /bookmarkedPostIds=\{bookmarkedPostIds\}/);
   const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
-  assert.match(grid, /data-profile-video-poster-fallback/);
-  assert.match(grid, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(thumbnail\)\)/);
-  assert.match(grid, /video\.style\.display = 'none'/);
-  assert.doesNotMatch(grid, /video\.removeAttribute\('poster'\)/);
+  assert.doesNotMatch(grid, /onRepostPost|onBookmarkPost|likes \|\| 0|comments\?\.length/);
 });
 
-
-test('profile grid thumbnails retry transient delivery failures before hiding media', () => {
-  const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
-  assert.match(grid, /onError=\{retryProfileMediaLoad\}/);
-  assert.match(profile, /function retryProfileMediaLoad\(/);
+test('home feed exposes exactly For You, Following and Trending as its sticky categories', () => {
+  const start = feed.indexOf('/* STAGE 1 — HOME FEED BRAND + PERSISTENT CATEGORY NAV */');
+  const end = feed.indexOf('/* STAGE 2 — STORIES RAIL + SEARCH */', start);
+  const header = feed.slice(start, end);
+  const labels = [...header.matchAll(/\{ id: '(posts|following|trending)', label: '(For You|Following|Trending)' \}/g)].map(match => match[2]);
+  assert.deepEqual(labels, ['For You', 'Following', 'Trending']);
+  assert.doesNotMatch(header, /label: 'Videos'|label: 'Friends'|label: 'Reels'/);
+  assert.match(header, /nx-feed-category-row sticky top-0/);
+  assert.match(styles, /\.nx-feed-category-row[\s\S]*?position: sticky !important/);
 });
+
