@@ -2086,9 +2086,9 @@ export default function FeedView({
         // without disturbing the rest of the list
         const currentOrderedIds = new Set(existingIdsOrder);
         const brandNewPosts = localPosts.filter(p => !currentOrderedIds.has(p.id));
-        if (brandNewPosts.length > 0) {
-          return [...brandNewPosts, ...updatedOrdered];
-        }
+        // A newly loaded page changes the candidate pool. Re-run ranking and creator/media
+        // interleaving across the full pool instead of blindly prepending one creator's batch.
+        if (brandNewPosts.length > 0) return getRankedPosts();
         
         return updatedOrdered;
       }
