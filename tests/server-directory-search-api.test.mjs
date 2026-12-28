@@ -19,6 +19,7 @@ test('directory API keeps query validation, pagination, and rate limits on the s
   assert.match(directory, /decodeCursor\(rawCursor, term\)/);
   assert.match(directory, /viewerBlocks\.has\(candidate\.id\)/);
   assert.match(directory, /hasActiveAccountRestriction/);
+  assert.doesNotMatch(directory, /doc\.get\('isBanned'\)|doc\.get\('isSuspended'\)/, 'authoritative accountStatus must be allowed to clear stale legacy flags');
 });
 
 test('public directory identity badges require an approved verifiedIdentities record', () => {
