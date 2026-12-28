@@ -17,16 +17,28 @@ export async function setPostLike(
   if (typeof postId !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(postId)) throw new Error('Invalid post ID.');
   if (typeof desiredLiked !== 'boolean') throw new Error('A desired like state is required.');
 
-  const postRef = db.collection('posts').doc(postId);
-  const likeRef = db.collection('users').doc(uid).collection('postLikes').doc(postId);
+  const requestedPostRef = db.collection('posts').doc(postId);
   return db.runTransaction(async (transaction) => {
-    const [postSnapshot, likeSnapshot] = await Promise.all([
-      transaction.get(postRef),
-      transaction.get(likeRef),
-    ]);
+    const requestedPostSnapshot = await transaction.get(requestedPostRef);
+    if (!requestedPostSnapshot.exists || requestedPostSnapshot.get('audience') !== 'public') {
+      throw new Error('This public post is unavailable.');
+    }
+
+    // A repost is an attributed pointer to the source publication. Store the Spark
+    // against the source so every repost shares one canonical like state and count.
+    const sourcePostId = requestedPostSnapshot.get('isRepost') === true
+      && typeof requestedPostSnapshot.get('sourcePostId') === 'string'
+      ? String(requestedPostSnapshot.get('sourcePostId'))
+      : postId;
+    const postRef = db.collection('posts').doc(sourcePostId);
+    const postSnapshot = sourcePostId === postId
+      ? requestedPostSnapshot
+      : await transaction.get(postRef);
     if (!postSnapshot.exists || postSnapshot.get('audience') !== 'public') {
       throw new Error('This public post is unavailable.');
     }
+    const likeRef = db.collection('users').doc(uid).collection('postLikes').doc(sourcePostId);
+    const likeSnapshot = await transaction.get(likeRef);
     const currentlyLiked = likeSnapshot.exists;
     const rawAuthorId = postSnapshot.get('userId') || postSnapshot.get('authorId');
     const authorId = typeof rawAuthorId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(rawAuthorId) ? rawAuthorId : '';
