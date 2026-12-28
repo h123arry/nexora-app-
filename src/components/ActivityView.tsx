@@ -265,34 +265,35 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
   const openNotification = (notification: Notification) => {
     if (!notification.isRead) void markAsRead(notification.id);
     const type = String(notification.type || '').toLowerCase();
-    const targetId = String((notification as any).targetId || '');
+    const targetId = String(notification.targetId || '');
+    const actionType = notification.actionType;
     if (type === 'security' || targetId === 'account-security') {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'settings' } }));
       window.dispatchEvent(new CustomEvent('nexora-open-settings', { detail: { section: 'security' } }));
       return;
     }
-    if (type === 'pulse_alert' && targetId) {
+    if ((type === 'pulse_alert' || actionType === 'join_live') && targetId) {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'live' } }));
       window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-live', { detail: { sessionId: targetId } })), 650);
       return;
     }
-    if (['message', 'chat', 'new_message', 'message_request'].includes(type) && targetId) {
+    if ((['message', 'chat', 'new_message', 'message_request'].includes(type) || actionType === 'open_chat') && targetId) {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'inbox' } }));
       window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: targetId } })), 500);
       return;
     }
-    if (['comment', 'comment_reply', 'reply', 'comment_like', 'mention', 'spark', 'spark_received', 'like', 'post_spark', 'repost', 'quote'].includes(type) && targetId) {
+    if ((['comment', 'comment_reply', 'reply', 'comment_like', 'mention', 'spark', 'spark_received', 'like', 'post_spark', 'repost', 'quote'].includes(type) || actionType === 'view_post' || actionType === 'reply') && targetId) {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'feed' } }));
       window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', {
         detail: { postId: targetId, focusComment: ['comment', 'comment_reply', 'reply', 'comment_like', 'mention'].includes(type) },
       })), 650);
       return;
     }
-    if (['follow', 'new_follower', 'profile_view'].includes(type) && notification.userId) {
+    if ((['follow', 'new_follower', 'profile_view'].includes(type) || actionType === 'view_profile') && notification.userId) {
       window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userId: notification.userId } }));
       return;
     }
-    if (['circle_join', 'community_join', 'circle_invite', 'community_invite'].includes(type)) {
+    if (['circle_join', 'community_join', 'circle_invite', 'community_invite', 'community', 'circle_announcement', 'community_announcement'].includes(type) || actionType === 'join_community') {
       window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'communities' } }));
       return;
     }
