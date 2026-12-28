@@ -2559,13 +2559,13 @@ function rememberPublicMediaResolution(key: string, playbackPath: string): void 
   }
 }
 
-function redirectPublicMedia(res: express.Response, playbackPath: string): express.Response {
+function redirectPublicMedia(res: express.Response, playbackPath: string): void {
   if (!r2Config) return res.status(503).json({ code: 'media_storage_unavailable', retryable: true });
   const url = createR2PresignedUrl(r2Config, 'GET', playbackPath, 300);
   // Public media is authorized before it enters this cache. Keep the shared
   // cache window short so profile privacy changes and post removals propagate.
   res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=30, stale-if-error=120');
-  return res.redirect(302, url);
+  res.redirect(302, url);
 }
 
 app.get('/api/media/:mediaId', async (req, res) => {
