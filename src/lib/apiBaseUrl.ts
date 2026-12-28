@@ -60,7 +60,18 @@ export function safeMediaDeliveryUrl(value: string | undefined | null): string {
     const url = new URL(value, locationBase);
     if (url.username || url.password) return '';
     if (url.protocol === 'https:') return url.href;
-    if (url.protocol === 'blob:' && url.origin === window.location.origin) return url.href;
+    if (url.protocol === 'blob:') {
+      try {
+        const blobSource = new URL(url.href.slice('blob:'.length));
+        if (blobSource.protocol === window.location.protocol
+          && blobSource.origin === window.location.origin
+          && window.location.origin !== 'null') return url.href;
+        if (blobSource.protocol === 'capacitor:' && window.location.protocol === 'capacitor:'
+          && blobSource.host === window.location.host) return url.href;
+      } catch {
+        return '';
+      }
+    }
     if (url.protocol === 'capacitor:' && window.location.protocol === 'capacitor:' && url.host === window.location.host) return url.href;
     if (url.protocol === 'http:' && url.origin === window.location.origin
       && ['localhost', '127.0.0.1'].includes(window.location.hostname)) return url.href;
