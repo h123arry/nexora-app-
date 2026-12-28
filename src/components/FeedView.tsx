@@ -1405,7 +1405,8 @@ export default function FeedView({
   const handleSpark = async (postId: string) => {
     const post = localPosts.find(p => p.id === postId);
     if (!post) return;
-    const saved = await onLikePost(postId);
+    const canonicalPostId = post.isRepost && post.sourcePostId ? post.sourcePostId : postId;
+    const saved = await onLikePost(canonicalPostId);
     // Reflect the Spark only after the server confirms it. Failed requests keep
     // the previous state and count instead of leaving a false local Spark.
     if (saved === false) return;
