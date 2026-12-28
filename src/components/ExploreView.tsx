@@ -561,12 +561,12 @@ export default function ExploreView({
                 </div>
               )}
               {(searchFilterType === 'all' || searchFilterType === 'communities') && (
-                <div className="rounded-2xl nx-surface p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] py-3">
                   <p className="text-xs text-zinc-400">{directoryLoading ? 'Searching Nexora…' : directoryError ? directoryError : 'Explore and join communities.'}</p>
                   <button type="button" onClick={() => {
                     try { window.sessionStorage.setItem('nexora_community_search_handoff', debouncedSearch); } catch {}
                     setActiveTab('communities');
-                  }} className="px-3.5 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-600 border border-violet-400/25 text-violet-200 hover:text-white text-[10px] font-mono font-bold uppercase shrink-0">Open hub</button>
+                  }} className="min-h-9 px-2 text-[10px] font-mono font-bold uppercase text-violet-300 hover:text-white shrink-0 transition-colors">Open hub</button>
                 </div>
               )}
 

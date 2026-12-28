@@ -32,6 +32,7 @@ test('comments sheet is portaled above animated feed cards and keeps its compose
   const [server, app] = await Promise.all([
     readFile(new URL('../server.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
   ]);
   assert.match(server, /app\.use\('\/api\/social\/comment-reply-spark-state', requireFirebaseUser, socialSparkHttpLimiter\)/);
   assert.match(server, /setPublicPostCommentReplyLike\(serverDb, uid, postId, commentId, replyId, liked\)/);
@@ -245,4 +246,47 @@ test('reply Spark state is restored from authenticated server markers before tog
   assert.match(feed, /result\.likedCommentIds/);
   assert.match(feed, /setLocalPosts\(previous => previous\.map/);
   assert.match(feed, /replySparkLoadFailedPostId === post\.id/);
+});
+
+
+test('profile video viewer keeps the playing video visible while compact comments resize for the keyboard', async () => {
+  const [viewer, profile, app, css] = await Promise.all([
+    readFile(new URL('../src/components/ImmersiveVideoViewer.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
+  ]);
+  assert.match(viewer, /window\.visualViewport/);
+  assert.doesNotMatch(css, /\.nx-reels-viewer\s*\{[^}]*height:\s*100svh\s*!important/);
+  assert.match(viewer, /height: isCommentsOpen \? '42%' : '100%'/);
+  assert.match(viewer, /flex: '1 1 58%'/);
+  assert.match(viewer, /nx-profile-video-actions/);
+  assert.ok(css.includes('data-comments-open="true"') && css.includes('object-fit: contain'));
+  assert.match(viewer, /aria-label="Open comments"/);
+  assert.match(viewer, /aria-label="Repost video"/);
+  assert.match(viewer, /Bookmark video/);
+  assert.match(viewer, /video views/);
+  assert.doesNotMatch(viewer, /p-3 rounded-2xl bg-slate-950\/40/);
+  assert.doesNotMatch(viewer, /bg-white\/2 p-2 rounded-xl border border-white\/3/);
+  assert.match(viewer, /border-b border-white\/\[0\.07\] px-1 py-2\.5/);
+  assert.match(profile, /onAddReply=\{onAddReply\}/);
+  assert.match(profile, /onRepostPost=\{onRepostPost\}/);
+  assert.match(profile, /onBookmarkPost=\{onBookmarkPost\}/);
+  assert.match(app, /bookmarkedPostIds=\{userBookmarks\}/);
+  assert.match(app, /onAddReply=\{handleAddReply\}/);
+});
+
+
+test('quick actions use a compact menu list instead of a grid of separate cards', async () => {
+  const quickActions = await readFile(new URL('../src/components/QuickActionsSheet.tsx', import.meta.url), 'utf8');
+  assert.match(quickActions, /divide-y divide-white\/\[0\.07\]/);
+  assert.match(quickActions, /min-h-12 w-full items-center gap-3/);
+  assert.doesNotMatch(quickActions, /grid grid-cols-1 sm:grid-cols-2 gap-3/);
+  assert.doesNotMatch(quickActions, /rounded-xl bg-white\/\[0\.04\] border border-white\/5 p-4/);
+});
+
+test('Explore community navigation is an inline list footer rather than a decorative card', async () => {
+  const explore = await readFile(new URL('../src/components/ExploreView.tsx', import.meta.url), 'utf8');
+  assert.match(explore, /border-t border-white\/\[0\.07\] py-3/);
+  assert.doesNotMatch(explore, /rounded-2xl nx-surface p-4 flex items-center justify-between gap-3/);
 });

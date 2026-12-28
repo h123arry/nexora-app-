@@ -2553,9 +2553,10 @@ body {
 }
 .nx-reels-viewer {
   width: 100vw !important;
-  height: 100dvh !important;
-  min-height: 100dvh !important;
-  max-height: 100dvh !important;
+  /* The React viewer tracks visualViewport so the split comments layout also
+     resizes when the mobile keyboard is visible. Do not pin this to svh/dvh. */
+  min-height: 0 !important;
+  max-height: none !important;
   padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -2579,13 +2580,6 @@ body {
   height: 100%;
   max-height: none;
   object-fit: cover;
-}
-@supports (height: 100svh) {
-  .nx-reels-viewer {
-    height: 100svh !important;
-    min-height: 100svh !important;
-    max-height: 100svh !important;
-  }
 }
 
 
@@ -3265,3 +3259,13 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Profile video comments are a compact split-view: the playing media stays visible above the thread. */
+.nx-profile-video-comments { background: rgba(7, 9, 18, .985); overscroll-behavior: contain; }
+.nx-profile-video-comments input { min-height: 42px; }
+.nx-profile-video-actions button { -webkit-tap-highlight-color: transparent; }
+.nx-profile-video-actions button:focus-visible { outline: 2px solid #A78BFA; outline-offset: 3px; border-radius: 999px; }
+
+.nx-reels-viewer[data-comments-open="true"] .nx-video-element,
+.nx-reels-viewer[data-comments-open="true"] .nx-video-poster { object-fit: contain !important; }

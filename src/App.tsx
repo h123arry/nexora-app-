@@ -1899,6 +1899,10 @@ export default function App() {
         setUserBookmarks(previous => shouldBookmark
           ? [...new Set([...previous, postId])]
           : previous.filter(id => id !== postId));
+        setPosts(previous => previous.map(post => post.id !== postId ? post : ({
+          ...post,
+          bookmarksCount: Math.max(0, (post.bookmarksCount ?? post.saves ?? 0) + (shouldBookmark ? 1 : -1)),
+        })));
         window.dispatchEvent(new CustomEvent('update-collections'));
       }).catch(() => {
         window.dispatchEvent(new CustomEvent('toast', {
@@ -2878,6 +2882,10 @@ export default function App() {
                       onUpdateProfile={handleUpdateProfile}
                       onLikePost={handleLikePost}
                       onAddComment={handleAddComment}
+                      onAddReply={handleAddReply}
+                      onRepostPost={handleRepostPost}
+                      onBookmarkPost={handleBookmarkPost}
+                      bookmarkedPostIds={userBookmarks}
                       onAddPost={handleAddPost}
                       isOwnProfile={!viewedUser || viewedUser.id === currentUser.id}
                       onCloseProfile={viewedUser ? () => setViewedUser(null) : undefined}
