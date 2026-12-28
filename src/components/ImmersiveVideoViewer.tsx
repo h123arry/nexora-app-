@@ -495,6 +495,7 @@ export default function ImmersiveVideoViewer({
                 aria-label={isVideo ? 'Video post' : hasImages ? 'Photo post' : 'Post'}
               >
                 {isNearby && isVideo ? (
+                  <>
                   <NexoraVideoPlayer
                     post={{ ...post, isLikedByUser: sparkOverrides[post.id] ?? post.isLikedByUser }}
                     videoUrl={videoUrl}
@@ -535,6 +536,7 @@ export default function ImmersiveVideoViewer({
                       </div>
                     </div>
                   )}
+                  </>
                 ) : isNearby && hasImages ? (
                   <div className="h-full w-full">
                     <NexoraImagePlayer
