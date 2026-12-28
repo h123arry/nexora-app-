@@ -108,11 +108,13 @@ export async function createPublicPostRepost(
       sourceAuthorAvatar: String(sourceData.sourceAuthorAvatar || sourceData.avatar || '').slice(0, 1000),
       audience: 'public',
       tags: Array.isArray(sourceData.tags) ? sourceData.tags.filter((tag: unknown) => typeof tag === 'string').slice(0, 20) : [],
-      likes: 0,
-      commentsCount: 0,
-      shares: 0,
-      views: 0,
-      saves: 0,
+      // A repost is a reference to the original publication. Start with its live engagement
+      // totals instead of presenting a fresh zero-count copy.
+      likes: Number.isSafeInteger(sourceData.likes) && Number(sourceData.likes) >= 0 ? Number(sourceData.likes) : 0,
+      commentsCount: Number.isSafeInteger(sourceData.commentsCount) && Number(sourceData.commentsCount) >= 0 ? Number(sourceData.commentsCount) : 0,
+      shares: currentShares,
+      views: Number.isSafeInteger(sourceData.views) && Number(sourceData.views) >= 0 ? Number(sourceData.views) : 0,
+      saves: Number.isSafeInteger(sourceData.saves) && Number(sourceData.saves) >= 0 ? Number(sourceData.saves) : 0,
       comments: [],
       timestamp: new Date().toISOString(),
       isRepost: !quoteText,
