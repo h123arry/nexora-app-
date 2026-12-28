@@ -468,6 +468,7 @@ export default function ImmersiveVideoViewer({
             const videoUrl = getImmersiveVideoUrl(post);
             const imageUrl = getImmersiveImageUrl(post);
             const isVideo = Boolean(videoUrl);
+            const isPostSparked = sparkOverrides[post.id] ?? Boolean(post.isLikedByUser);
             const hasImages = Boolean(imageUrl);
             const connection = typeof navigator !== 'undefined'
               ? (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
@@ -514,10 +515,10 @@ export default function ImmersiveVideoViewer({
                       window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userIdOrUsername: userId || post.userId || post.username } }));
                     }}
                   />
-                  {isCurrent && (
+                  {isCurrent && !isCommentsOpen && (
                     <div className="nx-profile-video-actions absolute right-3 z-30 flex flex-col items-center gap-3" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 112px)' }} aria-label="Video actions">
-                      <button type="button" onClick={event => { event.stopPropagation(); void handleLike(post.id); }} disabled={isProcessing} aria-label={post.isLikedByUser ? 'Un-spark video' : 'Spark video'} className={`flex min-w-11 flex-col items-center gap-1 text-white drop-shadow-lg ${post.isLikedByUser ? 'text-violet-300' : ''}`}>
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm"><Zap className={`h-6 w-6 ${post.isLikedByUser ? 'fill-current text-violet-300' : ''}`} /></span><span className="text-[10px] font-semibold tabular-nums">{post.likes || 0}</span>
+                      <button type="button" onClick={event => { event.stopPropagation(); void handleLike(post.id); }} disabled={isProcessing} aria-label={isPostSparked ? 'Un-spark video' : 'Spark video'} className={`flex min-w-11 flex-col items-center gap-1 text-white drop-shadow-lg ${isPostSparked ? 'text-violet-300' : ''}`}>
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm"><Zap className={`h-6 w-6 ${isPostSparked ? 'fill-current text-violet-300' : ''}`} /></span><span className="text-[10px] font-semibold tabular-nums">{post.likes || 0}</span>
                       </button>
                       <button type="button" onClick={event => { event.stopPropagation(); setIsCommentsOpen(true); }} aria-label="Open comments" className="flex min-w-11 flex-col items-center gap-1 text-white drop-shadow-lg">
                         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm"><MessageSquare className="h-6 w-6" /></span><span className="text-[10px] font-semibold tabular-nums">{post.commentsCount ?? post.comments?.length ?? 0}</span>
