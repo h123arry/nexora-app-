@@ -3265,3 +3265,10 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Profile video comments are a compact split-view: the playing media stays visible above the thread. */
+.nx-profile-video-comments { background: rgba(7, 9, 18, .985); overscroll-behavior: contain; }
+.nx-profile-video-comments input { min-height: 42px; }
+.nx-profile-video-actions button { -webkit-tap-highlight-color: transparent; }
+.nx-profile-video-actions button:focus-visible { outline: 2px solid #A78BFA; outline-offset: 3px; border-radius: 999px; }
