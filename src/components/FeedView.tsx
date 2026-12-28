@@ -701,7 +701,8 @@ export default function FeedView({
       const hasLocalSignals = Object.values(localSignals).some(values => Object.keys(values).length > 0);
       if (hasRemoteSignals) saveRecommendationProfile(remoteSignals);
       else if (hasLocalSignals && settings.privacy.recommendationsPersonalization !== false) void SettingsService.updateFeed(currentUser.id, { recommendationSignals: localSignals });
-      setFeedTab(preferences.tab);
+      const preferredTab = String(preferences.tab);
+      setFeedTab(preferredTab === 'following' || preferredTab === 'trending' ? preferredTab : 'posts');
       setNotInterestedTags(preferences.notInterestedTags);
       setBlockedUserIds(preferences.blockedCreatorIds);
       setMutedCreatorIds(preferences.mutedCreatorIds);
@@ -1772,8 +1773,7 @@ export default function FeedView({
       notInterestedTags,
     })) return false;
 
-    // Keep all video posts in the dedicated Videos destination, not the mixed For You stream.
-    if (feedTab === 'posts' && post.videoUrl) return false;
+    // For You is the mixed home stream: photos, text, voice and videos all belong here.
     if (feedTab === 'videos' && !post.videoUrl) return false;
 
     // 2. Prevent scheduled posts in the future from being visible to others
