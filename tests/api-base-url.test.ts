@@ -40,4 +40,6 @@ test('allows same-host Capacitor assets without allowing foreign app origins', (
   assert.equal(safeMediaDeliveryUrl('/nexora-mark.png'), 'capacitor://localhost/nexora-mark.png');
   assert.equal(safeMediaDeliveryUrl('capacitor://localhost/assets/avatar.png'), 'capacitor://localhost/assets/avatar.png');
   assert.equal(safeMediaDeliveryUrl('capacitor://attacker.example/avatar.png'), '');
+  assert.equal(safeMediaDeliveryUrl('blob:capacitor://localhost/local-preview'), 'blob:capacitor://localhost/local-preview');
+  assert.equal(safeMediaDeliveryUrl('blob:capacitor://attacker.example/local-preview'), '');
 });
