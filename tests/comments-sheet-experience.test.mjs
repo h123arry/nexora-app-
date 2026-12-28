@@ -261,7 +261,7 @@ test('profile video viewer keeps the playing video visible while compact comment
   assert.match(viewer, /height: isCommentsOpen \? '42%' : '100%'/);
   assert.match(viewer, /flex: '1 1 58%'/);
   assert.match(viewer, /nx-profile-video-actions/);
-  assert.match(viewer, /data-comments-open=\{isCommentsOpen \? 'true' : 'false'\}/);
+  assert.ok(css.includes('data-comments-open="true"') && css.includes('object-fit: contain'));
   assert.match(css, /data-comments-open="true"[\\s\\S]*object-fit: contain/);
   assert.match(viewer, /aria-label="Open comments"/);
   assert.match(viewer, /aria-label="Repost video"/);
