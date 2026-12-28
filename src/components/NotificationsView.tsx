@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect, useRef } from 'react';
 import { Bell, Heart, MessageSquare, UserPlus, ShieldAlert, CheckCheck, AtSign, Zap, Users, Building, Target, Award, Globe, Brain, Settings, X, Search, Bookmark, BookmarkCheck, Eye, ArrowRight, Sparkle, History, VolumeX, AlertTriangle, Layers, Trash, Star, Radio, Info, ChevronDown, ChevronUp, Sliders, MoreVertical, SlidersHorizontal, Flame, Activity, Maximize2, ThumbsUp, Volume, Clock, CheckSquare, Square, Check, Scale } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -914,7 +915,7 @@ export default function NotificationsView({
                                 }}
                               >
                                 <img 
-                                  src={notif.avatar} 
+                                  src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(notif.avatar))} 
                                   alt="" 
                                   className={`w-10 h-10 rounded-full object-cover border border-white/10 ${
                                     notif.type === 'pulse_alert' && notif.content.includes('LIVE')
@@ -978,7 +979,7 @@ export default function NotificationsView({
                             {/* Media thumbnail preview on right side if exists */}
                             {notif.mediaThumbnail && (
                               <img 
-                                src={notif.mediaThumbnail} 
+                                src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(notif.mediaThumbnail))} 
                                 alt="Post thumbnail preview" 
                                 className="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0 hover:scale-105 transition-transform"
                                 referrerPolicy="no-referrer"
@@ -1046,7 +1047,7 @@ export default function NotificationsView({
                                   {notif.subActivities.map(user => (
                                     <div key={user.userId} className="flex items-center justify-between py-2 first:pt-0 last:pb-0">
                                       <div className="flex items-center gap-2">
-                                        <img src={user.avatar} alt="" className="w-7 h-7 rounded-lg object-cover" />
+                                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(user.avatar))} alt="" className="w-7 h-7 rounded-lg object-cover" />
                                         <div className="text-left leading-none">
                                           <span className="text-xs text-white font-bold block">@{user.username}</span>
                                           <span className="text-[8.5px] font-mono text-zinc-500 block mt-0.5">{user.timestamp}</span>
