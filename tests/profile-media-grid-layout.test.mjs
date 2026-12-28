@@ -45,17 +45,17 @@ test('social media URLs are validated across feed, stories, search, activity, ci
     read('../src/components/inbox/ActivityRow.tsx'),
     read('../src/components/CirclesView.tsx'),
   ]);
-  assert.match(feedPost, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.avatar\\)\\)/);
-  assert.match(feedPost, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.videoUrl\\)\\)/);
-  assert.match(feedPost, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.voiceAudioUrl\\)\\)/);
-  assert.match(stories, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(story\\.mediaUrl\\)\\)/);
-  assert.match(circles, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.authorAvatar\\)\\)/);
-  assert.equal((gallery.match(/safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(url\\)\\)/g) || []).length, 3);
-  assert.match(search, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(user\\.avatar \\|\\| ''\\)\\)/);
-  assert.match(activity, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(notif\\.avatar\\)\\)/);
-  assert.match(notifications, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(notif\\.mediaThumbnail\\)\\)/);
-  assert.match(activityRow, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(notification\\.avatar\\)\\)/);
-  assert.match(circlesView, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(circle\\.bannerImage\\)\\)/);
+  assert.match(feedPost, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.avatar\)\)/);
+  assert.match(feedPost, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.videoUrl\)\)/);
+  assert.match(feedPost, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.voiceAudioUrl\)\)/);
+  assert.match(stories, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(story\.mediaUrl\)\)/);
+  assert.match(circles, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.authorAvatar\)\)/);
+  assert.equal((gallery.match(/safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(url\)\)/g) || []).length, 3);
+  assert.match(search, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(user\.avatar \|\| ''\)\)/);
+  assert.match(activity, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(notif\.avatar\)\)/);
+  assert.match(notifications, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(notif\.mediaThumbnail\)\)/);
+  assert.match(activityRow, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(notification\.avatar\)\)/);
+  assert.match(circlesView, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(circle\.bannerImage\)\)/);
 });
 
 test('opening a profile tile still resolves the latest Spark-aware post projection', () => {
