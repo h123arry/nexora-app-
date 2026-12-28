@@ -1857,22 +1857,24 @@ export default function App() {
       requireAuth(() => { void handleLikePost(postId); }, 'Join Nexora to like posts, spark conversations, and interact with creators.');
       return false;
     }
-    if (pendingLikeRequestsRef.current.has(postId)) return false;
-    const desiredLiked = !userSparks.includes(postId);
-    pendingLikeRequestsRef.current.add(postId);
+    const requestedPost = posts.find(post => post.id === postId);
+    const canonicalPostId = requestedPost?.isRepost && requestedPost.sourcePostId ? requestedPost.sourcePostId : postId;
+    if (pendingLikeRequestsRef.current.has(canonicalPostId)) return false;
+    const desiredLiked = !userSparks.includes(canonicalPostId);
+    pendingLikeRequestsRef.current.add(canonicalPostId);
     try {
-      const data = await setPostSparkState(firebaseUser.uid, postId, desiredLiked);
+      const data = await setPostSparkState(firebaseUser.uid, canonicalPostId, desiredLiked);
       if (typeof data.liked !== 'boolean' || !Number.isSafeInteger(data.likes) || data.likes < 0) {
         throw new Error('The server returned an invalid interaction result.');
       }
       setUserSparks(previous => {
         const next = data.liked
-          ? [...new Set([...previous, postId])]
-          : previous.filter(id => id !== postId);
+          ? [...new Set([...previous, canonicalPostId, postId])]
+          : previous.filter(id => id !== canonicalPostId && id !== postId);
         localStorage.setItem(`nexora_sparks_${firebaseUser.uid}`, JSON.stringify(next));
         return next;
       });
-      setPosts(previous => previous.map(post => post.id === postId ? { ...post, likes: data.likes } : post));
+      setPosts(previous => previous.map(post => post.id === canonicalPostId || post.id === postId || (post.isRepost && post.sourcePostId === canonicalPostId) ? { ...post, likes: data.likes } : post));
       return true;
     } catch (error) {
       const message = error instanceof Error && error.message.trim()
@@ -1881,7 +1883,7 @@ export default function App() {
       window.dispatchEvent(new CustomEvent('toast', { detail: message }));
       return false;
     } finally {
-      pendingLikeRequestsRef.current.delete(postId);
+      pendingLikeRequestsRef.current.delete(canonicalPostId);
     }
   };
 
@@ -2244,13 +2246,14 @@ export default function App() {
     try {
       const result = await createPostRepost(postId, quoteText);
       setPosts(previous => {
-        const withoutDuplicate = previous.filter(post => post.id !== result.post.id);
-        const updated = withoutDuplicate.map(post => post.id === postId ? (quoteText
+        const updated = previous.map(post => post.id === postId ? (quoteText
           ? { ...post, quoteCount: result.quoteCount }
           : { ...post, shares: result.shares }) : post);
-        return [result.post, ...updated];
+        // A one-tap repost is an attributed reference, not a new original post in the actor's home stream.
+        // The durable repost remains available from the Reposts profile tab and in other users' feeds.
+        return quoteText ? [result.post, ...updated.filter(post => post.id !== result.post.id)] : updated;
       });
-      window.dispatchEvent(new CustomEvent('toast', { detail: quoteText ? 'Quote posted to your profile and the NEXORA feed.' : 'Reposted to your profile and the NEXORA feed.' }));
+      window.dispatchEvent(new CustomEvent('toast', { detail: quoteText ? 'Quote posted to your profile and the NEXORA feed.' : 'Reposted. It is saved in your Reposts tab.' }));
       return true;
     } catch (error) {
       const message = getNexoraActionErrorMessage(error, 'The post could not be reposted. Please try again.');
