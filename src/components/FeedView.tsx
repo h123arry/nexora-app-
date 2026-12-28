@@ -1765,6 +1765,9 @@ export default function FeedView({
 
   // Search filter options
   const filteredPosts = useMemo(() => localPosts.filter(post => {
+    // A user's own repost belongs in the Reposts profile tab, not beside their original publications.
+    if (post.isRepost && (post.userId === currentUser.id || post.repostedBy === currentUser.id || post.repostedBy === currentUser.username)) return false;
+
     // 0. Apply the same user-controlled exclusions used by empty-feed recovery.
     if (!isFeedPostAllowedByPreferences(post, {
       hiddenPostIds,
@@ -1891,7 +1894,7 @@ export default function FeedView({
   };
 
   const getRankedPosts = () => {
-    let list = [...filteredPosts];
+    let list = [...new Map(filteredPosts.map(post => [post.id, post] as const)).values()];
 
     // Empty Feed Protection: If the Posts feed is empty but there are posts on the platform,
     // fallback to public posts that are not blocked or hidden, ensuring the feed is never blank.
@@ -1929,7 +1932,7 @@ export default function FeedView({
     // Apply Posts Engagement boost only if not strictly sorted or in specialized feeds
     const sorted = (() => {
       let sortedList = [...list];
-      if (feedTab === 'posts' || feedTab === 'trending' || feedTab === 'videos') {
+      if (feedTab === 'posts' || feedTab === 'following' || feedTab === 'trending' || feedTab === 'videos') {
         let viewedPostIds: string[] = [];
         try {
           const rawViewed = sessionStorage.getItem(`nexora_viewed_posts_${encodeURIComponent(auth.currentUser?.uid || 'guest')}`);
@@ -1947,8 +1950,9 @@ export default function FeedView({
           hiddenPostIds,
           notInterestedTags,
           seenPostIds: viewedPostIds,
-          mode: feedTab === 'trending' ? 'trending' : 'forYou',
-          maxPostsPerCreator: 3,
+          mode: feedTab === 'trending' ? 'trending' : feedTab === 'following' ? 'following' : 'forYou',
+          maxPostsPerCreator: 2,
+          maxConsecutivePostsPerCreator: 1,
         }).map(({ post }) => post);
       }
 
@@ -2401,7 +2405,7 @@ export default function FeedView({
                   {isActive && (
                     <motion.div
                       layoutId="activeFeedTab"
-                      className="absolute bottom-0 inset-x-0 h-[2px] bg-[#B69AFB] rounded-full"
+                      className="absolute bottom-0 inset-x-0 h-[3px] bg-[#A855F7] rounded-full"
                       transition={{ type: "spring", stiffness: 400, damping: 32 }}
                     />
                   )}
