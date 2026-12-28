@@ -138,6 +138,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
         ));
         await batch.commit();
       }
+      setOlderNotifications(previous => previous.map(notification => ({ ...notification, isRead: true })));
     } catch {
       console.warn('[ActivityView] Mark-all-read operation failed.');
     } finally {
@@ -252,6 +253,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     if (!db || !auth.currentUser || auth.currentUser.uid !== currentUser.id) return;
     try {
       await deleteDoc(doc(db, 'users', currentUser.id, 'notifications', id));
+      setOlderNotifications(previous => previous.filter(notification => notification.id !== id));
     } catch {
       console.warn('[ActivityView] Notification delete failed.');
     }
@@ -261,6 +263,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     if (!db || !auth.currentUser || auth.currentUser.uid !== currentUser.id) return;
     try {
       await updateDoc(doc(db, 'users', currentUser.id, 'notifications', id), { isRead: true });
+      setOlderNotifications(previous => previous.map(notification => notification.id === id ? { ...notification, isRead: true } : notification));
     } catch {
       console.warn('[ActivityView] Notification read update failed.');
     }
@@ -272,6 +275,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       await updateDoc(doc(db, 'users', currentUser.id, 'notifications', notification.id), {
         isRead: !notification.isRead,
       });
+      setOlderNotifications(previous => previous.map(item => item.id === notification.id ? { ...item, isRead: !notification.isRead } : item));
     } catch {
       console.warn('[ActivityView] Notification read-state toggle failed.');
     }
