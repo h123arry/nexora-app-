@@ -1278,7 +1278,7 @@ export default function App() {
         if (data.targetId) window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: data.targetId } })), 500);
         return;
       }
-      if (['comment', 'comment_reply', 'reply', 'comment_like', 'mention', 'spark', 'spark_received', 'like', 'post_spark', 'repost'].includes(data.type) && data.targetId) {
+      if (['comment', 'comment_reply', 'reply', 'comment_like', 'mention', 'spark', 'spark_received', 'like', 'post_spark', 'repost', 'quote'].includes(data.type) && data.targetId) {
         navigateTo('feed', null);
         window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-post', {
           detail: { postId: data.targetId, focusComment: ['comment', 'comment_reply', 'reply', 'comment_like', 'mention'].includes(data.type) },
