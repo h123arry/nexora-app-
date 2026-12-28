@@ -1867,18 +1867,11 @@ export default function App() {
       if (typeof data.liked !== 'boolean' || !Number.isSafeInteger(data.likes) || data.likes < 0) {
         throw new Error('The server returned an invalid interaction result.');
       }
-      setUserSparks(previous => {
-        const next = data.liked
-          ? [...new Set([...previous, canonicalPostId, postId])]
-          : previous.filter(id => id !== canonicalPostId && id !== postId);
-        localStorage.setItem(`nexora_sparks_${firebaseUser.uid}`, JSON.stringify(next));
-        return next;
-      });
       const confirmedPostId = data.postId || canonicalPostId;
       setUserSparks(previous => {
         const next = data.liked
-          ? [...new Set([...previous, confirmedPostId, postId])]
-          : previous.filter(id => id !== confirmedPostId && id !== postId);
+          ? [...new Set([...previous, confirmedPostId, canonicalPostId, postId])]
+          : previous.filter(id => id !== confirmedPostId && id !== canonicalPostId && id !== postId);
         localStorage.setItem(`nexora_sparks_${firebaseUser.uid}`, JSON.stringify(next));
         return next;
       });
