@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, FileAudio, FileText, Image as ImageIcon, Loader2, Play, Search, Video, X, Download } from 'lucide-react';
 import { ExtendedMessage } from '../types';
@@ -149,9 +150,9 @@ export default function MediaGallery({
               <time className="shrink-0 text-[9px] text-white/35">{formatDate(message.timestamp)}</time>
             </div>
             {url ? (
-              type === 'image' ? <img src={url} alt={message.fileName || 'Shared photo'} className="mt-3 max-h-72 w-full rounded-xl bg-black object-contain"/>
-              : type === 'video' ? <video controls playsInline preload="metadata" src={url} className="mt-3 max-h-72 w-full rounded-xl bg-black"/>
-              : type === 'audio' ? <audio controls preload="none" src={url} className="mt-3 w-full"/>
+              type === 'image' ? <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(url))} alt={message.fileName || 'Shared photo'} className="mt-3 max-h-72 w-full rounded-xl bg-black object-contain"/>
+              : type === 'video' ? <video controls playsInline preload="metadata" src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(url))} className="mt-3 max-h-72 w-full rounded-xl bg-black"/>
+              : type === 'audio' ? <audio controls preload="none" src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(url))} className="mt-3 w-full"/>
               : <a href={url} download={message.fileName || 'attachment'} className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-xl border border-violet-400/20 bg-violet-500/10 text-xs font-bold text-violet-100"><Download className="h-4 w-4"/>Download {message.fileName || 'file'}</a>
             ) : (
               <button type="button" disabled={loadingMessageId !== null} onClick={() => void loadMedia(message)} className="mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-violet-400/20 bg-violet-500/10 text-xs font-bold text-violet-100 disabled:opacity-40">
