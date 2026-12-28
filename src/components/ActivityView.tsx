@@ -128,17 +128,21 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     if (!unread.length) return;
     setIsMarkingAllRead(true);
     try {
-      // The live inbox is capped at 100 records, so one atomic batch safely
-      // updates the whole visible inbox without a burst of individual writes.
+      // Chunk writes below Firestore's 500-operation batch limit. The inbox
+      // may contain many pages, so keep each committed page reflected locally.
       for (let offset = 0; offset < unread.length; offset += 450) {
+        const chunk = unread.slice(offset, offset + 450);
         const batch = writeBatch(db);
-        unread.slice(offset, offset + 450).forEach(notification => batch.update(
+        chunk.forEach(notification => batch.update(
           doc(db, 'users', currentUser.id, 'notifications', notification.id),
           { isRead: true },
         ));
         await batch.commit();
+        const committedIds = new Set(chunk.map(notification => notification.id));
+        setOlderNotifications(previous => previous.map(notification => committedIds.has(notification.id)
+          ? { ...notification, isRead: true }
+          : notification));
       }
-      setOlderNotifications(previous => previous.map(notification => ({ ...notification, isRead: true })));
     } catch {
       console.warn('[ActivityView] Mark-all-read operation failed.');
     } finally {
