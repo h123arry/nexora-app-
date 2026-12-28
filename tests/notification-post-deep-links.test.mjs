@@ -24,6 +24,8 @@ test('Activity Centre keeps older history cursor-paginated and bulk reads batche
   assert.ok(activity.includes('Load older activity'));
   assert.ok(activity.includes('Mark all notifications as read'));
   assert.ok(activity.includes('addFollow(currentUser.id, actorId)'));
+  assert.ok(activity.includes('toggleNotificationRead'));
+  assert.ok(activity.includes('unreadOnly'));
   assert.ok(activity.includes('nexora-open-live'));
   assert.ok(!activity.includes('offset('));
 });
