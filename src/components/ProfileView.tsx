@@ -3801,7 +3801,7 @@ export default function ProfileView({
                       </button>
                     </div>
                     <div className="absolute bottom-0 left-4 flex translate-y-1/2 items-end gap-3">
-                      <img src={editAvatar} alt="Profile photo preview" className="h-[76px] w-[76px] rounded-full border-[3px] border-[#100C25] bg-[#211B49] object-cover shadow-xl sm:h-20 sm:w-20" />
+                      <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(editAvatar))} alt="Profile photo preview" className="h-[76px] w-[76px] rounded-full border-[3px] border-[#100C25] bg-[#211B49] object-cover shadow-xl sm:h-20 sm:w-20" />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-11">
