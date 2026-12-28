@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, UserCog, Link2, Copy, Ban } from 'lucide-react';
 import { CommunityService } from '../services/firebase/communityService';
@@ -201,7 +202,7 @@ export default function CircleGovernancePanel({
             return (
               <article key={member.userId} className="rounded-2xl border border-white/10 bg-black/20 p-3">
                 <div className="flex items-center gap-3">
-                  {member.avatar ? <img src={member.avatar} alt="" className="h-9 w-9 rounded-xl object-cover" /> : <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15"><UserCog className="h-4 w-4 text-violet-300" /></div>}
+                  {member.avatar ? <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(member.avatar))} alt="" className="h-9 w-9 rounded-xl object-cover" /> : <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15"><UserCog className="h-4 w-4 text-violet-300" /></div>}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-bold text-white">{member.name}</p>
                     <p className="truncate text-[10px] text-violet-200/50">{member.username ? `@${member.username}` : member.userId}</p>
