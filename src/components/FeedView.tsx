@@ -1907,6 +1907,7 @@ export default function FeedView({
           mutedCreatorIds: [...mutedUserIds, ...mutedCreatorIds],
           notInterestedTags,
         }) && !post.isBroadcastPost && !post.videoUrl
+          && !(post.isRepost && (post.userId === currentUser.id || post.repostedBy === currentUser.id || post.repostedBy === currentUser.username))
       );
       if (fallbackList.length > 0) {
         list = fallbackList;
