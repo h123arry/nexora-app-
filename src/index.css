@@ -3266,3 +3266,6 @@ body {
 .nx-profile-video-comments input { min-height: 42px; }
 .nx-profile-video-actions button { -webkit-tap-highlight-color: transparent; }
 .nx-profile-video-actions button:focus-visible { outline: 2px solid #A78BFA; outline-offset: 3px; border-radius: 999px; }
+
+.nx-reels-viewer[data-comments-open="true"] .nx-video-element,
+.nx-reels-viewer[data-comments-open="true"] .nx-video-poster { object-fit: contain !important; }
