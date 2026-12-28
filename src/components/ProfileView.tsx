@@ -388,10 +388,10 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   <Mic className="h-4 w-4 shrink-0 text-slate-300" />
                   <span className="rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-slate-300">Voice</span>
                 </div>
-                {thumbnail && <img src={thumbnail} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded-lg object-cover" onError={handleProfileGridThumbnailError} />}
+                {thumbnail && <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(thumbnail))} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded-lg object-cover" onError={handleProfileGridThumbnailError} />}
                 <div className="min-w-0 space-y-1.5">
                   {voiceAudioUrl ? (
-                    <audio controls preload="none" src={voiceAudioUrl} className="h-8 w-full max-w-full" aria-label="Play voice post" />
+                    <audio controls preload="none" src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(voiceAudioUrl))} className="h-8 w-full max-w-full" aria-label="Play voice post" />
                   ) : (
                     <p className="text-[9px] leading-tight text-amber-200/80">Audio file unavailable</p>
                   )}
