@@ -65,6 +65,18 @@ function retryProfileMediaLoad(event: React.SyntheticEvent<HTMLImageElement>) {
   }
 }
 
+/** Hide failed profile-grid images after retrying transient API media URLs. */
+function handleProfileGridThumbnailError(event: React.SyntheticEvent<HTMLImageElement>) {
+  const image = event.currentTarget;
+  const attempts = Number(image.dataset.nexoraRetry || '0');
+  if (image.src.includes('/api/media/') && attempts < 3) {
+    retryProfileMediaLoad(event);
+    return;
+  }
+  image.dataset.nexoraMediaState = 'unavailable';
+  image.style.display = 'none';
+}
+
 /** Accept common mobile gallery formats even when a file provider omits its MIME type. All selected images are rasterised to JPEG before upload. */
 function isSupportedProfileImageFile(file: File): boolean {
   const mime = (file.type || '').split(';')[0].trim().toLowerCase();
@@ -152,26 +164,6 @@ function formatProfileGridCount(value: unknown): string {
   return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(count);
 }
 
-function ProfileMediaStats({ post }: { post: Post }) {
-  const metrics = [
-    { label: 'Sparks', value: post.likes || 0, icon: Zap, className: 'text-amber-300' },
-    { label: 'Comments', value: post.comments?.length || 0, icon: MessageSquare, className: 'text-slate-300' },
-    { label: 'Views', value: post.views || 0, icon: Eye, className: 'text-slate-300' },
-  ];
-
-  return (
-    <div className="nx-profile-media-stats grid grid-cols-3 items-center" aria-label="Post engagement">
-      {metrics.map(({ label, value, icon: Icon, className }) => (
-        <div key={label} className="flex min-w-0 items-center justify-center gap-1 px-0.5 py-2 text-[10px] font-semibold tabular-nums text-slate-300">
-          <Icon className={`h-3 w-3 shrink-0 ${className}`} aria-hidden="true" />
-          <span>{formatProfileGridCount(value)}</span>
-          <span className="sr-only">{label}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 interface MediaGridProps {
   gridPosts: Post[];
   pinnedPostIds: string[];
@@ -251,7 +243,7 @@ function createRemoteVideoPoster(videoUrl: string, preferredTimeSeconds?: number
 }
 
 const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVideoPosters = false, ownerId }: MediaGridProps) => {
-  const attemptedPosterRepairs = useRef(new Set<string>());
+  void pinnedPostIds; // Pin state is intentionally not overlaid on clean profile thumbnails.\n  const attemptedPosterRepairs = useRef(new Set<string>());
   const temporaryPosterUrls = useRef<string[]>([]);
   const [repairedPosters, setRepairedPosters] = useState<Record<string, string>>({});
   const posterRepairSignature = gridPosts.map(post => `${post.id}:${post.videoUrl || ''}:${post.media || ''}:${(post as any).mediaType || (post as any).type || ''}:${(post as any).videoThumbnailUrl || ''}:${(post as any).posterUrl || ''}`).join('|');
@@ -375,8 +367,8 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
               repairedPosters[post.id],
               (post as any).videoThumbnailUrl,
               (post as any).posterUrl,
-              post.image,
-              ...(post.images || []),
+              (post as any).thumbnailUrl,
+              (post as any).thumbnail,
             ].find(isUsablePosterReference) || ''
           : [
               post.image,
@@ -387,17 +379,16 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
             ].find(isUsablePosterReference) || '';
         const voiceAudioUrl = post.voiceAudioUrl || (post as any).audioUrl;
         const isMultiImage = !isVideo && (post.images?.filter(Boolean).length || 0) > 1;
-        const isPinned = pinnedPostIds.includes(post.id);
         
         if (isVoice && !isVideo) {
           return (
             <motion.div key={post.id} layout className="nx-profile-media-item min-w-0">
-              <div className="aspect-[3/4] min-w-0 overflow-hidden rounded-sm bg-gradient-to-br from-[#101b2c] to-[#070d17] p-2.5 flex flex-col justify-between text-left">
+              <div className="relative aspect-[3/4] min-w-0 overflow-hidden rounded-sm bg-gradient-to-br from-[#101b2c] to-[#070d17] p-2.5 flex flex-col justify-between text-left">
                 <div className="flex items-center justify-between gap-1">
                   <Mic className="h-4 w-4 shrink-0 text-slate-300" />
                   <span className="rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-slate-300">Voice</span>
                 </div>
-                {thumbnail && <img src={thumbnail} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded-lg object-cover" onError={retryProfileMediaLoad} />}
+                {thumbnail && <img src={thumbnail} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded-lg object-cover" onError={handleProfileGridThumbnailError} />}
                 <div className="min-w-0 space-y-1.5">
                   {voiceAudioUrl ? (
                     <audio controls preload="none" src={voiceAudioUrl} className="h-8 w-full max-w-full" aria-label="Play voice post" />
@@ -406,7 +397,10 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   )}
                 </div>
               </div>
-              <ProfileMediaStats post={post} />
+              <div className="nx-profile-grid-views absolute right-2 top-2 z-20" aria-label={`${formatProfileGridCount(post.views || 0)} views`}>
+                <Eye className="h-3 w-3" aria-hidden="true" />
+                <span>{formatProfileGridCount(post.views || 0)}</span>
+              </div>
             </motion.div>
           );
         }
@@ -426,8 +420,8 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
             {/* Thumbnail Container */}
             <div className="absolute inset-0 w-full h-full z-0">
               {isVideo ? (
-                <div className="w-full h-full bg-slate-950 relative overflow-hidden">
-                  {thumbnail && (
+                <div className="relative h-full w-full overflow-hidden bg-[#080d17]">
+                  {thumbnail ? (
                     <img
                       data-profile-video-poster-fallback
                       src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(thumbnail))}
@@ -435,37 +429,12 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                       loading="lazy"
                       decoding="async"
                       aria-hidden="true"
-                      className="absolute inset-0 z-0 h-full w-full object-cover"
-                      onError={retryProfileMediaLoad}
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                      onError={handleProfileGridThumbnailError}
                     />
+                  ) : (
+                    <div className="absolute inset-0 bg-gradient-to-br from-[#101b2c] via-[#080d17] to-[#050914]" aria-hidden="true" />
                   )}
-                  <div className="absolute inset-0 z-0 bg-gradient-to-tr from-violet-950/15 via-[#0a0521]/15 to-[#2c0b3d]/10 pointer-events-none" />
-                  <video
-                    src={videoSource ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(videoSource)) : undefined}
-                    poster={thumbnail ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(thumbnail)) : undefined}
-                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
-                    preload="metadata"
-                    muted
-                    playsInline
-                    controls={false}
-                    disablePictureInPicture
-                    aria-hidden="true"
-                    onError={(event) => {
-                      const video = event.currentTarget;
-                      // A failed video or poster must never expose the browser's
-                      // broken-media artwork in the profile grid.
-                      video.style.display = 'none';
-                    }}
-                    onLoadedMetadata={(event) => {
-                      const video = event.currentTarget;
-                      if (Number.isFinite(video.duration) && video.duration > 0) {
-                        try { video.currentTime = Math.min(0.35, Math.max(0.08, video.duration * 0.35)); } catch { /* frame preview only */ }
-                      }
-                    }}
-                  />
-                  <div className="absolute right-2 top-2 z-20 rounded-md border border-white/10 bg-black/55 px-1.5 py-0.5 text-[9px] font-medium text-white/90 backdrop-blur-md">
-                    {post.videoDuration || 'Video'}
-                  </div>
                 </div>
               ) : thumbnail ? (
                 <>
@@ -477,7 +446,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   alt=""
                   aria-hidden="true"
                   referrerPolicy="no-referrer"
-                  onError={retryProfileMediaLoad}
+                  onError={handleProfileGridThumbnailError}
                 />
                 </>
               ) : isVoice ? (
@@ -505,17 +474,11 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
               )}
             </div>
 
-            {/* Badges */}
-            <div className="absolute top-2 left-2 z-10 flex gap-1 items-center">
-              {isPinned && (
-                <span className="p-1.5 bg-[#8B5CF6]/95 backdrop-blur-md rounded-full text-white shadow-sm" title="Pinned Post">
-                  <Pin className="w-3 h-3 rotate-45 text-white" />
-                </span>
-              )}
+            <div className="nx-profile-grid-views absolute right-2 top-2 z-20" aria-label={`${formatProfileGridCount(post.views || 0)} views`}>
+              <Eye className="h-3 w-3" aria-hidden="true" />
+              <span>{formatProfileGridCount(post.views || 0)}</span>
             </div>
-
           </motion.button>
-          <ProfileMediaStats post={post} />
           </motion.div>
         );
       })}
