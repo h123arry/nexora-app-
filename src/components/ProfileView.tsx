@@ -530,7 +530,11 @@ interface ProfileViewProps {
   userSparks?: string[];
   onUpdateProfile: (updatedData: Partial<User>) => void | Promise<void>;
   onLikePost: (postId: string) => boolean | void | Promise<boolean | void>;
-  onAddComment?: (postId: string, text: string) => void;
+  onAddComment?: (postId: string, text: string) => boolean | void | Promise<boolean | void>;
+  onAddReply?: (postId: string, commentId: string, content: string, replyId: string) => boolean | Promise<boolean>;
+  onRepostPost?: (postId: string) => boolean | Promise<boolean>;
+  onBookmarkPost?: (postId: string) => void;
+  bookmarkedPostIds?: string[];
   onAddPost?: (content: string, imageUrl?: string, tagsString?: string, images?: string[], videoUrl?: string) => string;
   isOwnProfile?: boolean;
   onCloseProfile?: () => void;
@@ -554,6 +558,10 @@ export default function ProfileView({
   onUpdateProfile,
   onLikePost,
   onAddComment,
+  onAddReply,
+  onRepostPost,
+  onBookmarkPost,
+  bookmarkedPostIds = [],
   onAddPost,
   isOwnProfile = true,
   onCloseProfile,
@@ -4331,6 +4339,10 @@ export default function ProfileView({
             onToggleFollow={onToggleFollow}
             isFollowing={isFollowing}
             onAddComment={onAddComment}
+            onAddReply={onAddReply}
+            onRepostPost={onRepostPost}
+            onBookmarkPost={onBookmarkPost}
+            bookmarkedPostIds={bookmarkedPostIds}
           />
         )}
       </AnimatePresence>
