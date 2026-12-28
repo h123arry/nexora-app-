@@ -1559,7 +1559,7 @@ export default function ProfileView({
       // The profile-grid viewer receives the same authoritative Spark state
       // as the feed. Without this projection, reopening a video from the grid
       // can render its stale post snapshot with an unfilled Spark icon.
-      isLikedByUser: userSparks.includes(post.id),
+      isLikedByUser: userSparks.includes(post.id) || (Boolean(post.isRepost && post.sourcePostId) && userSparks.includes(String(post.sourcePostId))),
       isVerified: false,
       identityVerified: Boolean(identityVerification),
       comments: (post.comments || []).map(comment => comment.userId === currentUser.id
