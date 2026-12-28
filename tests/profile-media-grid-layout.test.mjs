@@ -34,7 +34,7 @@ test('profile video tiles render still posters, never inline-playing video eleme
 
 test('social media URLs are validated across feed, stories, search, activity, circles and shared media', async () => {
   const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
-  const [feedPost, stories, circles, gallery, search, activity, notifications, activityRow, circlesView] = await Promise.all([
+  const [feedPost, stories, circles, gallery, search, activity, notifications, activityRow, circlesView, messages] = await Promise.all([
     read('../src/components/FeedPostCard.tsx'),
     read('../src/components/StoryRail.tsx'),
     read('../src/components/CircleFeedPanel.tsx'),
@@ -44,6 +44,7 @@ test('social media URLs are validated across feed, stories, search, activity, ci
     read('../src/components/NotificationsView.tsx'),
     read('../src/components/inbox/ActivityRow.tsx'),
     read('../src/components/CirclesView.tsx'),
+    read('../src/components/MessageBubble.tsx'),
   ]);
   assert.match(feedPost, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.avatar\)\)/);
   assert.match(feedPost, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.videoUrl\)\)/);
@@ -56,6 +57,9 @@ test('social media URLs are validated across feed, stories, search, activity, ci
   assert.match(notifications, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(notif\.mediaThumbnail\)\)/);
   assert.match(activityRow, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(notification\.avatar\)\)/);
   assert.match(circlesView, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(circle\.bannerImage\)\)/);
+  assert.match(messages, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(privateMediaUrl\)\)/);
+  assert.match(messages, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(partnerAvatar/);
+  assert.match(messages, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(message\.customMediaData\.mediaUrl\)\)/);
 });
 
 test('opening a profile tile still resolves the latest Spark-aware post projection', () => {
