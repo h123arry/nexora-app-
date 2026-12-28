@@ -245,8 +245,8 @@ export default function FeedView({
   const [localPosts, setLocalPosts] = useState<RefactoredPost[]>([]);
   const [feedTab, setFeedTab] = useState<'posts' | 'videos' | 'following' | 'friends' | 'trending' | 'reels'>(() => {
     const saved = readUserScopedJson<string | null>(localStorage, 'nexora_feed_tab', currentUser.id, null);
-    if (!saved || ['communities', 'polls', 'contributions', 'broadcast', 'pulse', 'for_you', 'forYou', 'local'].includes(saved)) return 'posts';
-    return (saved as any) || 'posts';
+    if (!['posts', 'following', 'trending'].includes(String(saved))) return 'posts';
+    return saved as 'posts' | 'following' | 'trending';
   });
 
   // Scroll positions memory for each category tab
@@ -701,7 +701,8 @@ export default function FeedView({
       const hasLocalSignals = Object.values(localSignals).some(values => Object.keys(values).length > 0);
       if (hasRemoteSignals) saveRecommendationProfile(remoteSignals);
       else if (hasLocalSignals && settings.privacy.recommendationsPersonalization !== false) void SettingsService.updateFeed(currentUser.id, { recommendationSignals: localSignals });
-      setFeedTab(preferences.tab);
+      const preferredTab = String(preferences.tab);
+      setFeedTab(preferredTab === 'following' || preferredTab === 'trending' ? preferredTab : 'posts');
       setNotInterestedTags(preferences.notInterestedTags);
       setBlockedUserIds(preferences.blockedCreatorIds);
       setMutedCreatorIds(preferences.mutedCreatorIds);
@@ -1772,8 +1773,7 @@ export default function FeedView({
       notInterestedTags,
     })) return false;
 
-    // Keep all video posts in the dedicated Videos destination, not the mixed For You stream.
-    if (feedTab === 'posts' && post.videoUrl) return false;
+    // For You is the mixed home stream: photos, text, voice and videos all belong here.
     if (feedTab === 'videos' && !post.videoUrl) return false;
 
     // 2. Prevent scheduled posts in the future from being visible to others
@@ -2355,31 +2355,31 @@ export default function FeedView({
         className="w-full h-full overflow-y-auto custom-scrollbar scroll-smooth relative touch-pan-y pb-24 lg:pb-6"
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
-        {/* STAGE 1 — HOME FEED NAVIGATION HEADER */}
-        <div className="nx-feed-header relative z-30 backdrop-blur-xl">
-          {/* The brand scrolls naturally out of view; only feed categories remain pinned. */}
-          {/* Brand row */}
+        {/* STAGE 1 — HOME FEED BRAND + PERSISTENT CATEGORY NAV */}
+        <div className="nx-feed-header relative z-30">
           <div className="flex items-center justify-between gap-3 px-4 sm:px-7 pt-2.5 pb-1 sm:pt-4 sm:pb-2">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <NexoraPremiumLogo className="h-10 w-10 sm:h-11 sm:w-11 nx-brand-mark" />
               <div className="min-w-0">
-                <div className="flex items-center gap-2"><span className="text-xl font-extrabold tracking-[-0.04em] nx-gradient-text leading-none sm:text-2xl">NEXORA</span><span className="hidden rounded-full border border-violet-300/20 bg-violet-400/10 px-1.5 py-0.5 text-[7px] font-bold uppercase tracking-[0.14em] text-violet-200 sm:inline">For you</span></div>
+                <span className="text-xl font-extrabold tracking-[-0.04em] nx-gradient-text leading-none sm:text-2xl">NEXORA</span>
                 <span className="mt-0.5 sm:mt-1 block truncate text-[11px] font-medium text-slate-500">The World&apos;s Living Social Network</span>
               </div>
             </div>
-            <span className={`hidden items-center gap-1.5 text-[10px] font-semibold sm:flex ${isOffline ? 'text-amber-300/80' : 'text-emerald-300/80'}`}><span className={`h-1.5 w-1.5 rounded-full ${isOffline ? 'bg-amber-400' : 'bg-emerald-400'}`} />{isOffline ? 'Offline' : currentUser.id === 'public_explore_session' || currentUser.id === 'public_explore_session' ? 'Preview feed' : 'Online'}</span>
+            <span className={`hidden items-center gap-1.5 text-[10px] font-semibold sm:flex ${isOffline ? 'text-amber-300/80' : 'text-emerald-300/80'}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${isOffline ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+              {isOffline ? 'Offline' : currentUser.id === 'public_explore_session' ? 'Preview feed' : 'Online'}
+            </span>
           </div>
-          {/* Categories + utilities row */}
-          <div className="nx-feed-category-row sticky top-0 z-40 flex items-center justify-between gap-1.5 px-3 sm:px-6 py-1 sm:gap-2 sm:py-2">
-          {/* Left: Feed Categories (Exact Order: Posts, Following, Friends, Trending, Reels) */}
-          <div role="group" aria-label="Feed categories" className="relative flex flex-1 min-w-0 items-center gap-2 sm:gap-7 overflow-x-auto overscroll-x-contain scrollbar-none pr-3 sm:pr-2 py-0.5 sm:py-1 after:pointer-events-none after:content-[''] after:absolute after:right-0 after:top-0 after:bottom-0 after:w-5 after:bg-gradient-to-l after:from-zinc-950/90 after:to-transparent sm:after:hidden">
+        </div>
+
+        {/* This row is a direct child of the scrolling feed, so it stays pinned
+            above posts and videos after the NEXORA brand row scrolls away. */}
+        <div className="nx-feed-category-row sticky top-0 z-50 flex items-center px-4 sm:px-7 py-1">
+          <div role="group" aria-label="Home feed sections" className="flex w-full items-center justify-center gap-7 sm:justify-start sm:gap-10">
             {([
               { id: 'posts', label: 'For You' },
-              { id: 'videos', label: 'Videos' },
               { id: 'following', label: 'Following' },
-              { id: 'friends', label: 'Friends' },
               { id: 'trending', label: 'Trending' },
-              { id: 'reels', label: 'Reels' }
             ] as const).map(cat => {
               const isActive = feedTab === cat.id;
               return (
@@ -2387,105 +2387,27 @@ export default function FeedView({
                   key={cat.id}
                   type="button"
                   onClick={() => {
-                    setFeedTab(cat.id as any);
+                    setFeedTab(cat.id);
                     setVisibleCount(8);
                     trackClientObservation({ eventType: 'feed_mode_selected', eventId: `feed-mode:${cat.id}`, properties: { mode: cat.id } });
                   }}
                   aria-label={cat.label}
                   aria-pressed={isActive}
-                  className={`relative py-1.5 sm:py-2.5 px-1 sm:px-1 text-sm sm:text-base font-sans transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[48px] flex items-center justify-center ${
-                    isActive ? 'text-white font-extrabold' : 'text-zinc-400 hover:text-zinc-200 font-medium'
+                  className={`relative min-h-[44px] px-0.5 text-sm sm:text-base font-sans transition-colors duration-200 cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                    isActive ? 'text-white font-extrabold' : 'text-white/65 hover:text-white/90 font-medium'
                   }`}
                 >
                   <span>{cat.label}</span>
                   {isActive && (
                     <motion.div
                       layoutId="activeFeedTab"
-                      className="absolute bottom-0 inset-x-0 h-[2.5px] bg-linear-to-r from-violet-500 to-[#A78BFA] rounded-full"
+                      className="absolute bottom-0 inset-x-0 h-[2px] bg-[#B69AFB] rounded-full"
                       transition={{ type: "spring", stiffness: 400, damping: 32 }}
                     />
                   )}
                 </button>
               );
             })}
-          </div>
-
-          {/* Right: Frequent Destinations & Utility Menu */}
-          <div className="flex items-center gap-1 shrink-0">
-            {/* VOH AI Quick Trigger */}
-            <button
-              onClick={() => {
-                if (onOpenVohAi) {
-                  onOpenVohAi();
-                } else {
-                  window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'nida' } }));
-                }
-              }}
-              className="hidden sm:inline-flex nx-icon-button text-violet-300"
-              title="VOH AI"
-              aria-label="Open VOH AI"
-            >
-              <Sparkles className="w-4.5 h-4.5 text-violet-300 group-hover:scale-110 transition-transform" />
-            </button>
-
-            {/* Direct Messages Quick Trigger */}
-            <button
-              onClick={() => {
-                if (onOpenMessages) {
-                  onOpenMessages();
-                } else {
-                  window.dispatchEvent(new CustomEvent('changeTab', { detail: { tab: 'inbox' } }));
-                }
-              }}
-              className="relative hidden sm:inline-flex nx-icon-button text-violet-300"
-              title="Messages"
-              aria-label="Direct Messages"
-            >
-              <MessageCircle className="w-4.5 h-4.5 text-zinc-300 group-hover:text-violet-300 transition-colors" />
-              {unreadMessagesCount > 0 && (
-                <span className="absolute top-1 right-1 min-w-[15px] h-3.5 px-0.5 rounded-full bg-violet-600 text-white text-[9px] font-mono font-bold flex items-center justify-center shadow-xs">
-                  {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
-                </span>
-              )}
-            </button>
-
-            {/* Universal Search */}
-            <button
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent('openUniversalSearch'));
-              }}
-              className="hidden sm:inline-flex nx-icon-button"
-              title="Search"
-              aria-label="Search Nexora"
-            >
-              <Search className="w-4.5 h-4.5 stroke-[1.75] text-zinc-300" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleResetRecommendations}
-              className="hidden sm:inline-flex nx-icon-button text-violet-300"
-              title="Reset recommendation controls"
-              aria-label="Reset recommendation controls"
-            >
-              <RefreshCw className="w-4 h-4 stroke-[1.8]" />
-            </button>
-
-            {/* Utility Chevron Menu */}
-            <button
-              id="nexora-home-chevron-menu-trigger"
-              type="button"
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent('toggleNavMenu'));
-              }}
-              className="inline-flex nx-icon-button gap-1 px-2 text-xs font-sans font-medium"
-              title="Open Navigation Menu"
-              aria-label="Navigation Menu"
-            >
-              <Menu className="w-4 h-4 stroke-[2.2] text-zinc-200 group-hover:text-violet-300 transition-colors" />
-              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 group-hover:text-violet-400 transition-transform duration-200" />
-            </button>
-          </div>
           </div>
         </div>
 

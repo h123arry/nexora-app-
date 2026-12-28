@@ -180,10 +180,12 @@ test('video creator avatar resolves delivery URLs and has a deterministic fallba
   assert.ok(player.includes('<PurpleVerifiedBadge className="h-3.5 w-3.5 shrink-0"'));
 });
 
-test('profile video grid fallback is a clean frame preview without player controls', async () => {
+test('profile video grid uses static poster thumbnails without inline playback', async () => {
   const profile = await readFile(new URL('../src/components/ProfileView.tsx', import.meta.url), 'utf8');
-  assert.ok(profile.includes('src={videoSource ? safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(videoSource)) : undefined}'));
-  assert.ok(profile.includes('controls={false}'));
+  const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
+  assert.ok(grid.includes('data-profile-video-poster-fallback'));
+  assert.ok(grid.includes('onError={handleProfileGridThumbnailError}'));
+  assert.doesNotMatch(grid, /<video/);
 });
 
 
