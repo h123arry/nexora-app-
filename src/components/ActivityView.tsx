@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { collection, query, onSnapshot, orderBy, limit, doc, deleteDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, onSnapshot, orderBy, limit, doc, deleteDoc, updateDoc, writeBatch, getDocs, startAfter } from 'firebase/firestore';
+import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { User, Notification } from '../types';
 import OriginAttributionInbox from './OriginAttributionInbox';
@@ -15,6 +16,12 @@ interface ActivityViewProps {
 
 export default function ActivityView({ currentUser }: ActivityViewProps) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [olderNotifications, setOlderNotifications] = useState<Notification[]>([]);
+  const [pageCursor, setPageCursor] = useState<QueryDocumentSnapshot | null>(null);
+  const [hasMoreOlder, setHasMoreOlder] = useState(false);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+  const [olderLoadError, setOlderLoadError] = useState('');
+  const hasLoadedOlderRef = useRef(false);
   const [loadError, setLoadError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'All' | 'Account' | 'Creator' | 'Live' | 'Messages' | 'Comments' | 'Mentions' | 'Sparks' | 'Reposts' | 'Followers' | 'Circles'>('All');
@@ -31,6 +38,12 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
       return;
     }
 
+    setOlderNotifications([]);
+    setPageCursor(null);
+    setHasMoreOlder(false);
+    setOlderLoadError('');
+    hasLoadedOlderRef.current = false;
+
     const q = query(
       collection(db, 'users', uid, 'notifications'),
       orderBy('timestamp', 'desc'),
@@ -45,6 +58,10 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
         notifs.push({ id: doc.id, ...doc.data() } as Notification);
       });
       setNotifications(notifs);
+      if (!hasLoadedOlderRef.current) {
+        setPageCursor(snapshot.docs[snapshot.docs.length - 1] || null);
+        setHasMoreOlder(snapshot.size === 100);
+      }
       setLoadError('');
       setIsLoading(false);
     }, (error: any) => {
@@ -58,9 +75,16 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     return () => unsubscribe();
   }, [currentUser.id, retryVersion]);
 
+  const allNotifications = useMemo(() => {
+    const byId = new Map<string, Notification>();
+    [...olderNotifications, ...notifications].forEach(notification => byId.set(notification.id, notification));
+    return [...byId.values()].sort((a, b) =>
+      (parseNotificationDate(b.timestamp)?.getTime() ?? 0) - (parseNotificationDate(a.timestamp)?.getTime() ?? 0));
+  }, [notifications, olderNotifications]);
+
   const filteredNotifications = useMemo(
-    () => notifications.filter(notification => matchesActivityCategory(notification, activeTab)),
-    [notifications, activeTab],
+    () => allNotifications.filter(notification => matchesActivityCategory(notification, activeTab)),
+    [allNotifications, activeTab],
   );
 
   // A device push can deep-link directly to the saved inbox item.
@@ -82,26 +106,56 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
     window.history.replaceState({}, '', `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`);
   }, [notifications, isLoading, currentUser.id]);
 
-  const unreadCount = notifications.filter(notification => !notification.isRead).length;
+  const unreadCount = allNotifications.filter(notification => !notification.isRead).length;
 
   const markAllAsRead = async () => {
     if (!db || !auth.currentUser || auth.currentUser.uid !== currentUser.id || isMarkingAllRead) return;
-    const unread = notifications.filter(notification => !notification.isRead);
+    const unread = allNotifications.filter(notification => !notification.isRead);
     if (!unread.length) return;
     setIsMarkingAllRead(true);
     try {
       // The live inbox is capped at 100 records, so one atomic batch safely
       // updates the whole visible inbox without a burst of individual writes.
-      const batch = writeBatch(db);
-      unread.forEach(notification => batch.update(
-        doc(db, 'users', currentUser.id, 'notifications', notification.id),
-        { isRead: true },
-      ));
-      await batch.commit();
+      for (let offset = 0; offset < unread.length; offset += 450) {
+        const batch = writeBatch(db);
+        unread.slice(offset, offset + 450).forEach(notification => batch.update(
+          doc(db, 'users', currentUser.id, 'notifications', notification.id),
+          { isRead: true },
+        ));
+        await batch.commit();
+      }
     } catch {
       console.warn('[ActivityView] Mark-all-read operation failed.');
     } finally {
       setIsMarkingAllRead(false);
+    }
+  };
+
+  const loadOlderNotifications = async () => {
+    if (!db || !auth.currentUser || auth.currentUser.uid !== currentUser.id || !pageCursor || !hasMoreOlder || isLoadingOlder) return;
+    hasLoadedOlderRef.current = true;
+    setIsLoadingOlder(true);
+    setOlderLoadError('');
+    try {
+      const olderQuery = query(
+        collection(db, 'users', currentUser.id, 'notifications'),
+        orderBy('timestamp', 'desc'),
+        startAfter(pageCursor),
+        limit(50),
+      );
+      const snapshot = await getDocs(olderQuery);
+      const page = snapshot.docs.map(item => ({ id: item.id, ...item.data() } as Notification));
+      setOlderNotifications(previous => {
+        const byId = new Map(previous.map(notification => [notification.id, notification]));
+        page.forEach(notification => byId.set(notification.id, notification));
+        return [...byId.values()];
+      });
+      setPageCursor(snapshot.docs[snapshot.docs.length - 1] || pageCursor);
+      setHasMoreOlder(snapshot.size === 50);
+    } catch {
+      setOlderLoadError('Older activity couldn’t load. Please try again.');
+    } finally {
+      setIsLoadingOlder(false);
     }
   };
 
@@ -303,6 +357,14 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
               ))}
             </div>
           ))
+        )}
+        {!isLoading && !loadError && (hasMoreOlder || olderLoadError) && (
+          <div className="flex flex-col items-center gap-2 px-4 py-6">
+            {olderLoadError && <p role="status" className="text-xs text-amber-200/80">{olderLoadError}</p>}
+            <button type="button" onClick={() => void loadOlderNotifications()} disabled={isLoadingOlder || !hasMoreOlder} className="rounded-full border border-white/10 px-4 py-2 text-xs font-semibold text-violet-300 transition-colors hover:bg-white/[0.04] disabled:opacity-50">
+              {isLoadingOlder ? 'Loading older activity…' : olderLoadError ? 'Try loading again' : 'Load older activity'}
+            </button>
+          </div>
         )}
       </div>
     </div>
