@@ -355,7 +355,6 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
         const mediaUrl = typeof post.media === 'string' ? post.media : '';
         const mediaType = String((post as any).mediaType || (post as any).type || '').toLowerCase();
         const isVideo = !!post.videoUrl || (mediaType === 'video' && !!mediaUrl) || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(mediaUrl);
-        const videoSource = post.videoUrl || (isVideo ? mediaUrl : '');
         // Resolve actual uploaded media and saved posters across legacy and current post schemas.
         // Video tiles must never fall back to post.image/images: legacy posts can
         // store caption cards or generated text artwork there, not a video frame.
