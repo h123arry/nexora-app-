@@ -2564,7 +2564,7 @@ function redirectPublicMedia(res: express.Response, playbackPath: string): expre
   const url = createR2PresignedUrl(r2Config, 'GET', playbackPath, 300);
   // Public media is authorized before it enters this cache. Keep the shared
   // cache window short so profile privacy changes and post removals propagate.
-  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120, stale-if-error=600');
+  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=30, stale-if-error=120');
   return res.redirect(302, url);
 }
 
