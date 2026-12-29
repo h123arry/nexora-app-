@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, ChevronLeft, ChevronRight, Zap, Trash, Send, MessageSquare, Search, Repeat2, Bookmark, Eye } from 'lucide-react';
@@ -613,7 +614,7 @@ export default function ImmersiveVideoViewer({
                           window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userIdOrUsername: c.userId || c.username } }));
                         }}
                       >
-                        <img src={c.avatar} alt={c.name} className="w-6 h-6 rounded-full object-cover shrink-0" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(c.avatar))} alt={c.name} className="w-6 h-6 rounded-full object-cover shrink-0" />
                         <div>
                           <span className="font-sans font-semibold text-[11px] text-zinc-100 group-hover/commentuser:underline">{c.name}</span>
                           <span className="text-[9px] text-zinc-500 block group-hover/commentuser:underline">
@@ -664,7 +665,7 @@ export default function ImmersiveVideoViewer({
                                 window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userIdOrUsername: rep.userId || rep.username } }));
                               }}
                             >
-                              <img src={rep.avatar} alt={rep.name} className="w-5 h-5 rounded-full object-cover" />
+                              <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(rep.avatar))} alt={rep.name} className="w-5 h-5 rounded-full object-cover" />
                               <div>
                                 <span className="font-sans font-black text-violet-200 text-[11px] group-hover/replyuser:underline">{rep.name}</span>
                                 <span className="text-[9px] font-mono text-violet-400/50 block group-hover/replyuser:underline">
