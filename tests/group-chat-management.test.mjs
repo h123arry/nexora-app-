@@ -480,7 +480,7 @@ test('conversation search reports its loaded-history scope and can page older me
   assert.match(inbox, /matches in loaded messages/);
   assert.match(inbox, /onClick=\{\(\) => void loadOlderMessages\(\)\}/);
   assert.match(inbox, /Search older/);
-  assert.match(inbox, /End<\/button>/);
+  assert.match(inbox, /hasOlderMessages\[activeChatId \|\| ''\] \? 'Older' : 'End'/);
 });
 
 
