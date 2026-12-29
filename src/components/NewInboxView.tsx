@@ -1313,7 +1313,7 @@ export default function NewInboxView({
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => {
                     const selected = activeMessages.filter(message => selectedMessageIds.includes(message.id));
-                    void navigator.clipboard.writeText(selected.map(message => message.content).filter(Boolean).join('\n')).then(() => {
+                    void navigator.clipboard.writeText(selected.map(message => message.customMediaData?.emoji || message.content || message.fileName || '').filter(Boolean).join('\n')).then(() => {
                       window.dispatchEvent(new CustomEvent('toast', { detail: 'Selected messages copied.' }));
                     }).catch(() => window.dispatchEvent(new CustomEvent('toast', { detail: 'Could not copy selected messages.' })));
                   }} className="rounded-lg px-3 py-2 text-xs text-violet-200 hover:bg-white/5">Copy</button>
