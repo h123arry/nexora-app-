@@ -23,11 +23,25 @@ test('rejects executable, data, credentialed and insecure external media URLs', 
   assert.equal(safeMediaDeliveryUrl('http://cdn.example/video.mp4'), '');
 });
 
+test('preserves local raster image data URLs for profile and cover previews', () => {
+  setTestWindow('https://nexoraapp.com.ng');
+  assert.equal(safeMediaDeliveryUrl('data:image/png;base64,aGVsbG8='), 'data:image/png;base64,aGVsbG8=');
+  assert.equal(safeMediaDeliveryUrl('data:image/jpeg;base64,aGVsbG8='), 'data:image/jpeg;base64,aGVsbG8=');
+  assert.equal(safeMediaDeliveryUrl('data:image/svg+xml;base64,PHN2Zz4='), '');
+});
+
 test('allows same-origin blob previews and localhost HTTP development media', () => {
   setTestWindow('https://nexoraapp.com.ng');
   assert.equal(safeMediaDeliveryUrl('blob:https://nexoraapp.com.ng/local-preview'), 'blob:https://nexoraapp.com.ng/local-preview');
   setTestWindow('http://localhost:5173');
   assert.equal(safeMediaDeliveryUrl('http://localhost:5173/media/test.mp4'), 'http://localhost:5173/media/test.mp4');
+});
+
+test('allows same-origin Capacitor app assets for native builds', () => {
+  setTestWindow('capacitor://localhost');
+  assert.equal(safeMediaDeliveryUrl('/nexora-mark.png'), 'capacitor://localhost/nexora-mark.png');
+  assert.equal(safeMediaDeliveryUrl('capacitor://localhost/assets/avatar.png'), 'capacitor://localhost/assets/avatar.png');
+  assert.equal(safeMediaDeliveryUrl('capacitor://attacker.example/avatar.png'), '');
 });
 
 test('rejects missing values and malformed URLs', () => {
