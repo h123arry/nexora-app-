@@ -1236,7 +1236,7 @@ export default function NexoraVideoPlayer({
       });
 
       const creatorLabel = `@${post.username || 'creator'}`;
-      const creatorVerified = Boolean(post.isVerified || post.identityVerified);
+      const creatorVerified = post.identityVerified === true;
       const positions = (labelWidth: number, labelHeight: number): Array<[number, number]> => [
         [24, 24],
         [width - labelWidth - 24, 24],
@@ -1260,7 +1260,7 @@ export default function NexoraVideoPlayer({
         context.textBaseline = 'middle';
         context.textAlign = 'left';
         context.fillText(creatorLabel, x + labelHeight, y + labelHeight / 2, labelWidth - labelHeight - 8);
-        if (post.isVerified || post.identityVerified) {
+        if (creatorVerified) {
           const badgeX = Math.min(x + labelWidth - 10, x + labelHeight + context.measureText(creatorLabel).width + 14);
           context.beginPath();
           context.arc(badgeX, y + labelHeight / 2, Math.max(5, fontSize * 0.42), 0, Math.PI * 2);
