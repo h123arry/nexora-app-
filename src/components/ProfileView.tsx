@@ -397,7 +397,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   )}
                 </div>
               </div>
-              <div className="nx-profile-grid-views absolute right-2 top-2 z-20" aria-label={`${formatProfileGridCount(post.views || 0)} views`}>
+              <div className="nx-profile-grid-views absolute left-2 bottom-2 z-20" aria-label={`${formatProfileGridCount(post.views || 0)} views`}>
                 <Eye className="h-3 w-3" aria-hidden="true" />
                 <span>{formatProfileGridCount(post.views || 0)}</span>
               </div>
@@ -474,7 +474,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
               )}
             </div>
 
-            <div className="nx-profile-grid-views absolute right-2 top-2 z-20" aria-label={`${formatProfileGridCount(post.views || 0)} views`}>
+            <div className="nx-profile-grid-views absolute left-2 bottom-2 z-20" aria-label={`${formatProfileGridCount(post.views || 0)} views`}>
               <Eye className="h-3 w-3" aria-hidden="true" />
               <span>{formatProfileGridCount(post.views || 0)}</span>
             </div>
