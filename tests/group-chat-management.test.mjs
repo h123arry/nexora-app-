@@ -492,6 +492,8 @@ test('group shared media uses bounded cursor pagination and cleans up private pr
   assert.match(modal, /URL\.revokeObjectURL\(url\)/);
   assert.match(modal, /setSharedLinks\(previous => \[\.\.\.previous/);
   assert.match(modal, /item\.customMediaType === 'voice'/);
+  assert.match(modal, /Filter shared group media/);
+  assert.match(modal, /aria-pressed=\{mediaFilter === filter\.id\}/);
 });
 
 test('voice notes support speed controls and only one voice note plays at a time', async () => {
