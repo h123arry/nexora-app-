@@ -1,0 +1,92 @@
+# NEXORA Messaging Overhaul: Code Audit and Product References
+
+**Status:** Working audit and implementation backlog. This document distinguishes verified repository behaviour from proposed work.
+**Scope:** One-to-one conversations first, group chats second, Circle conversations as a related community surface.
+**Design direction:** WhatsApp-level everyday usability with Telegram-inspired group controls, expressed in NEXORA's existing Midnight Luxury design system. Borrow interaction patterns, not another product's branding or layout.
+
+## 1. Verified baseline in the current repository
+
+### One-to-one messaging already present
+- Firestore real-time conversation and message listeners; the active conversation loads the newest 50 messages and older history in cursor-based pages of 50.
+- Optimistic local text sending, retryable failed messages, and persisted outgoing-message field allowlisting.
+- Private R2-backed image, video, audio, document, and voice-note attachments; upload progress, cancellation, retry, and private media resolution.
+- Voice recording and playback controls, playback speed, and seeking.
+- Reply-to-message references, emoji reactions, sender-side edit/delete, pinning, starring, message selection, and copy.
+- Typing state, delivered/read receipts, push activity delivery, and message requests with accept/decline/block flows.
+- Cross-device conversation pin/archive/mute preferences.
+- In-conversation search currently highlights matches in messages already loaded into the local conversation history; it is not a server-side full-history search index.
+- Direct voice/video call entry points are wired to the existing call-launch event.
+
+### Group messaging already present
+- Server-authenticated group creation and management endpoints.
+- Owner/admin/member roles, permission settings for group info, adding members, and sending messages.
+- Membership subcollection indexes, paginated member lists, and server-side member search.
+- Invite links and QR display/scanning, member add/remove, admin assignment, leave-group flow.
+- Group media and link gallery, currently based on the most recent 100 messages.
+- Per-recipient delivered/read receipt model and group receipt counts.
+- Shared message actions including replies, reactions, pinning, starring, and attachments.
+
+### Circles are a separate community conversation surface
+- Joined members can subscribe to Circle messages in real time and send text messages.
+- Circle polls and voting are separate from direct/group chat message models.
+- Do not merge Circle discussion into private DMs or weaken Circle membership checks to reuse chat permissions.
+
+## 2. High-priority work queue
+
+### P0 — correctness, delivery, and privacy
+1. Keep delivery/read receipts monotonic across multiple devices and overlapping snapshots. **In progress in PR #753:** Firestore transactions plus matching security-rule guard and regression tests.
+2. Audit send idempotency and retry paths for text, voice, and attachments. A retry must never create a second visible message after the first write actually succeeded.
+3. Verify upload cancellation cleans up temporary previews, abort controllers, and orphaned R2 objects where supported.
+4. Verify blocked users, pending requests, removed group members, banned/suspended accounts, and private attachment access on both client and server.
+5. Ensure unread counts and chat previews reconcile after sends, deletes, message requests, reconnects, and multiple-device activity.
+6. Test reconnect/offline states: queued drafts, retry affordances, stale indicators, and duplicate prevention.
+
+### P1 — one-to-one everyday experience
+1. Make conversation search a real search experience: search older paginated history, show result count, move between matches, and jump to the original message. Avoid implying the whole history was searched when only loaded messages were scanned.
+2. Improve chat-list organization with useful unread/favourite/group filters while preserving existing pin, archive, mute, and request behaviour.
+3. Make media delivery feel immediate: stable pending bubble position, clear progress, cancel, retry, and edge-to-edge image/video presentation.
+4. Complete message details: consistent sent/delivered/read states, per-message info, and accessible controls.
+5. Polish reply navigation, edited/deleted states, reaction picker, attachment previews, voice-note recording and playback, and keyboard/system-back behaviour.
+6. Add per-chat notification and media preferences with clear cross-device persistence.
+
+### P1 — group experience
+1. Make group info a complete, fast, edge-to-edge surface with OS back navigation, photo crop/position controls, description expansion, and paginated member lists.
+2. Add clear admin capability controls and audit every privileged action on the server. Never trust client-side role flags.
+3. Improve shared media, documents, and links beyond a fixed recent-100-message window; use bounded cursor pagination and type filters.
+4. Add high-value group interactions: pinned-message overview, polls, event/invite cards, mentions/replies, and useful catch-up for members joining later.
+5. Add granular join approval, invite expiry/revocation, anti-spam limits, and notification controls.
+6. Test large groups for listener count, query fan-out, unread receipt writes, and member-list responsiveness.
+
+### P2 — Circle conversation consistency
+1. Review Circle message permissions, membership revocation, moderation, and abuse reporting.
+2. Consider rich attachments, replies, reactions, and pinned announcements only where they fit the Circle model and are backed by Circle-specific authorization.
+3. Keep Circle polls/events and community governance integrated without making Circle chat a second private messenger.
+
+## 3. Product references
+
+These are product-behaviour references, not code dependencies:
+
+- WhatsApp Messaging: chat filters, pinned messages, formatting, reactions, translation, and media controls. https://www.whatsapp.com/messaging
+- WhatsApp Group Chats: group events, polls, pinned updates, join approvals, and disappearing messages. https://www.whatsapp.com/groups
+- WhatsApp Help — pin messages: duration choices and group permission behaviour. https://faq.whatsapp.com/294619079641794/
+- WhatsApp Help — reactions: message and media reactions. https://faq.whatsapp.com/424198503229937/
+- WhatsApp Help — disappearing messages: 24-hour, 7-day, and 90-day timers, with group admin controls. https://faq.whatsapp.com/515705483748188/
+- Telegram FAQ: group search, sender filters, replies, mentions, granular admin rights, member permissions, and large-group operations. https://www.telegram.org/faq
+- Telegram Group Chats: contextual reply navigation and mentions. https://telegram.org/tour/groups
+
+## 4. Acceptance standard
+
+A feature is not complete because its button renders. For each change:
+- Verify the client interaction, loading/empty/error states, and system-back behaviour.
+- Verify Firestore rules and server authorization independently of the UI.
+- Add unit/rules tests for edge cases and regression paths.
+- Test two real accounts and at least one group with multiple members.
+- Test slow network, offline/reconnect, retry, duplicate-send, and cross-device updates.
+- Keep private media private; do not make billing-dependent Firebase changes or weaken access checks to hide quota symptoms.
+- Merge and deploy only after the relevant CI checks pass, then verify production behaviour.
+
+## 5. Explicit non-goals
+- Do not replace the existing chat collections or introduce a parallel messenger.
+- Do not copy WhatsApp/Telegram branding or their exact UI.
+- Do not claim end-to-end encryption unless the key-management and protocol implementation actually provides it.
+- Do not claim a full-history search until older messages are actually searched.
