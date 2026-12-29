@@ -95,6 +95,8 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
       selectedCircle.id,
       currentUser.id,
       messages => setChatMessages(messages.map(message => ({
+        id: message.id,
+        senderId: message.senderId,
         sender: message.senderId === currentUser.id ? currentUser.name : (circlePeople.find(person => person.userId === message.senderId)?.name || 'Circle member'),
         avatar: message.senderId === currentUser.id ? currentUser.avatar : (circlePeople.find(person => person.userId === message.senderId)?.avatar || '/nexora-mark.png'),
         text: message.content,
