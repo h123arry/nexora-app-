@@ -1284,6 +1284,7 @@ export default function NewInboxView({
                       onLongPress={(messageId) => setActiveContextMessageId(messageId)}
                       currentUserId={currentUser.id}
                       isPinned={Boolean((msg as ExtendedMessage & { isPinned?: boolean }).isPinned)}
+                      isSearchMatchActive={Boolean(normalizedMessageSearch && searchMatches[activeSearchMatchIndex]?.id === msg.id)}
                       onStar={handleStarMessage}
                       onSelectMessage={(message) => setSelectedMessageIds(previous => previous.includes(message.id) ? previous.filter(id => id !== message.id) : [...previous, message.id].slice(-100))}
                       groupReadCount={activeChat?.isGroup ? Object.values(msg.recipientReceipts || {}).filter(receipt => receipt.status === 'read').length : 0}
