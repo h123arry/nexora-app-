@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import NexoraLoader from './NexoraLoader';
@@ -1128,11 +1129,11 @@ export default function CreatorDashboardView({
                               <div className="flex gap-2.5 items-start">
                                 {post.videoUrl ? (
                                   <div className="w-10 h-10 bg-zinc-900 rounded-lg overflow-hidden shrink-0 border border-white/5 relative">
-                                    <video src={post.videoUrl} className="w-full h-full object-cover" muted />
+                                    <video src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.videoUrl))} className="w-full h-full object-cover" muted />
                                     <span className="absolute bottom-0.5 right-0.5 text-[8px] bg-black/80 px-1 rounded-sm text-zinc-400 font-mono font-bold">VID</span>
                                   </div>
                                 ) : post.image ? (
-                                  <img src={post.image} className="w-10 h-10 object-cover rounded-lg shrink-0 border border-white/5" />
+                                  <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.image))} className="w-10 h-10 object-cover rounded-lg shrink-0 border border-white/5" />
                                 ) : (
                                   <div className="w-10 h-10 bg-zinc-950 flex items-center justify-center rounded-lg shrink-0 border border-white/5">
                                     <FileText className="w-5 h-5 text-zinc-500" />
@@ -1684,7 +1685,7 @@ export default function CreatorDashboardView({
             </button>
             <div className="max-w-2xl w-full max-h-[80vh] flex flex-col items-center justify-center space-y-4">
               {previewMediaUrl.includes('.mp4') || previewMediaUrl.includes('assets.mixkit.co') ? (
-                <video src={previewMediaUrl} className="max-w-full max-h-[70vh] rounded-2xl border border-white/10 shadow-md" controls autoPlay loop />
+                <video src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(previewMediaUrl))} className="max-w-full max-h-[70vh] rounded-2xl border border-white/10 shadow-md" controls autoPlay loop />
               ) : (
                 <img src={previewMediaUrl} className="max-w-full max-h-[70vh] rounded-2xl border border-white/10 shadow-md object-contain" />
               )}
