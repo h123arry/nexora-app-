@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import VohIcon from './VohIcon';
@@ -994,7 +995,7 @@ export default function StorageDataCenterModal({ isOpen, onClose }: StorageDataC
                             
                             {/* Avatar / details */}
                             <div className="flex items-center gap-3">
-                              <img src={chat.avatar} alt={chat.name} className="w-10 h-10 rounded-xl object-cover border border-white/10 shrink-0" />
+                              <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(chat.avatar))} alt={chat.name} className="w-10 h-10 rounded-xl object-cover border border-white/10 shrink-0" />
                               <div>
                                 <h5 className="text-xs font-bold text-white flex items-center gap-1.5">
                                   {chat.name}
@@ -1060,7 +1061,7 @@ export default function StorageDataCenterModal({ isOpen, onClose }: StorageDataC
                           >
                             ← Back
                           </button>
-                          <img src={selectedChatForMedia.avatar} alt="" className="w-8 h-8 rounded-lg object-cover" />
+                          <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(selectedChatForMedia.avatar))} alt="" className="w-8 h-8 rounded-lg object-cover" />
                           <div className="text-left">
                             <h5 className="text-xs font-bold text-white">{selectedChatForMedia.name}</h5>
                             <p className="text-[9px] font-mono text-zinc-500 mt-0.5">Media storage: <b className="text-pink-400">{selectedChatForMedia.totalSize}</b></p>
@@ -1159,10 +1160,10 @@ export default function StorageDataCenterModal({ isOpen, onClose }: StorageDataC
                                   {/* Thumbnail Preview Area */}
                                   <div className="h-24 bg-zinc-900 rounded-xl relative overflow-hidden flex items-center justify-center">
                                     {item.type === 'photo' || item.type === 'gif' ? (
-                                      <img src={item.url} alt={item.name} className="w-full h-full object-cover" />
+                                      <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(item.url))} alt={item.name} className="w-full h-full object-cover" />
                                     ) : item.type === 'video' ? (
                                       <div className="w-full h-full bg-slate-900/80 flex items-center justify-center relative">
-                                        {item.url && <img src={item.url} alt="" className="absolute inset-0 w-full h-full object-cover opacity-50" />}
+                                        {item.url && <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(item.url))} alt="" className="absolute inset-0 w-full h-full object-cover opacity-50" />}
                                         <Play className="w-6 h-6 text-violet-400 relative z-10" />
                                       </div>
                                     ) : item.type === 'voice' ? (

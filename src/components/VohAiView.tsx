@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import { authenticatedVohFetch } from '../services/voh/authenticatedVohFetch';
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -1410,7 +1411,7 @@ export default function VohAiView({ currentUser, posts, onAddPost, setActiveTab 
                       {intelligentResults.suggestedUsers && intelligentResults.suggestedUsers.length > 0 ? (
                         intelligentResults.suggestedUsers.map((u: User) => (
                           <div key={u.id} className="flex items-center gap-2">
-                            <img src={u.avatar} className="w-8 h-8 rounded-lg object-cover" />
+                            <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(u.avatar))} className="w-8 h-8 rounded-lg object-cover" />
                             <div>
                               <p className="text-xs font-black text-white">{u.name}</p>
                               <p className="text-[10px] text-current/40">@{u.username}</p>

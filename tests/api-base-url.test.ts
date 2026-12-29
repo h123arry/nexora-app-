@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveApiRequestUrl } from '../src/lib/apiBaseUrl';
+import { resolveApiRequestUrl, safeMediaDeliveryUrl } from '../src/lib/apiBaseUrl';
 
 test('keeps browser requests same-origin when no API base is configured', () => {
   assert.equal(resolveApiRequestUrl('/api/health', { nativeRuntime: false }), '/api/health');
@@ -30,4 +30,16 @@ test('rejects absolute and protocol-relative API paths', () => {
   for (const path of ['https://evil.example/api','//evil.example/api']) {
     assert.throws(() => resolveApiRequestUrl(path, { baseUrl: 'https://api.example.test', nativeRuntime: true }), /must be relative paths/);
   }
+});
+
+test('allows same-host Capacitor assets without allowing foreign app origins', () => {
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { location: new URL('capacitor://localhost') },
+  });
+  assert.equal(safeMediaDeliveryUrl('/nexora-mark.png'), 'capacitor://localhost/nexora-mark.png');
+  assert.equal(safeMediaDeliveryUrl('capacitor://localhost/assets/avatar.png'), 'capacitor://localhost/assets/avatar.png');
+  assert.equal(safeMediaDeliveryUrl('capacitor://attacker.example/avatar.png'), '');
+  assert.equal(safeMediaDeliveryUrl('blob:capacitor://localhost/local-preview'), 'blob:capacitor://localhost/local-preview');
+  assert.equal(safeMediaDeliveryUrl('blob:capacitor://attacker.example/local-preview'), '');
 });

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { normalizeMediaDeliveryUrl } from '../lib/apiBaseUrl';
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { getMotionPreset } from '../utils/motionPresets';
 import { 
@@ -364,7 +364,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
             }}
           >
             <img
-              src={normalizeMediaDeliveryUrl(post.avatar)}
+              src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.avatar))}
               alt=""
               loading="lazy"
               decoding="async"
@@ -686,7 +686,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                   {post.isQuoteRepost && (
                     <div className="mx-4 sm:mx-6 mb-3 rounded-2xl border border-violet-400/20 bg-[#0d0a20] p-3.5">
                       <div className="mb-2 flex items-center gap-2">
-                        <img src={normalizeMediaDeliveryUrl(post.sourceAuthorAvatar || '')} alt="" className="h-8 w-8 rounded-full object-cover ring-1 ring-violet-400/25" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.sourceAuthorAvatar || ''))} alt="" className="h-8 w-8 rounded-full object-cover ring-1 ring-violet-400/25" />
                         <div className="min-w-0">
                           <p className="truncate text-xs font-bold text-white">{post.sourceAuthorName || 'Original creator'}</p>
                           <p className="truncate text-[10px] text-violet-300/70">@{post.sourceAuthorUsername || 'member'} · Original publication</p>
@@ -728,9 +728,9 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
       {post.isRepost && !post.isQuoteRepost && post.videoUrl ? (
         <button type="button" onClick={() => setActiveVideoFullscreen(post)} className="nx-feed-media relative mb-0 block w-full overflow-hidden bg-black text-left" aria-label="Open original reposted video">
           {(post as any).thumbnailUrl || (post as any).posterUrl ? (
-            <img src={normalizeMediaDeliveryUrl((post as any).thumbnailUrl || (post as any).posterUrl)} alt="" loading="lazy" className="aspect-video w-full object-cover" />
+            <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl((post as any).thumbnailUrl || (post as any).posterUrl))} alt="" loading="lazy" className="aspect-video w-full object-cover" />
           ) : (
-            <video src={post.videoUrl} muted playsInline preload="metadata" className="aspect-video w-full object-cover" />
+            <video src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.videoUrl))} muted playsInline preload="metadata" className="aspect-video w-full object-cover" />
           )}
           <span className="absolute inset-0 flex items-center justify-center bg-black/20"><span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/60 bg-black/55 text-white shadow-xl"><Play className="ml-1 h-6 w-6 fill-current" /></span></span>
           <span className="absolute bottom-3 left-3 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-semibold text-white">Original video · Reposted</span>
@@ -822,7 +822,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
       {post.isQuoteRepost && (
         <div className="mx-4 sm:mx-6 mb-2 rounded-2xl border border-violet-400/15 bg-violet-500/[0.045] p-3.5">
           <div className="mb-2 flex items-center gap-2">
-            <img src={normalizeMediaDeliveryUrl(post.avatar || '')} alt="" className="h-8 w-8 rounded-full object-cover ring-1 ring-violet-400/25" />
+            <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.avatar || ''))} alt="" className="h-8 w-8 rounded-full object-cover ring-1 ring-violet-400/25" />
             <div className="min-w-0">
               <p className="truncate text-xs font-bold text-white">{post.name}</p>
               <p className="truncate text-[10px] text-violet-300/70">@{post.username} · Quote</p>
@@ -841,7 +841,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
               VOICE POST
             </div>
             {post.voiceAudioUrl ? (
-              <audio controls preload="none" src={post.voiceAudioUrl} className="w-full" aria-label="Play voice post">
+              <audio controls preload="none" src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.voiceAudioUrl))} className="w-full" aria-label="Play voice post">
                 Your browser does not support audio playback.
               </audio>
             ) : (

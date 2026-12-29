@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Users, Shield, Sparkles, Check, Search, Image as ImageIcon, Layout, HelpCircle, Lock, Globe, FileText, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -184,7 +185,7 @@ export default function NewGroupModal({ isOpen, onClose, onCreateGroup }: NewGro
                 {/* Visual Identity Preview banner */}
                 <div className="relative h-28 rounded-2xl overflow-hidden border border-white/5 bg-slate-950">
                   <img 
-                    src={customBanner.trim() || selectedBanner} 
+                    src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(customBanner.trim() || selectedBanner))} 
                     alt="Banner preview" 
                     className="w-full h-full object-cover brightness-75" 
                   />
@@ -192,7 +193,7 @@ export default function NewGroupModal({ isOpen, onClose, onCreateGroup }: NewGro
                   
                   {/* Avatar circle preview */}
                   <div className="absolute bottom-2 left-4 w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#09071c] bg-zinc-900 shadow-lg">
-                    <img src={customAvatar.trim() || selectedAvatar} alt="Avatar preview" className="w-full h-full object-cover" />
+                    <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(customAvatar.trim() || selectedAvatar))} alt="Avatar preview" className="w-full h-full object-cover" />
                   </div>
 
                   <div className="absolute bottom-2 left-20">
@@ -306,7 +307,7 @@ export default function NewGroupModal({ isOpen, onClose, onCreateGroup }: NewGro
                           selectedAvatar === url && !customAvatar ? 'border-violet-500 scale-105 shadow-md shadow-violet-500/10' : 'border-transparent opacity-60 hover:opacity-100'
                         }`}
                       >
-                        <img src={url} alt={`Avatar option ${i}`} className="w-full h-full object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(url))} alt={`Avatar option ${i}`} className="w-full h-full object-cover" />
                       </button>
                     ))}
                     <div className="flex-1 min-w-[150px]">
@@ -337,7 +338,7 @@ export default function NewGroupModal({ isOpen, onClose, onCreateGroup }: NewGro
                           selectedBanner === url && !customBanner ? 'border-violet-500 scale-105' : 'border-transparent opacity-60 hover:opacity-100'
                         }`}
                       >
-                        <img src={url} alt={`Banner option ${i}`} className="w-full h-full object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(url))} alt={`Banner option ${i}`} className="w-full h-full object-cover" />
                       </button>
                     ))}
                     <div className="flex-1 min-w-[150px]">
@@ -481,7 +482,7 @@ export default function NewGroupModal({ isOpen, onClose, onCreateGroup }: NewGro
                           className="flex items-center justify-between py-1 px-1.5 hover:bg-white/5 rounded-lg cursor-pointer transition-colors"
                         >
                           <div className="flex items-center gap-2">
-                            <img src={member.avatar} alt={member.name} className="w-5.5 h-5.5 rounded-lg object-cover" />
+                            <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(member.avatar))} alt={member.name} className="w-5.5 h-5.5 rounded-lg object-cover" />
                             <div>
                               <span className="text-[10px] font-bold block leading-none">{member.name}</span>
                               <span className="text-[8px] font-mono text-zinc-500">@{member.username}</span>

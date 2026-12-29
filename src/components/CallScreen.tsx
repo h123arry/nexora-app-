@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, Loader2, Mic, MicOff, PhoneOff, RefreshCw, Video, VideoOff, Volume2, X } from 'lucide-react';
 import { endDirectCall, getDirectCallToken, respondToDirectCall, watchDirectCall, type DirectCall } from '../services/directCallService';
@@ -240,7 +241,7 @@ export default function CallScreen({
         {!(type === 'video' && connected) && (
           <div className="flex flex-col items-center px-6 text-center">
             <div className="relative mb-6 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border border-violet-400/30 bg-violet-500/15 text-3xl font-bold text-violet-100 shadow-[0_0_70px_rgba(113,56,255,0.18)]">
-              {partnerAvatar ? <img src={partnerAvatar} alt="" className="h-full w-full object-cover" /> : initials(partnerName)}
+              {partnerAvatar ? <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(partnerAvatar))} alt="" className="h-full w-full object-cover" /> : initials(partnerName)}
             </div>
             <h2 className="text-xl font-bold">{partnerName}</h2>
             <p className="mt-2 text-sm text-zinc-400">

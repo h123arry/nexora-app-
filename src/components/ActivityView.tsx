@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { collection, query, onSnapshot, orderBy, limit, doc, deleteDoc, updateDoc, writeBatch, getDocs, startAfter } from 'firebase/firestore';
@@ -388,7 +389,7 @@ export default function ActivityView({ currentUser }: ActivityViewProps) {
                   layout
                 >
                   <div className="relative mt-0.5 grid size-10 shrink-0 place-items-center rounded-full border border-white/[0.055] bg-white/[0.025]">
-                    {notif.avatar ? <img src={notif.avatar} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full rounded-full object-cover" /> : getIcon(notif.type)}
+                    {notif.avatar ? <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(notif.avatar))} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full rounded-full object-cover" /> : getIcon(notif.type)}
                     {!notif.isRead && <div className="absolute -top-1 -right-1 w-3 h-3 bg-violet-500 rounded-full ring-2 ring-[#05030f]" />}
                   </div>
                   <div className="flex-1">

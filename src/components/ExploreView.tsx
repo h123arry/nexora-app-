@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, Flame, ArrowRight, Play, X, UserPlus, Check, Trash2, Clock, Globe, Users, Radio } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -359,7 +360,7 @@ export default function ExploreView({
                         else setActiveTab('communities');
                       }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
                         <div className="flex items-start gap-3">
-                          {hit.image ? <img src={hit.image} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-full object-cover" referrerPolicy="no-referrer" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-xs font-bold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0,1).toUpperCase()}</span>}
+                          {hit.image ? <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(hit.image))} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-full object-cover" referrerPolicy="no-referrer" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-xs font-bold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0,1).toUpperCase()}</span>}
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">
                               <span className="truncate text-xs font-bold text-white">{hit.title}</span>
@@ -392,7 +393,7 @@ export default function ExploreView({
                         setActiveTab('inbox');
                         window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: chat.id } })), 500);
                       }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
-                        <img src={chat.partnerAvatar || ''} alt="" className="h-10 w-10 shrink-0 rounded-full bg-white/5 object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(chat.partnerAvatar || ''))} alt="" className="h-10 w-10 shrink-0 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-white">{chat.partnerName || 'NEXORA member'}</span>
                           <span className="mt-0.5 block truncate text-xs text-zinc-500">{chat.lastMessage || chat.groupCategory || 'Conversation'}</span>
@@ -422,7 +423,7 @@ export default function ExploreView({
                           }}
                           className="min-w-0 flex flex-1 items-center gap-3 overflow-hidden rounded-lg text-left focus-visible:outline-2 focus-visible:outline-violet-300"
                         >
-                          <img src={user.avatar} alt="" loading="lazy" decoding="async" className="w-11 h-11 rounded-full object-cover bg-white/5" />
+                          <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(user.avatar))} alt="" loading="lazy" decoding="async" className="w-11 h-11 rounded-full object-cover bg-white/5" />
                           <div className="overflow-hidden">
                             <div className="flex items-center gap-1.5">
                               <h4 className="text-xs font-bold text-white truncate">{user.name}</h4>
@@ -462,7 +463,7 @@ export default function ExploreView({
                       <div key={post.id} className="py-3 border-b border-white/5 space-y-2">
                         <div className="flex items-center justify-between">
                           <button type="button" onClick={() => onViewProfile?.(post.userId || post.username)} aria-label={`View @${post.username}'s profile`} className="flex min-h-11 items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-2">
-                            <img src={post.avatar} alt="" className="w-8 h-8 rounded-lg object-cover" />
+                            <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.avatar))} alt="" className="w-8 h-8 rounded-lg object-cover" />
                             <span>
                               <span className="flex items-center gap-1">
                                 <span className="text-xs font-bold text-white">{post.name}</span>
@@ -507,7 +508,7 @@ export default function ExploreView({
                         <div className="flex items-center gap-3 overflow-hidden">
                           <div className="relative w-12 h-14 rounded-xl overflow-hidden bg-black shrink-0 border border-white/10">
                             {video.videoUrl ? (
-                              <video src={video.videoUrl} poster={video.image || undefined} className="w-full h-full object-cover" muted playsInline preload="none" aria-hidden="true" />
+                              <video src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(video.videoUrl))} poster={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(video.image || '')) || undefined} className="w-full h-full object-cover" muted playsInline preload="none" aria-hidden="true" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center text-xs">🎥</div>
                             )}
@@ -601,7 +602,7 @@ export default function ExploreView({
                     setActiveTab('inbox');
                     window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: chat.id } })), 500);
                   }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
-                    <img src={chat.partnerAvatar || ''} alt="" className="h-11 w-11 shrink-0 rounded-full bg-white/5 object-cover" />
+                    <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(chat.partnerAvatar || ''))} alt="" className="h-11 w-11 shrink-0 rounded-full bg-white/5 object-cover" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-white">{chat.partnerName || 'NEXORA member'}</span>
                       <span className="mt-0.5 block truncate text-xs text-zinc-500">{chat.lastMessage || (chat.isGroup ? 'Group conversation' : 'Start a conversation')}</span>
@@ -624,7 +625,7 @@ export default function ExploreView({
                 {suggestedCreators.slice(0, 12).map(user => (
                   <div key={user.id} className="flex items-center gap-3 py-3">
                     <button type="button" onClick={() => onViewProfile?.(user.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                      <img src={user.avatar} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-full object-cover bg-white/5" />
+                      <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(user.avatar))} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-full object-cover bg-white/5" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">
                           <span className="truncate text-sm font-semibold text-white">{user.name}</span>

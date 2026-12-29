@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import { useState, useEffect, useRef } from 'react';
 import { Search, X, Users, Bookmark, Sparkles, ChevronRight } from 'lucide-react';
 import { User, Post, Chat } from '../types';
@@ -326,7 +327,7 @@ export default function UniversalSearchModal({
                         onSelectTab('inbox');
                         window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: chat.id } })), 500);
                       }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
-                        <img src={chat.partnerAvatar || ''} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-11 w-11 shrink-0 rounded-full bg-white/5 object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(chat.partnerAvatar || ''))} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-11 w-11 shrink-0 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-white">{chat.partnerName || 'NEXORA member'}</span>
                           <span className="mt-0.5 block truncate text-xs text-zinc-500">{chat.lastMessage || (chat.isGroup ? 'Group conversation' : 'Start a conversation')}</span>
@@ -344,7 +345,7 @@ export default function UniversalSearchModal({
                   <div className="divide-y divide-white/5">
                     {recommendedPeople.map(user => (
                       <button key={user.id} type="button" onClick={() => { onViewProfile(user); onClose(); }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
-                        <img src={user.avatar || ''} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-11 w-11 shrink-0 rounded-full bg-white/5 object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(user.avatar || ''))} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-11 w-11 shrink-0 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-white">{user.name}</span>
                           <span className="mt-0.5 block truncate text-xs text-zinc-500">@{user.username}</span>
@@ -404,7 +405,7 @@ export default function UniversalSearchModal({
 
                         onClose();
                       }} className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-white/[0.025]">
-                        {hit.image ? <img src={hit.image} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover bg-white/5" referrerPolicy="no-referrer" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-xs font-semibold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0, 1).toUpperCase()}</span>}
+                        {hit.image ? <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(hit.image))} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover bg-white/5" referrerPolicy="no-referrer" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-xs font-semibold text-violet-200">{hit.kind === 'hashtag' ? '#' : hit.kind.slice(0, 1).toUpperCase()}</span>}
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-white">{hit.title}</span>
                           <span className="mt-0.5 block truncate text-xs text-zinc-500">{hit.subtitle || hit.kind}</span>
@@ -433,7 +434,7 @@ export default function UniversalSearchModal({
 
                         onClose();
                       }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
-                        <img src={person.avatar || ''} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-10 w-10 shrink-0 rounded-full bg-white/5 object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(person.avatar || ''))} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} className="h-10 w-10 shrink-0 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-white">{person.name}</span>
                           <span className="mt-0.5 block truncate text-xs text-zinc-500">@{person.username}</span>
@@ -451,14 +452,14 @@ export default function UniversalSearchModal({
                   <div className="divide-y divide-white/5">
                     {directoryPages.map(page => (
                       <button key={page.id} type="button" onClick={() => { onClose(); onSelectTab('communities'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
-                        <img src={page.avatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(page.avatar || ''))} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{page.name}</span><span className="block truncate text-xs text-zinc-500">@{page.username} · {page.category}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
                       </button>
                     ))}
                     {directoryCircles.map(circle => (
                       <button key={circle.id} type="button" onClick={() => { onClose(); onSelectTab('matrix'); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
-                        <img src={circle.bannerImage || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(circle.bannerImage || ''))} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{circle.name}</span><span className="block truncate text-xs text-zinc-500">{circle.description}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
                       </button>
@@ -478,7 +479,7 @@ export default function UniversalSearchModal({
                         onSelectTab('inbox');
                         window.setTimeout(() => window.dispatchEvent(new CustomEvent('nexora-open-chat', { detail: { chatId: chat.id } })), 500);
                       }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
-                        <img src={chat.partnerAvatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(chat.partnerAvatar || ''))} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{chat.partnerName}</span><span className="block truncate text-xs text-zinc-500">{chat.lastMessage}</span></span>
                         <ChevronRight className="h-4 w-4 text-zinc-600" />
                       </button>

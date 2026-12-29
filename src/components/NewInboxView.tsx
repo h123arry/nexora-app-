@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -1029,7 +1030,7 @@ export default function NewInboxView({
                   {/* Avatar */}
                   <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-violet-500/15 text-sm font-bold text-violet-200 shadow-md">
                     {chatInitials(chat.partnerName)}
-                    {chat.partnerAvatar && <img src={chat.partnerAvatar} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-2xl object-cover" />}
+                    {chat.partnerAvatar && <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(chat.partnerAvatar))} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-2xl object-cover" />}
                     {chat.isPartnerOnline && (
                       <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-black shadow-sm" />
                     )}
@@ -1094,13 +1095,13 @@ export default function NewInboxView({
                 {activeChat.isGroup || !activeChat.partnerId ? (
                   <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-violet-500/15 text-xs font-bold text-violet-200 shadow-md">
                     {chatInitials(activeChat.partnerName)}
-                    {activeChat.partnerAvatar && <img src={activeChat.partnerAvatar} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-xl object-cover" />}
+                    {activeChat.partnerAvatar && <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(activeChat.partnerAvatar))} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-xl object-cover" />}
                     {activeChat.isPartnerOnline && <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-black" />}
                   </div>
                 ) : (
                   <button type="button" onClick={() => onViewProfile?.(activeChat.partnerId)} aria-label={`View ${activeChat.partnerName}'s profile`} className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-violet-500/15 text-xs font-bold text-violet-200 shadow-md focus-visible:outline-2 focus-visible:outline-violet-300">
                     {chatInitials(activeChat.partnerName)}
-                    {activeChat.partnerAvatar && <img src={activeChat.partnerAvatar} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-xl object-cover" />}
+                    {activeChat.partnerAvatar && <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(activeChat.partnerAvatar))} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-xl object-cover" />}
                     {activeChat.isPartnerOnline && <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-black" />}
                   </button>
                 )}
@@ -1489,7 +1490,7 @@ export default function NewInboxView({
                     >
                       <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-violet-500/15 text-xs font-bold text-violet-200">
                         {chatInitials(user.name)}
-                        {user.avatar && <img src={user.avatar} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-xl object-cover" />}
+                        {user.avatar && <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(user.avatar))} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-xl object-cover" />}
                       </span>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">

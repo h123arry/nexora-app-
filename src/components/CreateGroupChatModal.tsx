@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Users, X, Plus, Check, Camera, ArrowLeft, ArrowRight, ImagePlus } from 'lucide-react';
 import type { User } from '../types';
@@ -182,7 +183,7 @@ export default function CreateGroupChatModal({ isOpen, currentUserId, creators, 
             {candidates.length === 0 ? <p className="p-5 text-center text-xs text-zinc-500">No people found.</p> : candidates.map(user => {
               const active = selected.includes(user.id);
               return <button key={user.id} type="button" onClick={() => toggleMember(user.id)} aria-pressed={active} className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-violet-300">
-                <img src={user.avatar || ''} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
+                <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(user.avatar || ''))} alt="" className="h-10 w-10 rounded-full bg-white/5 object-cover" />
                 <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-white">{user.name}</span><span className="block truncate text-[10px] text-zinc-500">@{user.username}</span></span>
                 <span className={active ? 'flex h-6 w-6 items-center justify-center rounded-full bg-violet-600 text-white' : 'flex h-6 w-6 items-center justify-center rounded-full border border-white/20 text-transparent'}><Check className="h-3.5 w-3.5" /></span>
               </button>;
