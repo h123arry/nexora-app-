@@ -162,6 +162,7 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
     mediaObjectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
     mediaObjectUrlsRef.current = [];
     setMediaLoading(true);
+    setMediaLoadingMore(false);
     setMediaItems([]);
     setSharedLinks([]);
     setMediaCursor(null);
