@@ -451,3 +451,11 @@ test('group details follows the phone back gesture and closes nested panels befo
   assert.match(modal, /aria-label="Back to group details"/);
   assert.doesNotMatch(modal.slice(modal.indexOf('<header'), modal.indexOf('</header>')), /aria-label="Close group details"/);
 });
+
+test('inbox exposes an unread filter across direct and group conversations', async () => {
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  assert.match(inbox, /'archived' \| 'unread'/);
+  assert.match(inbox, /id: 'unread', label: 'Unread', count: tabCounts\.unread/);
+  assert.match(inbox, /chat\.unreadCount <= 0 \|\| chat\.requestStatus === 'pending'/);
+  assert.match(inbox, /unread: chats\.filter\(chat => !archivedChats\.includes\(chat\.id\) && chat\.requestStatus !== 'pending' && chat\.unreadCount > 0\)\.length/);
+});
