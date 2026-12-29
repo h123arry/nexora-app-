@@ -443,11 +443,12 @@ service cloud.firestore {
           && chatId.size() > 0 && chatId.size() <= 150
           && exists(/databases/$(database)/documents/chats/$(chatId))
           && chatMember(chatId)
-          && request.resource.data.keys().hasOnly(['chatId', 'pinned', 'archived', 'muted', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['chatId', 'pinned', 'archived', 'muted', 'favorite', 'updatedAt'])
           && request.resource.data.chatId == chatId
           && request.resource.data.pinned is bool
           && request.resource.data.archived is bool
           && (!('muted' in request.resource.data) || request.resource.data.muted is bool)
+          && (!('favorite' in request.resource.data) || request.resource.data.favorite is bool)
           && request.resource.data.updatedAt == request.time;
         allow delete: if owner(userId);
       }
