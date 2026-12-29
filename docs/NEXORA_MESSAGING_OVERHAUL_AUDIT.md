@@ -55,9 +55,10 @@
 1. Make group info a complete, fast, edge-to-edge surface with OS back navigation, photo crop/position controls, description expansion, and paginated member lists.
 2. Add clear admin capability controls and audit every privileged action on the server. Never trust client-side role flags.
 3. **Implemented in PR #753:** shared group media and links now load in bounded 50-message cursor pages, with a Load older shared media action. Continue with type filters and larger-group performance testing.
-4. Add high-value group interactions: pinned-message overview, polls, event/invite cards, mentions/replies, and useful catch-up for members joining later.
-5. Add granular join approval, invite expiry/revocation, anti-spam limits, and notification controls.
-6. Test large groups for listener count, query fan-out, unread receipt writes, and member-list responsiveness.
+4. Add high-value group interactions: pinned-message overview, polls with close times and optional anonymous voting, event/invite cards, @all with admin-only rules at scale, mentions/replies, and controlled recent-history catch-up for members joining later.
+5. Evaluate member tags, mention/reply inbox filters, and starting a side group from an existing group. Add only where the existing group model and moderation policies support them.
+6. Add granular join approval, invite expiry/revocation, anti-spam limits, and notification controls.
+7. Test large groups for listener count, query fan-out, unread receipt writes, and member-list responsiveness.
 
 ### P2 — Circle conversation consistency
 1. Add bounded cursor pagination for Circle chat history while keeping the latest 50 messages realtime.
@@ -69,7 +70,9 @@
 
 These are product-behaviour references, not code dependencies:
 
-- WhatsApp Messaging: chat filters, pinned messages, formatting, reactions, translation, and media controls. https://www.whatsapp.com/messaging
+- WhatsApp Messaging: chat filters, pinned messages, formatting, reactions, translation, voice-note speed/transcripts, HD media, and file controls. https://www.whatsapp.com/messaging
+- WhatsApp 2026 group upgrades: poll closing times, anonymous voting, short edit window for polls, @all mentions with admin-only limits in larger groups, and creating a side group from an existing group. https://about.fb.com/news/2026/08/were-upgrading-your-whatsapp-group-chats/
+- WhatsApp group catch-up and inbox filters: recent message history for new members, longer-lived pinned messages, group status, and filters for unread mentions/replies. https://blog.whatsapp.com/never-miss-what-matters-in-your-group-chats
 - WhatsApp Group Chats: group events, polls, pinned updates, join approvals, and disappearing messages. https://www.whatsapp.com/groups
 - WhatsApp Help — pin messages: duration choices and group permission behaviour. https://faq.whatsapp.com/294619079641794/
 - WhatsApp Help — reactions: message and media reactions. https://faq.whatsapp.com/424198503229937/
