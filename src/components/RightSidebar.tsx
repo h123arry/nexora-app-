@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React from 'react';
 import { Flame, TrendingUp, Users, ArrowUpRight, Radio, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -66,7 +67,7 @@ export default function RightSidebar({
                 <button type="button" onClick={() => onViewProfile?.(creator.id)} aria-label={`View ${creator.name}'s profile`} className="shrink-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-violet-300">
                   <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl bg-violet-500/15 text-sm font-bold text-violet-200 ring-2 ring-violet-400/20">
                     {creator.name?.trim().charAt(0).toUpperCase() || '?'}
-                    {creator.avatar && <img src={creator.avatar} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-2xl object-cover" />}
+                    {creator.avatar && <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(creator.avatar))} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} className="absolute inset-0 h-full w-full rounded-2xl object-cover" />}
                   </span>
                 </button>
                 <div className="min-w-0 flex-1">
