@@ -477,7 +477,7 @@ test('favorite chat filters and toggles sync through account-owned preferences',
 
 test('conversation search reports its loaded-history scope and can page older messages', async () => {
   const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
-  assert.match(inbox, /matches in loaded messages/);
+  assert.match(inbox, /title="Matches in loaded history"/);
   assert.match(inbox, /onClick=\{\(\) => void loadOlderMessages\(\)\}/);
   assert.match(inbox, /Search older/);
   assert.match(inbox, /hasOlderMessages\[activeChatId \|\| ''\] \? 'Older' : 'End'/);
