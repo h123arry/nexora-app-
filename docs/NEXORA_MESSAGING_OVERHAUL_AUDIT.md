@@ -46,7 +46,7 @@
 2. Improve chat-list organization with useful unread/favourite/group filters while preserving existing pin, archive, mute, and request behaviour.
 3. Make media delivery feel immediate: stable pending bubble position, clear progress, cancel, retry, and edge-to-edge image/video presentation.
 4. Complete message details: consistent sent/delivered/read states, per-message info, and accessible controls.
-5. Polish reply navigation, edited/deleted states, reaction picker, attachment previews, voice-note recording and playback, and keyboard/system-back behaviour.
+5. Polish reply navigation, edited/deleted states, reaction picker, attachment previews, voice-note recording and playback, and keyboard/system-back behaviour. The current translation affordance was wired to an empty callback, so it has been removed rather than left as a dead action; restore it only with a real translation service and clear language/result UX.
 6. Add per-chat notification and media preferences with clear cross-device persistence.
 
 ### P1 — group experience
