@@ -10,12 +10,12 @@
 - Firestore real-time conversation and message listeners; the active conversation loads the newest 50 messages and older history in cursor-based pages of 50.
 - Optimistic local text sending, retryable failed messages, and persisted outgoing-message field allowlisting.
 - Private R2-backed image, video, audio, document, and voice-note attachments; upload progress, cancellation, retry, and private media resolution.
-- Voice recording and playback controls, playback speed, and seeking.
+- Voice recording and playback controls, playback speed, and seeking; PR #753 adds 1×/1.5×/2× speed selection and single-active-note playback.
 - Reply-to-message references, emoji reactions, sender-side edit/delete, pinning, starring, message selection, and copy.
 - Typing state, delivered/read receipts, push activity delivery, and message requests with accept/decline/block flows.
 - Cross-device conversation pin/archive/mute preferences.
 - Unread and Favorites filters across direct and group conversations are being added in this overhaul PR; favorite state is stored in account-owned, cross-device inbox preferences.
-- In-conversation search highlights loaded messages and now exposes a result count plus a Search older action that pages through older history. It is progressive client-side history search, not a server-side full-history search index.
+- In-conversation search highlights loaded messages and now exposes a loaded-history result count, older-page loading, next/previous result navigation, active-result highlighting, and Enter/Shift+Enter shortcuts. It is progressive client-side history search, not a server-side full-history search index.
 - Direct voice/video call entry points are wired to the existing call-launch event.
 
 ### Group messaging already present
@@ -23,20 +23,20 @@
 - Owner/admin/member roles, permission settings for group info, adding members, and sending messages.
 - Membership subcollection indexes, paginated member lists, and server-side member search.
 - Invite links and QR display/scanning, member add/remove, admin assignment, leave-group flow.
-- Group media and link gallery, currently based on the most recent 100 messages.
+- Group media and link gallery; PR #753 replaces the fixed recent-100 window with 50-message cursor pagination, media-type filters, and shared audio playback.
 - Per-recipient delivered/read receipt model and group receipt counts.
 - Shared message actions including replies, reactions, pinning, starring, and attachments.
 
 ### Circles are a separate community conversation surface
 - Joined members can subscribe to Circle messages in real time and send text messages.
 - Circle polls and voting are separate from direct/group chat message models.
-- Circle chat currently subscribes to the latest 50 messages only; it has no older-history pagination, reply/reaction layer, or media attachments in the current chat model.
+- Circle chat currently subscribes to the latest 50 messages only; it has no older-history pagination, reply/reaction layer, or media attachments in the current chat model. PR #753 also preserves stable Firestore message IDs in the Circle message list.
 - Do not merge Circle discussion into private DMs or weaken Circle membership checks to reuse chat permissions.
 
 ## 2. High-priority work queue
 
 ### P0 — correctness, delivery, and privacy
-1. Keep delivery/read receipts monotonic across multiple devices and overlapping snapshots. **In progress in PR #753:** Firestore transactions plus matching security-rule guard and regression tests.
+1. Keep delivery/read receipts monotonic across multiple devices and overlapping snapshots. **Implemented in PR #753:** client-side transition checks, write-only receipt updates to avoid extra Firestore reads, matching security-rule guards, and regression tests.
 2. Audit send idempotency and retry paths for text, voice, and attachments. A retry must never create a second visible message after the first write actually succeeded.
 3. Verify upload cancellation cleans up temporary previews, abort controllers, and orphaned R2 objects where supported.
 4. Verify blocked users, pending requests, removed group members, banned/suspended accounts, and private attachment access on both client and server.
