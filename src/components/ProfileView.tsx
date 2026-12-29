@@ -388,10 +388,10 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                   <Mic className="h-4 w-4 shrink-0 text-slate-300" />
                   <span className="rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-slate-300">Voice</span>
                 </div>
-                {thumbnail && <img src={thumbnail} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded-lg object-cover" onError={handleProfileGridThumbnailError} />}
+                {thumbnail && <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(thumbnail))} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded-lg object-cover" onError={handleProfileGridThumbnailError} />}
                 <div className="min-w-0 space-y-1.5">
                   {voiceAudioUrl ? (
-                    <audio controls preload="none" src={voiceAudioUrl} className="h-8 w-full max-w-full" aria-label="Play voice post" />
+                    <audio controls preload="none" src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(voiceAudioUrl))} className="h-8 w-full max-w-full" aria-label="Play voice post" />
                   ) : (
                     <p className="text-[9px] leading-tight text-amber-200/80">Audio file unavailable</p>
                   )}
@@ -439,7 +439,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
               ) : thumbnail ? (
                 <>
                 <img 
-                  src={normalizeMediaDeliveryUrl(thumbnail)} 
+                  src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(thumbnail))} 
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" 
@@ -1882,7 +1882,7 @@ export default function ProfileView({
           {/* Profile cover with compact avatar anchored over its lower edge. */}
           <div className="nx-profile-cover relative h-20 sm:h-[6.5rem] overflow-visible rounded-none border-0 bg-[#100B25]">
             {currentUser.coverImage ? (
-              <img src={normalizeMediaDeliveryUrl(currentUser.coverImage)} alt="" onError={retryProfileMediaLoad} className="h-full w-full rounded-none object-cover" />
+              <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(currentUser.coverImage))} alt="" onError={retryProfileMediaLoad} className="h-full w-full rounded-none object-cover" />
             ) : (
               <div className="h-full w-full rounded-none bg-gradient-to-br from-[#25105a] via-[#120d2b] to-[#070914]" />
             )}
@@ -1892,7 +1892,7 @@ export default function ProfileView({
               <div className="relative">
                 {currentUser.hasStory && <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-violet-500 via-violet-400 to-indigo-500 blur-[2px] opacity-75" />}
                 <button type="button" onClick={() => setProfilePicExpanded(true)} aria-label="View profile photo" className="relative z-10 h-[5.5rem] w-[5.5rem] sm:h-28 sm:w-28 rounded-full border-[3px] border-[#080617] bg-black overflow-visible shadow-lg cursor-zoom-in focus-visible:outline-2 focus-visible:outline-violet-300 focus-visible:outline-offset-4">
-                  <img src={normalizeMediaDeliveryUrl(currentUser.avatar)} onError={retryProfileMediaLoad} className="h-full w-full rounded-full object-cover" alt="" referrerPolicy="no-referrer" />
+                  <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(currentUser.avatar))} onError={retryProfileMediaLoad} className="h-full w-full rounded-full object-cover" alt="" referrerPolicy="no-referrer" />
                   {profileFrameAsset && <img src={profileFrameAsset.path} alt="" aria-hidden="true" className="pointer-events-none absolute -inset-[6px] z-20 h-[calc(100%+12px)] w-[calc(100%+12px)] object-contain" />}
                 </button>
                 {isOwnProfile && (
@@ -2096,7 +2096,7 @@ export default function ProfileView({
                   <div className="space-y-2">
                     {receivedSparks.map(spark => (
                       <button key={spark.id} type="button" onClick={() => onViewProfile?.(spark.fromUserId)} className="w-full flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.025] p-3 text-left hover:bg-white/[0.05]">
-                        <img src={spark.avatar || getDefaultAvatar(spark.fromUserId)} alt="" className="h-9 w-9 rounded-full object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(spark.avatar || getDefaultAvatar(spark.fromUserId)))} alt="" className="h-9 w-9 rounded-full object-cover" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-white">{spark.name || spark.username || 'NEXORA member'}</span>
                           <span className="block truncate text-xs text-zinc-500">@{spark.username || 'member'} sparked your post</span>
@@ -2114,7 +2114,7 @@ export default function ProfileView({
                   <article key={quote.id} className="overflow-hidden rounded-2xl border border-violet-400/15 bg-[#090714]">
                     <div className="border-b border-white/[0.06] p-3.5">
                       <div className="mb-2 flex items-center gap-2">
-                        <img src={normalizeMediaDeliveryUrl(quote.sourceAuthorAvatar || '')} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-violet-400/20" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(quote.sourceAuthorAvatar || ''))} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-violet-400/20" />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-bold text-white">{quote.sourceAuthorName || 'Original creator'}</p>
                           <p className="truncate text-[10px] text-violet-300/70">@{quote.sourceAuthorUsername || 'member'} · Original publication</p>
@@ -2124,7 +2124,7 @@ export default function ProfileView({
                       {(quote.image || quote.images?.length || quote.videoUrl || (quote as any).thumbnailUrl || (quote as any).posterUrl) && (
                         <div className="relative mt-3 overflow-hidden rounded-xl bg-black">
                           {quote.image || quote.images?.[0] || (quote as any).thumbnailUrl || (quote as any).posterUrl ? (
-                            <img src={normalizeMediaDeliveryUrl(quote.image || quote.images?.[0] || (quote as any).thumbnailUrl || (quote as any).posterUrl)} alt="" loading="lazy" className="max-h-72 w-full object-cover" />
+                            <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(quote.image || quote.images?.[0] || (quote as any).thumbnailUrl || (quote as any).posterUrl))} alt="" loading="lazy" className="max-h-72 w-full object-cover" />
                           ) : (
                             <div className="flex aspect-video items-center justify-center text-violet-200"><Play className="h-8 w-8 fill-current" /></div>
                           )}
@@ -2134,7 +2134,7 @@ export default function ProfileView({
                     </div>
                     <div className="p-3.5">
                       <div className="mb-2 flex items-center gap-2">
-                        <img src={normalizeMediaDeliveryUrl(quote.avatar || '')} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-violet-400/20" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(quote.avatar || ''))} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-violet-400/20" />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-bold text-white">{quote.name || currentUser.name}</p>
                           <p className="truncate text-[10px] text-violet-300/70">@{quote.username || currentUser.username} · Quoted</p>
@@ -2393,7 +2393,7 @@ export default function ProfileView({
                     {/* User profile brief */}
                     <div className="p-3.5 rounded-2xl bg-linear-to-tr from-[#130f3c]/90 to-[#0c0926]/90 border border-white/10 flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
-                        <img src={normalizeMediaDeliveryUrl(currentUser.avatar)} className="w-10 h-10 rounded-xl object-cover border border-white/10" alt="" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(currentUser.avatar))} className="w-10 h-10 rounded-xl object-cover border border-white/10" alt="" />
                         <div className="leading-tight">
                           <p className="text-xs font-bold text-white flex items-center gap-1">
                             {currentUser.name} {(identityVerification || currentUser.earlyCommunityMember) && <PurpleVerifiedBadge className="h-3.5 w-3.5" type={currentUser.earlyCommunityMember ? 'leader' : identityBadgeType} />}
@@ -3514,7 +3514,7 @@ export default function ProfileView({
                       className="flex items-center justify-between p-3.5 rounded-2xl bg-[#0b081c] border border-white/3 cursor-pointer hover:bg-violet-950/20 transition-all"
                     >
                       <div className="flex items-center gap-3">
-                        <img src={item.avatar} alt={item.name} className="w-9 h-9 rounded-xl object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(item.avatar))} alt={item.name} className="w-9 h-9 rounded-xl object-cover" />
                         <div>
                           <p className="text-xs font-bold text-white flex items-center gap-1">
                             {item.name} 
@@ -3641,7 +3641,7 @@ export default function ProfileView({
                       activeSubscriptions.map(sub => (
                         <div key={sub.username} className="flex items-center justify-between p-4 bg-[#0a0818] border border-white/5 rounded-2xl">
                           <div className="flex items-center gap-3">
-                            <img src={sub.avatar} alt={sub.name} className="w-12 h-12 rounded-xl object-cover" referrerPolicy="no-referrer" />
+                            <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(sub.avatar))} alt={sub.name} className="w-12 h-12 rounded-xl object-cover" referrerPolicy="no-referrer" />
                             <div>
                               <p className="text-sm font-bold text-white">{sub.name}</p>
                               <p className="text-[10px] font-mono text-zinc-500">@{sub.username}</p>
@@ -3786,7 +3786,7 @@ export default function ProfileView({
                 <section aria-labelledby="profile-media-heading" className="overflow-hidden rounded-3xl border border-violet-300/15 bg-[#100C25]">
                   <div className="relative h-36 bg-[#211B49] sm:h-44">
                     {(pendingCoverPreview || editCover) ? (
-                      <img src={pendingCoverPreview || editCover} alt="Profile cover preview" className="absolute inset-0 h-full w-full object-cover" />
+                      <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(pendingCoverPreview || editCover))} alt="Profile cover preview" className="absolute inset-0 h-full w-full object-cover" />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_top_right,_#4822A8_0%,_#21134C_42%,_#0B1020_100%)]">
                         <div className="text-center"><Sparkles className="mx-auto h-7 w-7 text-violet-200/70" /><p className="mt-2 text-[11px] font-medium tracking-wide text-violet-100/70">Your space on NEXORA</p></div>
@@ -3801,7 +3801,7 @@ export default function ProfileView({
                       </button>
                     </div>
                     <div className="absolute bottom-0 left-4 flex translate-y-1/2 items-end gap-3">
-                      <img src={editAvatar} alt="Profile photo preview" className="h-[76px] w-[76px] rounded-full border-[3px] border-[#100C25] bg-[#211B49] object-cover shadow-xl sm:h-20 sm:w-20" />
+                      <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(editAvatar))} alt="Profile photo preview" className="h-[76px] w-[76px] rounded-full border-[3px] border-[#100C25] bg-[#211B49] object-cover shadow-xl sm:h-20 sm:w-20" />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-11">
@@ -4280,7 +4280,7 @@ export default function ProfileView({
               className="relative max-w-md w-full aspect-square rounded-[36px] overflow-hidden border border-white/10"
               onClick={(e) => e.stopPropagation()}
             >
-              <img src={normalizeMediaDeliveryUrl(currentUser.avatar)} className="w-full h-full object-cover" alt="Expanded user profile avatar" referrerPolicy="no-referrer" />
+              <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(currentUser.avatar))} className="w-full h-full object-cover" alt="Expanded user profile avatar" referrerPolicy="no-referrer" />
               <button 
                 onClick={() => setProfilePicExpanded(false)}
                 className="absolute top-4 right-4 p-2 rounded-2xl bg-black/50 hover:bg-black/80 border border-white/10 text-white"
