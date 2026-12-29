@@ -39,7 +39,7 @@ test('profile video tiles render still posters, never inline-playing video eleme
 
 test('social media URLs are validated across feed, stories, search, activity, circles and shared media', async () => {
   const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
-  const [feedPost, stories, circles, gallery, search, activity, notifications, activityRow, circlesView, messages, createGroup, newGroup, circleMembers, circleGovernance, inbox] = await Promise.all([
+  const [feedPost, stories, circles, gallery, search, activity, notifications, activityRow, circlesView, messages, createGroup, newGroup, circleMembers, circleGovernance, inbox, explore, storiesView, sidebar, saved, share, rightSidebar, reactionDetails, weave, giftFriend, callScreen, immersive] = await Promise.all([
     read('../src/components/FeedPostCard.tsx'),
     read('../src/components/StoryRail.tsx'),
     read('../src/components/CircleFeedPanel.tsx'),
@@ -55,6 +55,17 @@ test('social media URLs are validated across feed, stories, search, activity, ci
     read('../src/components/CircleMembersPanel.tsx'),
     read('../src/components/CircleGovernancePanel.tsx'),
     read('../src/components/NewInboxView.tsx'),
+    read('../src/components/ExploreView.tsx'),
+    read('../src/components/StoriesView.tsx'),
+    read('../src/components/Sidebar.tsx'),
+    read('../src/components/SavedView.tsx'),
+    read('../src/components/ShareSheet.tsx'),
+    read('../src/components/RightSidebar.tsx'),
+    read('../src/components/ReactionDetailsSheet.tsx'),
+    read('../src/components/WorldWeaveView.tsx'),
+    read('../src/components/BuyGiftForFriendPanel.tsx'),
+    read('../src/components/CallScreen.tsx'),
+    read('../src/components/ImmersiveVideoViewer.tsx'),
   ]);
   assert.match(feedPost, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.avatar\)\)/);
   assert.match(feedPost, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.videoUrl\)\)/);
@@ -79,6 +90,18 @@ test('social media URLs are validated across feed, stories, search, activity, ci
   assert.match(inbox, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(chat\.partnerAvatar\)\)/);
   assert.match(inbox, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(activeChat\.partnerAvatar\)\)/);
   assert.match(inbox, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(user\.avatar\)\)/);
+  assert.match(explore, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(hit\\.image\\)\\)/);
+  assert.match(explore, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(video\\.videoUrl\\)\\)/);
+  assert.match(storiesView, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(story\\.avatar\\)\\)/);
+  assert.match(sidebar, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(currentUser\\.avatar\\)\\)/);
+  assert.match(saved, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.videoUrl\\)\\)/);
+  assert.match(share, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(chat\\.partnerAvatar/);
+  assert.match(rightSidebar, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(creator\\.avatar\\)\\)/);
+  assert.match(reactionDetails, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(voter\\.avatar\\)\\)/);
+  assert.match(weave, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(momentMediaSrc\\(moment\\)\\)\\)/);
+  assert.match(giftFriend, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(item\\.avatar\\)\\)/);
+  assert.match(callScreen, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(partnerAvatar\\)\\)/);
+  assert.match(immersive, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(c\\.avatar\\)\\)/);
 });
 
 test('opening a profile tile still resolves the latest Spark-aware post projection', () => {
