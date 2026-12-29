@@ -1287,7 +1287,7 @@ export default function NexoraVideoPlayer({
       });
 
       const creatorLabel = `@${post.username || 'creator'}`;
-      const creatorVerified = post.identityVerified === true;
+      const creatorVerified = post.identityVerified === true || post.isVerified === true;
       const positions = (labelWidth: number, labelHeight: number): Array<[number, number]> => [
         [24, 24],
         [width - labelWidth - 24, 24],
