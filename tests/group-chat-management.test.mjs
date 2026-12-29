@@ -482,3 +482,22 @@ test('conversation search reports its loaded-history scope and can page older me
   assert.match(inbox, /Search older/);
   assert.match(inbox, /End of history/);
 });
+
+
+test('group shared media uses bounded cursor pagination and cleans up private previews', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /orderBy\('timestamp', 'desc'\), limit\(50\)/);
+  assert.match(modal, /startAfter\(mediaCursor\), limit\(50\)/);
+  assert.match(modal, /Load older shared media/);
+  assert.match(modal, /URL\.revokeObjectURL\(url\)/);
+  assert.match(modal, /setSharedLinks\(previous => \[\.\.\.previous/);
+  assert.match(modal, /item\.customMediaType === 'voice'/);
+});
+
+test('voice notes support speed controls and only one voice note plays at a time', async () => {
+  const bubble = await readFile(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
+  assert.match(bubble, /setVoicePlaybackRate/);
+  assert.match(bubble, /voicePlaybackRate === 1 \? 1\.5 : voicePlaybackRate === 1\.5 \? 2 : 1/);
+  assert.match(bubble, /nexora-voice-playback-start/);
+  assert.match(bubble, /audio\.playbackRate = voicePlaybackRate/);
+});
