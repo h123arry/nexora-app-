@@ -52,4 +52,6 @@ test('cancelled touches are not misread as taps and download progress stays user
   assert.doesNotMatch(player, /addEventListener\('touchcancel', onTouchEnd/);
   assert.match(player, /beginVideoDownload\(post\.id, 'Downloading video…'\)/);
   assert.doesNotMatch(player, /updateVideoDownload\([^\n]*'(?:Preparing your download|Finishing your download|Saving to your gallery)/);
+  assert.match(player, /const message = "Couldn't download this video\. Please try again\."/);
+  assert.doesNotMatch(player, /detail: error instanceof Error \? error\.message/);
 });
