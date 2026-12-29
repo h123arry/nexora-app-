@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import { Home, MessageSquare, User as UserIcon, Bell, PlusCircle, Users, Sliders, Sparkles, Compass, BarChart2, Search, Settings2, Gift, Orbit } from 'lucide-react';
 import { motion } from 'motion/react';
 import { User, ThemeMood } from '../types';
@@ -58,7 +59,7 @@ export default function Sidebar({
         <div className="flex items-center gap-3">
           <div className="relative shrink-0">
             <img
-              src={currentUser.avatar}
+              src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(currentUser.avatar))}
               alt={currentUser.name}
               referrerPolicy="no-referrer"
               decoding="async"
