@@ -24,3 +24,13 @@ test('Firestore rules prevent direct and group receipt regression', async () => 
   assert.match(rules, /resource\.data\.get\('status', ''\) != 'read' \|\| request\.resource\.data\.status == 'read'/);
   assert.match(rules, /previousReceipt\.get\('status', ''\) != 'read' \|\| nextReceipt\.status == 'read'/);
 });
+
+test('receipt writes use a transaction and the monotonic transition guard', async () => {
+  const service = await (await import('node:fs/promises')).readFile(
+    new URL('../src/services/dataService.ts', import.meta.url),
+    'utf8',
+  );
+  assert.match(service, /runTransaction\(db, async transaction =>/);
+  assert.match(service, /shouldAdvanceMessageReceipt\(current, status\)/);
+  assert.match(service, /shouldAdvanceMessageReceipt\(snapshot\.get\('status'\), status\)/);
+});
