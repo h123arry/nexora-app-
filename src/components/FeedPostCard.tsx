@@ -200,7 +200,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
   useEffect(() => {
     const target = cardRef.current;
     const isViewablePost = !post.isVoice && !post.voiceAudioUrl && !post.opportunityType && !post.isBroadcastPost;
-    if (!onQualifiedPostView || !target || !isViewablePost || typeof IntersectionObserver === 'undefined') return;
+    if (!onQualifiedPostView || !target || !isViewablePost) return;
 
     function recordQualifiedView() {
       if (!qualifiedTextViewVisibleRef.current || qualifiedTextViewRecordedRef.current) return;
