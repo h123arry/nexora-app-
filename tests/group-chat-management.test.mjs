@@ -516,3 +516,27 @@ test('direct chat search supports next and previous result navigation', async ()
   assert.match(inbox, /isSearchMatchActive=/);
   assert.match(bubble, /ring-amber-300\/70/);
 });
+
+
+test('message selection uses the existing action menu and tap-to-select mode without browser text selection', async () => {
+  const bubble = await readFile(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  const styles = await readFile(new URL('../src/index.css', import.meta.url), 'utf8');
+
+  // Keep the established long-press popup and its Select action; do not add a parallel menu.
+  assert.match(bubble, /onContextMenu=\{\(e\) => \{/);
+  assert.match(bubble, /aria-label="Message actions"/);
+  assert.match(bubble, /<span className="text-\[10px\]">Select<\/span>/);
+  assert.match(bubble, /onSelectMessage\?\.\(message\)/);
+
+  // Once selection begins, tapping additional message bubbles toggles whole messages.
+  assert.match(inbox, /isSelectionMode=\{selectedMessageIds\.length > 0\}/);
+  assert.match(inbox, /isSelected=\{selectedMessageIds\.includes\(msg\.id\)\}/);
+  assert.match(bubble, /if \(!isSelectionMode\) return;/);
+  assert.match(bubble, /onSelectMessage\?\.\(message\)/);
+  assert.match(inbox, /Selected messages copied\./);
+
+  // Selection suppression is scoped to message surfaces, not composer inputs.
+  assert.match(styles, /\.nx-message-item\s*\{[^}]*user-select:\s*none;[^}]*-webkit-touch-callout:\s*none;/s);
+  assert.doesNotMatch(styles, /(?:^|\n)\*\s*\{[^}]*user-select:\s*none/s);
+});
