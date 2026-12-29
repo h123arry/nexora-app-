@@ -246,7 +246,7 @@ export default function MessageBubble({
       transition={{ duration: 0.2, ease: "easeOut" }}
       data-message-id={message.id}
       data-selection-mode={isSelectionMode ? 'true' : undefined}
-      aria-pressed={isSelectionMode ? isSelected : undefined}
+      data-selected={isSelected ? 'true' : undefined}
       onClick={(event) => {
         if (!isSelectionMode) return;
         const target = event.target as HTMLElement;
