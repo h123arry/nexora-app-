@@ -5,6 +5,7 @@ import {
   addDoc, 
   setDoc,
   updateDoc,
+  runTransaction,
   deleteDoc,
   collection, orderBy, limit, 
   getDocs, 
@@ -21,6 +22,7 @@ import { functions } from '../lib/firebase';
 import { httpsCallable } from 'firebase/functions';
 import { apiRequestUrl } from '../lib/apiBaseUrl';
 import { cacheManager } from './cache/cacheService';
+import { shouldAdvanceMessageReceipt } from '../utils/messageReceipts';
 import { mergePendingActions, PendingAction, retainFailedAction } from './syncQueue';
 
 // ... (rest of the file content)
@@ -1045,20 +1047,31 @@ export async function updateMessageReadReceipt(
   status: 'delivered' | 'read',
   isGroup = false,
 ) {
+  const uid = auth.currentUser?.uid;
+  if (isGroup && !uid) throw new Error('Sign in to update message receipts.');
   const messageRef = doc(db, `chats/${chatId}/messages/${messageId}`);
-  if (isGroup) {
-    const uid = auth.currentUser?.uid;
-    if (!uid) throw new Error('Sign in to update message receipts.');
-    // Each recipient owns only their receipt entry. The message snapshot then
-    // carries a consistent per-member view to every participant.
-    await updateDoc(messageRef, {
-      [`recipientReceipts.${uid}.status`]: status,
-      [`recipientReceipts.${uid}.updatedAt`]: serverTimestamp(),
-    });
-    return;
-  }
-  // Preserve the established direct-message receipt contract.
-  await updateDoc(messageRef, { status });
+
+  // Multiple devices and overlapping realtime snapshots can race. Read and
+  // advance the receipt atomically so a late "delivered" write cannot regress
+  // a message that has already been marked as read.
+  await runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(messageRef);
+    if (!snapshot.exists()) return;
+    if (isGroup) {
+      const receipts = snapshot.get('recipientReceipts');
+      const current = receipts && typeof receipts === 'object'
+        ? (receipts as Record<string, { status?: unknown }>)[uid as string]?.status
+        : undefined;
+      if (!shouldAdvanceMessageReceipt(current, status)) return;
+      transaction.update(messageRef, {
+        [`recipientReceipts.${uid}.status`]: status,
+        [`recipientReceipts.${uid}.updatedAt`]: serverTimestamp(),
+      });
+      return;
+    }
+    if (!shouldAdvanceMessageReceipt(snapshot.get('status'), status)) return;
+    transaction.update(messageRef, { status });
+  });
 }
 
 
