@@ -53,6 +53,9 @@ export function apiRequestUrl(path: string): string {
  */
 export function safeMediaDeliveryUrl(value: string | undefined | null): string {
   if (!value || typeof window === 'undefined') return '';
+  // FileReader-generated raster previews are local editor state, not persisted remote URLs.
+  // Keep these image-only data URLs working while rejecting SVG and other data schemes.
+  if (/^data:image\/(?:png|jpeg|webp|gif|avif);base64,[a-z0-9+/]+={0,2}$/i.test(value)) return value;
   try {
     const locationBase = window.location.origin && window.location.origin !== 'null'
       ? window.location.origin
