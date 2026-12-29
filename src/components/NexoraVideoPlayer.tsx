@@ -286,6 +286,7 @@ export default function NexoraVideoPlayer({
   const [heartPosition, setHeartPosition] = useState({ x: 0, y: 0 });
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const lastTapRef = useRef<number>(0);
+  const lastGestureAtRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
   const longPressTimerRef = useRef<any>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -863,20 +864,28 @@ export default function NexoraVideoPlayer({
     };
   }, [isPlaying]);
 
-  // Match short-form conventions: a double tap sparks, while a single tap
-  // toggles playback after the double-tap window closes.
+  // Native short-form video gestures: one tap toggles playback; double taps
+  // seek by five seconds on either edge or spark in the centre. A third tap
+  // in the same burst is ignored instead of becoming a stray single tap.
   const handleTapOrGesture = (clientX: number, clientY: number) => {
     const now = Date.now();
-    if (now - lastTapRef.current < 280) {
+    if (now - lastGestureAtRef.current < 420) return;
+
+    if (lastTapRef.current && now - lastTapRef.current < 280) {
       if (singleTapTimeoutRef.current) clearTimeout(singleTapTimeoutRef.current);
+      singleTapTimeoutRef.current = null;
       lastTapRef.current = 0;
+      lastGestureAtRef.current = now;
+
       const bounds = containerRef.current?.getBoundingClientRect();
-      const relativeX = bounds ? (clientX - bounds.left) / bounds.width : 0.5;
+      const relativeX = bounds && bounds.width > 0
+        ? (clientX - bounds.left) / bounds.width
+        : 0.5;
 
       if (relativeX < 0.34 || relativeX > 0.66) {
         const video = videoRef.current;
         if (video && Number.isFinite(video.duration)) {
-          const delta = relativeX < 0.34 ? -10 : 10;
+          const delta = relativeX < 0.34 ? -5 : 5;
           const nextTime = Math.max(0, Math.min(video.duration, video.currentTime + delta));
           video.currentTime = nextTime;
           setCurrentTime(nextTime);
@@ -895,11 +904,13 @@ export default function NexoraVideoPlayer({
       }, 700);
       return;
     }
+
     lastTapRef.current = now;
     singleTapTimeoutRef.current = window.setTimeout(() => {
-      if (autoplayBlocked && isMuted) handleVolumeToggle(false);
-      else togglePlayback();
+      if (lastTapRef.current !== now) return;
       lastTapRef.current = 0;
+      singleTapTimeoutRef.current = null;
+      togglePlayback();
     }, 280);
   };
 
@@ -1005,13 +1016,20 @@ export default function NexoraVideoPlayer({
     element.addEventListener('touchstart', onTouchStart, { passive: true });
     element.addEventListener('touchmove', onTouchMove, { passive: true });
     element.addEventListener('touchend', onTouchEnd, { passive: true });
-    element.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    const onTouchCancel = () => {
+      touchStartRef.current = null;
+      if (singleTapTimeoutRef.current) clearTimeout(singleTapTimeoutRef.current);
+      singleTapTimeoutRef.current = null;
+      lastTapRef.current = 0;
+    };
+
+    element.addEventListener('touchcancel', onTouchCancel, { passive: true });
 
     return () => {
       element.removeEventListener('touchstart', onTouchStart);
       element.removeEventListener('touchmove', onTouchMove);
       element.removeEventListener('touchend', onTouchEnd);
-      element.removeEventListener('touchcancel', onTouchEnd);
+      element.removeEventListener('touchcancel', onTouchCancel);
     };
   }, [isMuted, autoplayBlocked]);
 
@@ -1136,7 +1154,7 @@ export default function NexoraVideoPlayer({
       return;
     }
 
-    if (!beginVideoDownload(post.id, 'Preparing video…')) {
+    if (!beginVideoDownload(post.id, 'Downloading video…')) {
       window.dispatchEvent(new CustomEvent('toast', { detail: 'A video download is already in progress. Wait for it to finish.' }));
       return;
     }
@@ -1326,7 +1344,7 @@ export default function NexoraVideoPlayer({
           const progress = Math.min(70, 1 + Math.floor((exportVideo.currentTime / duration) * 69));
           if (progress > lastReportedProgress) {
             lastReportedProgress = progress;
-            updateVideoDownload(progress, 'Preparing your download…');
+            updateVideoDownload(progress, 'Downloading video…');
           }
         }
         if (!exportVideo.ended && !exportVideo.paused) animationFrame = requestAnimationFrame(drawFrame);
@@ -1338,12 +1356,12 @@ export default function NexoraVideoPlayer({
         exportVideo!.addEventListener('error', () => reject(new Error('The video stopped before the branded copy was complete.')), { once: true });
       });
       await exportVideo.play();
-      updateVideoDownload(1, 'Preparing your download…');
+      updateVideoDownload(1, 'Downloading video…');
       drawFrame();
       await ended;
       if (animationFrame) cancelAnimationFrame(animationFrame);
 
-      updateVideoDownload(71, 'Finishing your download…');
+      updateVideoDownload(71, 'Downloading video…');
       if (!audioContext || !audioDestination) {
         throw new Error('The NEXORA closing sound could not be added to this download.');
       }
@@ -1368,7 +1386,7 @@ export default function NexoraVideoPlayer({
           const progress = Math.min(76, 71 + Math.floor((elapsed / outroDurationSeconds) * 5));
           if (progress > lastReportedProgress) {
             lastReportedProgress = progress;
-            updateVideoDownload(progress, 'Finishing your download…');
+            updateVideoDownload(progress, 'Downloading video…');
           }
           if (elapsed < outroDurationSeconds) animationFrame = requestAnimationFrame(drawOutro);
           else resolve();
@@ -1385,7 +1403,7 @@ export default function NexoraVideoPlayer({
       if (!Capacitor.isNativePlatform()) {
         const extension = brandedBlob.type.includes('mp4') ? 'mp4' : 'webm';
         const filename = `NEXORA_${(post.username || 'creator').replace(/[^a-z0-9_-]/gi, '_')}_${post.id || Date.now()}.${extension}`;
-        updateVideoDownload(90, 'Starting download…');
+        updateVideoDownload(90, 'Downloading video…');
         const objectUrl = URL.createObjectURL(brandedBlob);
         const link = document.createElement('a');
         link.href = objectUrl;
@@ -1400,13 +1418,13 @@ export default function NexoraVideoPlayer({
         return;
       }
 
-      updateVideoDownload(77, 'Preparing gallery save…');
+      updateVideoDownload(77, 'Downloading video…');
       const base64Data = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onprogress = event => {
           if (event.lengthComputable) {
             const progress = 77 + Math.round((event.loaded / Math.max(1, event.total)) * 7);
-            updateVideoDownload(Math.min(84, progress), 'Preparing gallery save…');
+            updateVideoDownload(Math.min(84, progress), 'Downloading video…');
           }
         };
         reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
@@ -1414,10 +1432,10 @@ export default function NexoraVideoPlayer({
         reader.readAsDataURL(brandedBlob);
       });
 
-      updateVideoDownload(85, 'Saving to your gallery…');
+      updateVideoDownload(85, 'Downloading video…');
       const progressListener = await NexoraMedia.addListener?.('videoSaveProgress', event => {
         const progress = 85 + Math.round((Math.min(100, Math.max(0, event.progress)) / 100) * 14);
-        updateVideoDownload(progress, 'Saving to your gallery…');
+        updateVideoDownload(progress, 'Downloading video…');
       });
       let result: { saved: boolean; uri?: string };
       try {
