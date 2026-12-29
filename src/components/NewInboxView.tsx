@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Search, Plus, Users, Check, CheckCheck, Send, MessageSquare, 
-  ArrowLeft, ShieldCheck, User as UserIcon, X, Sparkles,
+  ArrowLeft, ChevronUp, ChevronDown, ShieldCheck, User as UserIcon, X, Sparkles,
   Paperclip, Image as ImageIcon, Video, Mic, Smile, MoreVertical,
   Phone, Archive, Pin, Trash2, Quote, Eye, EyeOff, Volume2, Pause, Play, Download, Bell, BellOff, Star
 } from 'lucide-react';
@@ -111,6 +111,7 @@ export default function NewInboxView({
   const [searchQuery, setSearchQuery] = useState('');
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageSearchQuery, setMessageSearchQuery] = useState('');
+  const [activeSearchMatchIndex, setActiveSearchMatchIndex] = useState(0);
   const [newMessageText, setNewMessageText] = useState('');
   const [showNewMessageModal, setShowNewMessageModal] = useState(false);
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
@@ -325,9 +326,21 @@ export default function NewInboxView({
   };
   const activeMessages = activeChatId ? (localMessages[activeChatId] || []) : [];
   const normalizedMessageSearch = messageSearchQuery.trim().toLocaleLowerCase();
-  const searchMatchCount = normalizedMessageSearch
-    ? activeMessages.filter(message => String(message.content || '').toLocaleLowerCase().includes(normalizedMessageSearch)).length
-    : 0;
+  const searchMatches = normalizedMessageSearch
+    ? activeMessages.filter(message => String(message.content || '').toLocaleLowerCase().includes(normalizedMessageSearch))
+    : [];
+  const searchMatchCount = searchMatches.length;
+  useEffect(() => { setActiveSearchMatchIndex(0); }, [normalizedMessageSearch, activeChatId]);
+  const jumpToMessageSearchMatch = (requestedIndex: number) => {
+    if (!searchMatches.length) return;
+    const index = ((requestedIndex % searchMatches.length) + searchMatches.length) % searchMatches.length;
+    setActiveSearchMatchIndex(index);
+    const messageId = searchMatches[index].id;
+    const target = messagesScrollRef.current
+      ? Array.from(messagesScrollRef.current.querySelectorAll<HTMLElement>('[data-message-id]')).find(element => element.dataset.messageId === messageId)
+      : undefined;
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
   const isOutgoingPendingRequest = Boolean(activeChat?.requestStatus === 'pending' && activeChat.requesterId === currentUser.id);
   const hasSentRequestIntroduction = Boolean(isOutgoingPendingRequest && activeChat?.requestMessageId && activeMessages.some(message => message.id === activeChat.requestMessageId));
 
@@ -1177,7 +1190,10 @@ export default function NewInboxView({
                   className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-zinc-500"
                 />
                 {messageSearchQuery.trim() && <>
-                  <span className="text-[10px] text-violet-300">{searchMatchCount} matches in loaded messages</span>
+                  <span className="shrink-0 text-[10px] text-violet-300">{searchMatchCount} matches</span>
+                  {searchMatchCount > 0 && <span className="shrink-0 text-[10px] tabular-nums text-zinc-400">{activeSearchMatchIndex + 1}/{searchMatchCount}</span>}
+                  <button type="button" onClick={() => jumpToMessageSearchMatch(activeSearchMatchIndex - 1)} disabled={!searchMatchCount} aria-label="Previous search result" className="shrink-0 rounded-lg border border-white/10 p-1.5 text-zinc-200 disabled:opacity-30"><ChevronUp className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => jumpToMessageSearchMatch(activeSearchMatchIndex + 1)} disabled={!searchMatchCount} aria-label="Next search result" className="shrink-0 rounded-lg border border-white/10 p-1.5 text-zinc-200 disabled:opacity-30"><ChevronDown className="h-3.5 w-3.5" /></button>
                   <button type="button" onClick={() => void loadOlderMessages()} disabled={!activeChatId || !hasOlderMessages[activeChatId] || isLoadingOlderMessages} className="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[10px] font-semibold text-zinc-200 disabled:opacity-40">{isLoadingOlderMessages ? 'Loading…' : hasOlderMessages[activeChatId || ''] ? 'Search older' : 'End of history'}</button>
                 </>}
                 <button type="button" onClick={() => { setShowMessageSearch(false); setMessageSearchQuery(''); }} aria-label="Close message search" className="rounded-lg p-1 text-zinc-400 hover:bg-white/10"><X className="h-4 w-4" /></button>
