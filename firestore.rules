@@ -1662,6 +1662,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
             && request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
             && request.resource.data.status in ['delivered', 'read']
+            && (resource.data.get('status', '') != 'read' || request.resource.data.status == 'read')
           )
           || validGroupReceiptUpdate()
         );
