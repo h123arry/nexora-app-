@@ -273,6 +273,7 @@ export default function MessageBubble({
       }}
       onTouchEnd={() => {
         clearLongPress();
+        if (isSelectionMode) { longPressTriggeredRef.current = false; lastTapAtRef.current = 0; return; }
         if (longPressTriggeredRef.current) {
           longPressTriggeredRef.current = false;
           lastTapAtRef.current = 0;
