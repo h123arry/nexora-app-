@@ -32,6 +32,7 @@ interface MessageBubbleProps {
   currentUserId: string;
   onShowReactionDetails?: (msgId: string) => void;
   isPinned: boolean;
+  isSearchMatchActive?: boolean;
   groupReadCount?: number;
   groupDeliveredCount?: number;
   groupRecipientCount?: number;
@@ -63,6 +64,7 @@ export default function MessageBubble({
   currentUserId,
   onShowReactionDetails,
   isPinned,
+  isSearchMatchActive = false,
   groupReadCount = 0,
   groupDeliveredCount = 0,
   groupRecipientCount = 0,
@@ -239,7 +241,7 @@ export default function MessageBubble({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
       data-message-id={message.id}
-      className={`flex ${isMe ? 'justify-end' : 'justify-start'} ${isGrouped ? 'mt-0.25' : 'mt-2'} relative group/bubble`}
+      className={`flex ${isMe ? 'justify-end' : 'justify-start'} ${isGrouped ? 'mt-0.25' : 'mt-2'} relative group/bubble ${isSearchMatchActive ? 'rounded-xl ring-2 ring-amber-300/70 ring-offset-2 ring-offset-black' : ''}`}
       drag="x"
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.12}
