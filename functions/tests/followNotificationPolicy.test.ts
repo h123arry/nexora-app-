@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFollowNotification } from '../src/followNotificationPolicy.js';
+import { buildFollowNotification } from '../src/followNotificationPolicy.ts';
 
 const base = {
   eventId: 'event-123',
