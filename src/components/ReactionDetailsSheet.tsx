@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Heart, MessageSquare, Sparkles, Smile } from 'lucide-react';
@@ -114,7 +115,7 @@ export default function ReactionDetailsSheet({
               >
                 <div className="flex items-center gap-3">
                   <img 
-                    src={voter.avatar} 
+                    src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(voter.avatar))} 
                     alt={voter.name} 
                     className="w-9 h-9 rounded-xl object-cover border border-white/10"
                     referrerPolicy="no-referrer"
