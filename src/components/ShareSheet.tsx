@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect } from 'react';
 import { 
   X, Copy, MessageSquare, Send, Check, Bookmark, 
@@ -399,7 +400,7 @@ export default function ShareSheet({
                     >
                       <div className="relative">
                         <img 
-                          src={chat.partnerAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'} 
+                          src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(chat.partnerAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'))} 
                           alt={chat.partnerName || 'User'} 
                           className={`h-14 w-14 rounded-full object-cover border-2 transition-all ${
                             isSelected ? 'border-violet-500 scale-105' : 'border-transparent'
