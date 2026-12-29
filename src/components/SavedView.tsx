@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useEffect, useState } from 'react';
 import { getPublicPostById } from '../services/posts/postService';
 import { motion } from 'motion/react';
@@ -329,7 +330,7 @@ export default function SavedView({
                   }}
                 >
                   <img
-                    src={post.avatar}
+                    src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.avatar))}
                     alt={post.name}
                     className="w-9 h-9 rounded-xl object-cover ring-2 ring-violet-500/30"
                     referrerPolicy="no-referrer"
@@ -362,7 +363,7 @@ export default function SavedView({
               {post.videoUrl && (
                 <div className="mb-3 rounded-2xl overflow-hidden bg-black/60 border border-white/10 aspect-video relative group">
                   <video
-                    src={post.videoUrl}
+                    src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.videoUrl))}
                     controls
                     className="w-full h-full object-cover"
                   />
@@ -377,7 +378,7 @@ export default function SavedView({
                   </div>
                   <div className="flex-1">
                     <span className="text-[10px] font-mono text-violet-300 font-bold block uppercase">Voice Pulse Audio</span>
-                    <audio src={post.voiceAudioUrl} controls className="w-full h-8 mt-1" />
+                    <audio src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.voiceAudioUrl))} controls className="w-full h-8 mt-1" />
                   </div>
                 </div>
               )}
