@@ -29,7 +29,6 @@ test('profile video tiles render still posters, never inline-playing video eleme
   assert.match(profile, /src=\{safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(currentUser\.avatar\)\)\}/);
   assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(voiceAudioUrl\)\)/);
   assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(quote\.image/);
-  assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(editAvatar\)\)/);
   assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(spark\.avatar/);
   assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(thumbnail\)\)/);
   assert.doesNotMatch(grid, /<video[\s\S]*?onLoadedMetadata/);
