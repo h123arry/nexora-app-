@@ -5,7 +5,6 @@ import {
   addDoc, 
   setDoc,
   updateDoc,
-  runTransaction,
   FieldPath,
   deleteDoc,
   collection, orderBy, limit, 
@@ -1052,28 +1051,18 @@ export async function updateMessageReadReceipt(
   if (isGroup && !uid) throw new Error('Sign in to update message receipts.');
   const messageRef = doc(db, `chats/${chatId}/messages/${messageId}`);
 
-  // Multiple devices and overlapping realtime snapshots can race. Read and
-  // advance the receipt atomically so a late "delivered" write cannot regress
-  // a message that has already been marked as read.
-  await runTransaction(db, async transaction => {
-    const snapshot = await transaction.get(messageRef);
-    if (!snapshot.exists()) return;
-    if (isGroup) {
-      const receipts = snapshot.get('recipientReceipts');
-      const current = receipts && typeof receipts === 'object'
-        ? (receipts as Record<string, { status?: unknown }>)[uid as string]?.status
-        : undefined;
-      if (!shouldAdvanceMessageReceipt(current, status)) return;
-      transaction.update(
-        messageRef,
-        new FieldPath('recipientReceipts', uid as string, 'status'), status,
-        new FieldPath('recipientReceipts', uid as string, 'updatedAt'), serverTimestamp(),
-      );
-      return;
-    }
-    if (!shouldAdvanceMessageReceipt(snapshot.get('status'), status)) return;
-    transaction.update(messageRef, { status });
-  });
+  // Keep receipt updates write-only for the free-tier Firestore budget. The
+  // monotonic transition helper avoids redundant local writes, while Firestore
+  // security rules remain the authority that rejects any late regression.
+  if (isGroup) {
+    await updateDoc(
+      messageRef,
+      new FieldPath('recipientReceipts', uid as string, 'status'), status,
+      new FieldPath('recipientReceipts', uid as string, 'updatedAt'), serverTimestamp(),
+    );
+    return;
+  }
+  await updateDoc(messageRef, { status });
 }
 
 
