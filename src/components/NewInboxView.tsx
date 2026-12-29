@@ -107,7 +107,7 @@ export default function NewInboxView({
     window.addEventListener('nexora-open-chat', handlePushOpenChat as EventListener);
     return () => window.removeEventListener('nexora-open-chat', handlePushOpenChat as EventListener);
   }, []);
-  const [inboxTab, setInboxTab] = useState<'chats' | 'groups' | 'circles' | 'requests' | 'archived'>('chats');
+  const [inboxTab, setInboxTab] = useState<'chats' | 'groups' | 'circles' | 'requests' | 'archived' | 'unread'>('chats');
   const [searchQuery, setSearchQuery] = useState('');
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageSearchQuery, setMessageSearchQuery] = useState('');
@@ -332,7 +332,8 @@ export default function NewInboxView({
     return source.filter(chat => {
       const isArchived = archivedChats.includes(chat.id);
       if (inboxTab === 'archived' && !isArchived) return false;
-      if ((inboxTab === 'chats' || inboxTab === 'groups') && isArchived) return false;
+      if ((inboxTab === 'chats' || inboxTab === 'groups' || inboxTab === 'unread') && isArchived) return false;
+      if (inboxTab === 'unread' && (chat.unreadCount <= 0 || chat.requestStatus === 'pending')) return false;
       if (inboxTab === 'chats' && (chat.isGroup || chat.requestStatus === 'pending')) return false;
       if (inboxTab === 'groups' && !chat.isGroup) return false;
       if (inboxTab === 'requests' && chat.requestStatus !== 'pending') return false;
@@ -361,6 +362,7 @@ export default function NewInboxView({
     groups: chats.filter(chat => Boolean(chat.isGroup) && !archivedChats.includes(chat.id)).length,
     requests: messageRequests.length,
     archived: chats.filter(chat => archivedChats.includes(chat.id)).length,
+    unread: chats.filter(chat => !archivedChats.includes(chat.id) && chat.requestStatus !== 'pending' && chat.unreadCount > 0).length,
   }), [chats, archivedChats, messageRequests]);
 
   const availableUsers = useMemo(() => {
@@ -929,6 +931,7 @@ export default function NewInboxView({
             {([
               { id: 'chats', label: copy.inboxChats, count: tabCounts.chats },
               { id: 'groups', label: 'Groups', count: tabCounts.groups },
+              { id: 'unread', label: 'Unread', count: tabCounts.unread },
               { id: 'circles', label: 'Circles' },
               { id: 'requests', label: copy.inboxRequests, count: tabCounts.requests },
               { id: 'archived', label: copy.inboxArchived, count: tabCounts.archived },
