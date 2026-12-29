@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Clock3, LoaderCircle, Plus, Send, Trash2, X } from 'lucide-react';
@@ -37,7 +38,7 @@ function Avatar({ story, large = false }: { story: NexoraStory; large?: boolean 
   const size = large ? 'h-14 w-14' : 'h-12 w-12';
   return story.avatar ? (
     <img
-      src={story.avatar}
+      src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(story.avatar))}
       alt=""
       className={`${size} rounded-full object-cover ring-2 ring-violet-500/70 p-0.5`}
       referrerPolicy="no-referrer"
