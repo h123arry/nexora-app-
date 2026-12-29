@@ -319,3 +319,12 @@ test('network quality changes never replace a video source mid-watch', async () 
   const player = await readFile(new URL('../src/components/NexoraVideoPlayer.tsx', import.meta.url), 'utf8');
   assert.ok(player.includes('if (activeVideo && (!activeVideo.paused || activeVideo.currentTime > 0.25)) return;'));
 });
+
+test('keeps feed video visibility and qualified views working without IntersectionObserver', async () => {
+  const player = await readFile(new URL('../src/components/NexoraVideoPlayer.tsx', import.meta.url), 'utf8');
+  const feed = await readFile(new URL('../src/components/FeedPostCard.tsx', import.meta.url), 'utf8');
+  assert.ok(player.includes("if (typeof IntersectionObserver === 'undefined') {"));
+  assert.ok(feed.includes("if (!onQualifiedPostView || !target || !isViewablePost) return;"));
+  assert.ok(feed.includes("if (typeof IntersectionObserver === 'undefined') {"));
+  assert.ok(feed.includes("window.addEventListener('scroll', checkVisibility, true)"));
+});
