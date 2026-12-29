@@ -31,6 +31,7 @@ test('receipt writes use a transaction and the monotonic transition guard', asyn
     'utf8',
   );
   assert.match(service, /runTransaction\(db, async transaction =>/);
+  assert.match(service, /new FieldPath\('recipientReceipts', uid as string, 'status'\)/);
   assert.match(service, /shouldAdvanceMessageReceipt\(current, status\)/);
   assert.match(service, /shouldAdvanceMessageReceipt\(snapshot\.get\('status'\), status\)/);
 });
