@@ -18,6 +18,7 @@ import GroupChatDetailsModal from './GroupChatDetailsModal';
 import { getTranslations } from '../utils/translations';
 import { uploadPrivateChatMediaFile, resolvePrivateChatMedia } from '../services/firebase/storageService';
 import { aggregateMessageReactions, isSupportedOutgoingMediaType, serializeOutgoingMessage, toggleMessageReaction } from '../utils/messageSerialization';
+import { shouldAdvanceMessageReceipt } from '../utils/messageReceipts';
 import { normalizeChatAttachmentContentType, voiceRecordingExtension } from '../utils/chatMediaPolicy';
 import { apiRequestUrl } from '../lib/apiBaseUrl';
 import { 
@@ -288,8 +289,12 @@ export default function NewInboxView({
         .map(async message => {
           const isGroupMessage = Boolean(activeChat?.isGroup);
           const currentReceipt = isGroupMessage ? message.recipientReceipts?.[currentUser.id]?.status : message.status;
-          if (currentReceipt !== 'delivered') await updateMessageReadReceipt(activeChatId, message.id, 'delivered', isGroupMessage);
-          await updateMessageReadReceipt(activeChatId, message.id, 'read', isGroupMessage);
+          if (shouldAdvanceMessageReceipt(currentReceipt, 'delivered')) {
+            await updateMessageReadReceipt(activeChatId, message.id, 'delivered', isGroupMessage);
+          }
+          if (shouldAdvanceMessageReceipt(currentReceipt, 'read')) {
+            await updateMessageReadReceipt(activeChatId, message.id, 'read', isGroupMessage);
+          }
         }))
         .catch(() => console.warn('[Inbox] Could not update the read status.'));
       void markChatRead(activeChatId);
