@@ -461,3 +461,16 @@ test('inbox exposes an unread filter across direct and group conversations', asy
   assert.match(inbox, /chat\.unreadCount <= 0 \|\| chat\.requestStatus === 'pending'/);
   assert.match(inbox, /unread: chats\.filter\(chat => !archivedChats\.includes\(chat\.id\) && chat\.requestStatus !== 'pending' && chat\.unreadCount > 0\)\.length/);
 });
+
+test('favorite chat filters and toggles sync through account-owned preferences', async () => {
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  const preferences = await readFile(new URL('../src/services/firebase/inboxPreferencesService.ts', import.meta.url), 'utf8');
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(inbox, /id: 'favorites', label: 'Favorites', count: tabCounts\.favorites/);
+  assert.match(inbox, /setInboxChatPreference\(currentUser\.id, activeChat\.id, \{ favorite \}\)/);
+  assert.match(inbox, /favoriteChats\.includes\(chat\.id\)/);
+  assert.match(preferences, /favorite: item\.data\(\)\.favorite === true/);
+  assert.match(preferences, /'favorite'\s*>>?\s*\|\s*'favorite'/);
+  assert.match(rules, /'chatId', 'pinned', 'archived', 'muted', 'favorite', 'updatedAt'/);
+  assert.match(rules, /request\.resource\.data\.favorite is bool/);
+});
