@@ -280,7 +280,6 @@ export default function NexoraVideoPlayer({
   const postRollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playStateIndicatorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const doubleTapHeartTimeoutRef = useRef<number | null>(null);
-  const sonicAudioRef = useRef<HTMLAudioElement | null>(null);
   
   // Double-tap pulse effect
   const [showDoubleTapHeart, setShowDoubleTapHeart] = useState(false);
@@ -357,7 +356,6 @@ export default function NexoraVideoPlayer({
     if (singleTapTimeoutRef.current) clearTimeout(singleTapTimeoutRef.current);
     if (playStateIndicatorTimeoutRef.current) clearTimeout(playStateIndicatorTimeoutRef.current);
     if (doubleTapHeartTimeoutRef.current) clearTimeout(doubleTapHeartTimeoutRef.current);
-    sonicAudioRef.current?.pause();
   }, []);
 
   // Register this player instance with the global VideoPlaybackManager
@@ -820,11 +818,6 @@ export default function NexoraVideoPlayer({
     setIsPlaying(false);
     setShowPostRoll(true);
     if (postRollTimeoutRef.current) clearTimeout(postRollTimeoutRef.current);
-    if (sonicAudioRef.current) {
-      sonicAudioRef.current.currentTime = 0;
-      sonicAudioRef.current.volume = isMuted ? 0 : 0.82;
-      sonicAudioRef.current.play().catch(() => {});
-    }
     postRollTimeoutRef.current = setTimeout(() => setShowPostRoll(false), 5000);
   };
 
@@ -1223,22 +1216,21 @@ export default function NexoraVideoPlayer({
       });
 
       const creatorLabel = `@${post.username || 'creator'}`;
+      const creatorVerified = Boolean(post.isVerified || post.identityVerified);
       const positions = (labelWidth: number, labelHeight: number): Array<[number, number]> => [
         [24, 24],
         [width - labelWidth - 24, 24],
-        [24, Math.round((height - labelHeight) * 0.55)],
         [24, height - labelHeight - 24],
         [width - labelWidth - 24, height - labelHeight - 24],
       ];
 
       const drawCreatorWatermark = (elapsedSeconds: number) => {
-        if (elapsedSeconds >= 5) return;
         const fontSize = Math.max(13, Math.round(width * 0.023));
         const labelHeight = Math.max(34, Math.round(width * 0.065));
         context.save();
         context.font = `700 ${fontSize}px Arial`;
         const labelWidth = Math.min(width - 48, context.measureText(creatorLabel).width + labelHeight + 28);
-        const [x, y] = positions(labelWidth, labelHeight)[Math.min(4, Math.floor(elapsedSeconds))];
+        const [x, y] = positions(labelWidth, labelHeight)[Math.floor(elapsedSeconds / 5) % 4];
         context.globalAlpha = 0.68;
         context.fillStyle = 'rgba(5,9,20,.68)';
         context.fillRect(x, y, labelWidth, labelHeight);
@@ -1287,6 +1279,29 @@ export default function NexoraVideoPlayer({
         context.fillStyle = '#c4b5fd';
         context.font = `700 ${Math.max(14, Math.round(width * 0.033))}px Arial`;
         context.fillText(creatorLabel, 0, logoSize * 0.62);
+        if (creatorVerified) {
+          const handleWidth = context.measureText(creatorLabel).width;
+          const badgeRadius = Math.max(6, Math.round(width * 0.012));
+          const badgeX = handleWidth / 2 + badgeRadius + 7;
+          const badgeY = logoSize * 0.62;
+          context.beginPath();
+          context.arc(badgeX, badgeY, badgeRadius, 0, Math.PI * 2);
+          context.fillStyle = '#7138ff';
+          context.fill();
+          context.strokeStyle = '#fff';
+          context.lineWidth = Math.max(1.5, badgeRadius * 0.22);
+          context.beginPath();
+          context.moveTo(badgeX - badgeRadius * 0.48, badgeY);
+          context.lineTo(badgeX - badgeRadius * 0.12, badgeY + badgeRadius * 0.34);
+          context.lineTo(badgeX + badgeRadius * 0.5, badgeY - badgeRadius * 0.38);
+          context.stroke();
+        }
+        context.fillStyle = '#f5f3ff';
+        context.font = `600 ${Math.max(13, Math.round(width * 0.026))}px Arial`;
+        context.fillText(`Follow ${creatorLabel} on Nexora`, 0, logoSize * 1.02, width * 0.86);
+        context.fillStyle = 'rgba(196,181,253,.78)';
+        context.font = `500 ${Math.max(10, Math.round(width * 0.018))}px Arial`;
+        context.fillText("THE WORLD'S LIVING SOCIAL NETWORK", 0, logoSize * 1.38, width * 0.9);
         context.restore();
       };
 
@@ -1510,7 +1525,6 @@ export default function NexoraVideoPlayer({
               className="nx-video-element relative z-[2] block w-full h-full max-h-none object-cover cursor-pointer transition-opacity duration-200"
               style={{ filter: `brightness(${brightnessLevel}%)`, opacity: isReady ? 1 : 0 }}
             />
-            <audio ref={sonicAudioRef} src="/sounds/nexora-sonic-logo.mp3" preload="auto" aria-hidden="true" />
             {/* Published videos remain completely clean. NEXORA branding is
                 applied only to the exported download, never to playback. */}
             {isBuffering && (
