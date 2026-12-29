@@ -511,6 +511,7 @@ test('direct chat search supports next and previous result navigation', async ()
   assert.match(inbox, /jumpToMessageSearchMatch/);
   assert.match(inbox, /Previous search result/);
   assert.match(inbox, /Next search result/);
+  assert.match(inbox, /event\.shiftKey \? -1 : 1/);
   assert.match(inbox, /scrollIntoView\(\{ behavior: 'smooth', block: 'center' \}\)/);
   assert.match(inbox, /isSearchMatchActive=/);
   assert.match(bubble, /ring-amber-300\/70/);
