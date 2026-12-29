@@ -45,7 +45,7 @@
 
 ### P1 — one-to-one everyday experience
 1. **Partially implemented in PR #753:** progressive older-page scanning, a loaded-history result count, next/previous result navigation, and jumps to matching messages. Remaining: sender filters and a server-side/full-history index. Do not imply the whole history was searched until all pages are scanned.
-2. Improve chat-list organization while preserving pin, archive, mute, unread, favourites, and request behaviour. Unread and Favorites filters are already present in the existing app.
+2. **Implemented in PR #753:** add an Unread filter and a Favorites filter backed by account-owned, cross-device inbox preferences, while preserving pin, archive, mute, and message-request behaviour.
 3. Make media delivery feel immediate: stable pending bubble position, clear progress, cancel, retry, and edge-to-edge image/video presentation.
 4. Complete message details: consistent sent/delivered/read states, per-message info, and accessible controls.
 5. Polish reply navigation, edited/deleted states, reaction picker, attachment previews, voice-note recording and playback, and keyboard/system-back behaviour. The current translation affordance was wired to an empty callback, so it has been removed rather than left as a dead action; restore it only with a real translation service and clear language/result UX.
