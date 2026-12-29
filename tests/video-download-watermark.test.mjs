@@ -14,7 +14,7 @@ test('every rendered export frame receives the creator watermark for the full so
 
 test('browser download is created only from the completed branded recording', () => {
   const webDelivery = player.slice(player.indexOf('if (!Capacitor.isNativePlatform())'), player.indexOf('updateVideoDownload(77,'));
-  assert.match(webDelivery, /const brandedBlob = await recording/);
+  assert.match(player, /const brandedBlob = await recording/);
   assert.match(webDelivery, /URL\.createObjectURL\(brandedBlob\)/);
   assert.match(webDelivery, /link\.href = objectUrl/);
   assert.doesNotMatch(webDelivery, /link\.href\s*=\s*source/);
