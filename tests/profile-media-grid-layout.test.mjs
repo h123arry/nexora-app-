@@ -108,12 +108,12 @@ test('social media URLs are validated across feed, stories, search, activity, ci
   assert.match(giftFriend, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(item\.avatar\)\)/);
   assert.match(callScreen, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(partnerAvatar\)\)/);
   assert.match(immersive, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(c\.avatar\)\)/);
-  assert.match(authView, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(selectedAvatar\\)\\)/);
-  assert.match(admin, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(user\\.avatar\\)\\)/);
-  assert.match(creatorDashboard, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.videoUrl\\)\\)/);
-  assert.match(liveView, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(replayUrl\\)\\)/);
-  assert.match(voh, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(u\\.avatar\\)\\)/);
-  assert.match(storageCenter, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(item\\.url\\)\\)/);
+  assert.match(authView, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(selectedAvatar\)\)/);
+  assert.match(admin, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(user\.avatar\)\)/);
+  assert.match(creatorDashboard, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.videoUrl\)\)/);
+  assert.match(liveView, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(replayUrl\)\)/);
+  assert.match(voh, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(u\.avatar\)\)/);
+  assert.match(storageCenter, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(item\.url\)\)/);
 });
 
 test('opening a profile tile still resolves the latest Spark-aware post projection', () => {
