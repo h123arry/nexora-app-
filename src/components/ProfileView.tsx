@@ -2681,7 +2681,7 @@ export default function ProfileView({
                             </div>
                           ) : (
                             <div className="flex items-center gap-3">
-                              <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(editAvatar))} className="w-12 h-12 rounded-xl object-cover border border-white/10" alt="" />
+                              <img src={editAvatar} className="w-12 h-12 rounded-xl object-cover border border-white/10" alt="" />
                               <div className="flex-1 space-y-1">
                                 <button onClick={startWebcam} className="w-full py-1.5 bg-pink-500/10 border border-pink-500/20 hover:bg-pink-500/20 text-pink-300 font-mono text-[9px] uppercase font-bold rounded-lg">Take Photo</button>
                                 <label className="block w-full py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-sans text-[10px] font-semibold rounded-lg text-center cursor-pointer">
@@ -4052,7 +4052,7 @@ export default function ProfileView({
                     </div>
                     
                     <img
-                      src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(galleryImage))}
+                      src={galleryImage}
                       alt="Crop target"
                       className="absolute inset-0 h-full w-full object-cover transition-all duration-75"
                       style={{ objectPosition: `${cropPosition.x}% ${cropPosition.y}%`, transform: `scale(${avatarZoom})` }}
