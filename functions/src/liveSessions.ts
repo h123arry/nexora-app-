@@ -5,7 +5,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { getFirebaseAdminApp, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import { assertCallableSessionActive } from './callableSession.js';
-import { nextLiveChatRateState, validateLiveChatMessage, validateLiveConnectionId, validateLiveSessionId, validateLiveSessionTitle, validateLiveSessionSettings, validateLiveGuestDecision, validateLiveGuestId, calculateLiveWatchDurationMs } from './liveSessionsPolicy.js';
+import { nextLiveChatRateState, addLiveConnection, validateLiveChatMessage, validateLiveConnectionId, validateLiveSessionId, validateLiveSessionTitle, validateLiveSessionSettings, validateLiveGuestDecision, validateLiveGuestId, calculateLiveWatchDurationMs } from './liveSessionsPolicy.js';
 
 const db = getFirestore(getFirebaseAdminApp(), resolveFirestoreDatabaseId());
 const sessions = db.collection('liveSessions');
@@ -145,8 +145,9 @@ export const joinLiveSession = onCall({ maxInstances: 20 }, async request => {
         if (!audience.exists) tx.create(audienceRef, { viewerId, firstJoinedAt: FieldValue.serverTimestamp() });
         return { sessionId, joined: true, viewerCount: nextCount };
       }
-      const connections = Array.isArray(viewer.data()?.connectionIds) ? viewer.data()!.connectionIds.filter((item: unknown): item is string => typeof item === 'string') : [];
-      const nextConnections = connections.includes(connectionId) ? connections : [...connections, connectionId];
+      let nextConnections: string[];
+      try { nextConnections = addLiveConnection(viewer.data()?.connectionIds, connectionId); }
+      catch (error) { throw new HttpsError('resource-exhausted', error instanceof Error ? error.message : 'Live connection limit reached.'); }
       tx.update(viewerRef, { connectionIds: nextConnections, lastSeenAt: FieldValue.serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 90_000) });
       return { sessionId, joined: true, viewerCount: Number(session.data()?.viewerCount || 0) };
     });
