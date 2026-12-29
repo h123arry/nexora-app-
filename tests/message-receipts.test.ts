@@ -33,7 +33,7 @@ test('receipt writes stay write-only and use monotonic guards plus safe field pa
   assert.doesNotMatch(service, /runTransaction\(db, async transaction =>/);
   assert.match(service, /updateDoc\(\s*messageRef,/);
   assert.match(service, /new FieldPath\('recipientReceipts', uid as string, 'status'\)/);
-  assert.match(service, /new FieldPath\('recipientReceipts', uid as string, 'status'\)/);
+  assert.match(service, /new FieldPath\('recipientReceipts', uid as string, 'updatedAt'\)/);
   const inbox = await (await import('node:fs/promises')).readFile(
     new URL('../src/components/NewInboxView.tsx', import.meta.url),
     'utf8',
