@@ -8,7 +8,7 @@ test('every rendered export frame receives the creator watermark for the full so
   const drawFrame = player.slice(player.indexOf('const drawFrame = () => {'), player.indexOf('recorder.start(250)'));
   assert.match(drawFrame, /drawCreatorWatermark\(exportVideo\.currentTime \|\| 0\)/);
   assert.match(player, /Math\.floor\(elapsedSeconds \/ 5\) % 4/);
-  assert.match(player, /const creatorVerified = post\.identityVerified === true/);
+  assert.match(player, /const creatorVerified = post\.identityVerified === true \|\| post\.isVerified === true/);
   assert.match(player, /if \(creatorVerified\)/);
 });
 
