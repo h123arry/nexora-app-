@@ -470,7 +470,7 @@ test('favorite chat filters and toggles sync through account-owned preferences',
   assert.match(inbox, /setInboxChatPreference\(currentUser\.id, activeChat\.id, \{ favorite \}\)/);
   assert.match(inbox, /favoriteChats\.includes\(chat\.id\)/);
   assert.match(preferences, /favorite: item\.data\(\)\.favorite === true/);
-  assert.match(preferences, /Pick<InboxChatPreference, 'pinned' \\| 'archived' \\| 'muted' \\| 'favorite'>/);
+  assert.ok(preferences.includes("Pick<InboxChatPreference, 'pinned' | 'archived' | 'muted' | 'favorite'>"));
   assert.match(rules, /'chatId', 'pinned', 'archived', 'muted', 'favorite', 'updatedAt'/);
   assert.match(rules, /request\.resource\.data\.favorite is bool/);
 });
