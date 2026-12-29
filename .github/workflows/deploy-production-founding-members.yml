@@ -199,7 +199,7 @@ jobs:
               return 0
             fi
 
-            for api in cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com storage.googleapis.com; do
+            for api in cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com storage.googleapis.com secretmanager.googleapis.com; do
               if ! grep -Fxq "$api" <<< "$enabled_apis"; then
                 echo "::notice::Skipping Firebase Functions deployment because $api is not already enabled. This workflow will not enable APIs or change billing."
                 echo "deployed=false" >> "$GITHUB_OUTPUT"
