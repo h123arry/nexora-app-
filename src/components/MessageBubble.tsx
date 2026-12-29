@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Play, Pause, Check, CheckCheck, Pin, Trash2, Edit, Globe, Quote, MapPin, FileText, Download, Loader2, Copy, Info, Star, CheckSquare, X } from 'lucide-react';
+import { Play, Pause, Check, CheckCheck, Pin, Trash2, Edit, Quote, MapPin, FileText, Download, Loader2, Copy, Info, Star, CheckSquare, X } from 'lucide-react';
 import { ExtendedMessage } from '../types';
 import RelativeTime from './RelativeTime';
 
@@ -22,7 +22,6 @@ interface MessageBubbleProps {
   onDelete: (msgId: string, forEveryone: boolean) => void;
   onEdit: (msg: ExtendedMessage) => void;
   onPin: (msg: ExtendedMessage) => void;
-  onTranslate: (msgId: string) => void;
   searchQuery: string;
   onToggleContextMenu: (msgId: string | null) => void;
   activeContextMessageId: string | null;
@@ -62,7 +61,6 @@ export default function MessageBubble({
   onDelete,
   onEdit,
   onPin,
-  onTranslate,
   searchQuery,
   onToggleContextMenu,
   activeContextMessageId,
@@ -336,13 +334,6 @@ export default function MessageBubble({
                 title="Reply"
               >
                 <Quote className="w-3 h-3" />
-              </button>
-              <button 
-                onClick={() => onTranslate(message.id)} 
-                className="p-1 hover:bg-violet-600/30 text-violet-300 rounded cursor-pointer"
-                title="Translate"
-              >
-                <Globe className="w-3 h-3" />
               </button>
             </div>
 
