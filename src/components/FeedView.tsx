@@ -249,34 +249,16 @@ export default function FeedView({
     return saved as 'posts' | 'following' | 'trending';
   });
 
-  // Scroll positions memory for each category tab
-  const scrollPositionsRef = useRef<Record<string, number>>({});
-  const prevTabRef = useRef<string>('posts');
-
-  // Pause previous feed's active video immediately on tab switch and restore position
+  // Category changes always begin at the top of the same feed scroll surface.
+  // Restoring a stale per-category offset can strand the sticky selector when
+  // the destination category has a shorter list or is still hydrating.
   useEffect(() => {
     globalVideoPlaybackManager.pauseAll();
-    
-    // Save scroll position of previous tab
-    if (scrollContainerRef.current) {
-      scrollPositionsRef.current[prevTabRef.current] = scrollContainerRef.current.scrollTop;
-    }
-    
-    // Set active tab reference
-    prevTabRef.current = feedTab;
-
-    // Restore scroll position for new tab
-    const restoredScrollTop = scrollPositionsRef.current[feedTab] || 0;
-    const timer = setTimeout(() => {
-      if (scrollContainerRef.current) {
-        scrollContainerRef.current.scrollTop = restoredScrollTop;
-      }
-    }, 50);
-
-    // Set activePostId to null initially so it evaluates the new first post on scroll evaluation
+    const container = scrollContainerRef.current;
+    if (container) container.scrollTo({ top: 0, behavior: 'auto' });
+    lastScrollTopRef.current = 0;
+    setIsHeaderExpanded(true);
     setActivePostId(null);
-
-    return () => clearTimeout(timer);
   }, [feedTab, currentUser.id]);
 
   // Online/Offline tracking
