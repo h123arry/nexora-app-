@@ -38,6 +38,8 @@ interface MessageBubbleProps {
   groupRecipientCount?: number;
   onStar?: (msg: ExtendedMessage) => void;
   onSelectMessage?: (msg: ExtendedMessage) => void;
+  isSelectionMode?: boolean;
+  isSelected?: boolean;
   onJumpToReply?: (messageId: string) => void;
 }
 
@@ -70,6 +72,8 @@ export default function MessageBubble({
   groupRecipientCount = 0,
   onStar,
   onSelectMessage,
+  isSelectionMode = false,
+  isSelected = false,
   onJumpToReply,
 }: MessageBubbleProps) {
   const [privateVoiceUrl, setPrivateVoiceUrl] = useState('');
@@ -241,7 +245,15 @@ export default function MessageBubble({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
       data-message-id={message.id}
-      className={`flex ${isMe ? 'justify-end' : 'justify-start'} ${isGrouped ? 'mt-0.25' : 'mt-2'} relative group/bubble ${isSearchMatchActive ? 'rounded-xl ring-2 ring-amber-300/70 ring-offset-2 ring-offset-black' : ''}`}
+      data-selection-mode={isSelectionMode ? 'true' : undefined}
+      aria-pressed={isSelectionMode ? isSelected : undefined}
+      onClick={(event) => {
+        if (!isSelectionMode) return;
+        const target = event.target as HTMLElement;
+        if (target.closest('button, a, input, textarea, audio, video, [role="menu"], [contenteditable="true"]')) return;
+        onSelectMessage?.(message);
+      }}
+      className={`nx-message-item flex ${isMe ? 'justify-end' : 'justify-start'} ${isGrouped ? 'mt-0.25' : 'mt-2'} relative group/bubble ${isSelected ? 'rounded-xl bg-violet-400/10 ring-2 ring-violet-300/70 ring-offset-2 ring-offset-[#090714]' : ''} ${isSearchMatchActive ? 'rounded-xl ring-2 ring-amber-300/70 ring-offset-2 ring-offset-black' : ''}`}
       drag="x"
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.12}
@@ -250,6 +262,7 @@ export default function MessageBubble({
         if ((!isMe && info.offset.x > threshold) || (isMe && info.offset.x < -threshold)) onReply(message);
       }}
       onTouchStart={() => {
+        if (isSelectionMode) { clearLongPress(); return; }
         clearLongPress();
         longPressTriggeredRef.current = false;
         longPressTimer.current = setTimeout(() => {
@@ -276,6 +289,7 @@ export default function MessageBubble({
       onDoubleClick={(event) => { event.preventDefault(); setShowReactionPicker(true); }}
       onContextMenu={(e) => {
         e.preventDefault();
+        if (isSelectionMode) return;
         longPressTriggeredRef.current = true;
         onToggleContextMenu(message.id);
         onLongPress(message.id, e);
