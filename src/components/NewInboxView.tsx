@@ -1294,6 +1294,8 @@ export default function NewInboxView({
                       isPinned={Boolean((msg as ExtendedMessage & { isPinned?: boolean }).isPinned)}
                       isSearchMatchActive={Boolean(normalizedMessageSearch && searchMatches[activeSearchMatchIndex]?.id === msg.id)}
                       onStar={handleStarMessage}
+                      isSelectionMode={selectedMessageIds.length > 0}
+                      isSelected={selectedMessageIds.includes(msg.id)}
                       onSelectMessage={(message) => setSelectedMessageIds(previous => previous.includes(message.id) ? previous.filter(id => id !== message.id) : [...previous, message.id].slice(-100))}
                       groupReadCount={activeChat?.isGroup ? Object.values(msg.recipientReceipts || {}).filter(receipt => receipt.status === 'read').length : 0}
                       groupDeliveredCount={activeChat?.isGroup ? Object.values(msg.recipientReceipts || {}).filter(receipt => receipt.status === 'delivered' || receipt.status === 'read').length : 0}
