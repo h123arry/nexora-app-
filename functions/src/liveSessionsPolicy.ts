@@ -57,11 +57,20 @@ export function validateLiveGuestDecision(value: unknown): LiveGuestDecision {
   return value;
 }
 
+function normalizeLiveText(value: string): string {
+  return value.normalize('NFKC')
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function validateLiveSessionTitle(value: unknown): string {
-  if (typeof value !== 'string' || value.trim().length < LIVE_SESSION_TITLE_MIN || value.trim().length > LIVE_SESSION_TITLE_MAX) {
+  if (typeof value !== 'string') throw new Error('Live room title must be between 3 and 80 characters.');
+  const title = normalizeLiveText(value);
+  if (title.length < LIVE_SESSION_TITLE_MIN || title.length > LIVE_SESSION_TITLE_MAX) {
     throw new Error('Live room title must be between 3 and 80 characters.');
   }
-  return value.trim();
+  return title;
 }
 
 export function validateLiveSessionId(value: unknown): string {
@@ -70,10 +79,12 @@ export function validateLiveSessionId(value: unknown): string {
 }
 
 export function validateLiveChatMessage(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim() || value.trim().length > LIVE_CHAT_MESSAGE_MAX) {
+  if (typeof value !== 'string') throw new Error('Live chat messages must contain between 1 and 500 characters.');
+  const message = normalizeLiveText(value);
+  if (!message || message.length > LIVE_CHAT_MESSAGE_MAX) {
     throw new Error('Live chat messages must contain between 1 and 500 characters.');
   }
-  return value.trim();
+  return message;
 }
 
 export interface LiveChatRateState { windowStartedAtMs: number; messageCount: number; }
@@ -90,4 +101,19 @@ export function nextLiveChatRateState(current: LiveChatRateState | null, nowMs: 
 export function validateLiveConnectionId(value: unknown): string {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{8,80}$/.test(value)) throw new Error('A valid live connection reference is required.');
   return value;
+}
+
+export const LIVE_SESSION_MAX_CONNECTIONS_PER_VIEWER = 5;
+
+/** Add a distinct connection without allowing one account to grow unbounded state. */
+export function addLiveConnection(current: unknown, connectionId: string): string[] {
+  const connections = Array.isArray(current)
+    ? current.filter((item): item is string => typeof item === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(item))
+    : [];
+  const unique = [...new Set(connections)];
+  if (unique.includes(connectionId)) return unique;
+  if (unique.length >= LIVE_SESSION_MAX_CONNECTIONS_PER_VIEWER) {
+    throw new Error('This account has reached the live room connection limit.');
+  }
+  return [...unique, connectionId];
 }
