@@ -1338,34 +1338,33 @@ export default function NexoraVideoPlayer({
       if (animationFrame) cancelAnimationFrame(animationFrame);
 
       updateVideoDownload(71, 'Finishing your download…');
-      if (audioContext && audioDestination) {
-        const now = audioContext.currentTime;
-        const oscillator = audioContext.createOscillator();
-        const gain = audioContext.createGain();
-        oscillator.type = 'sine';
-        oscillator.frequency.setValueAtTime(659.25, now);
-        oscillator.frequency.setValueAtTime(783.99, now + 0.18);
-        oscillator.frequency.setValueAtTime(987.77, now + 0.38);
-        oscillator.frequency.setValueAtTime(1318.51, now + 0.62);
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(0.12, now + 0.05);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
-        oscillator.connect(gain);
-        gain.connect(audioDestination);
-        oscillator.start(now);
-        oscillator.stop(now + 1.4);
+      if (!audioContext || !audioDestination) {
+        throw new Error('The NEXORA closing sound could not be added to this download.');
       }
+      const sonicResponse = await fetch('/sounds/nexora-sonic-logo.mp3');
+      if (!sonicResponse.ok) throw new Error('The NEXORA closing sound could not be loaded. Please retry.');
+      let sonicBuffer: AudioBuffer;
+      try {
+        sonicBuffer = await audioContext.decodeAudioData(await sonicResponse.arrayBuffer());
+      } catch {
+        throw new Error('The NEXORA closing sound could not be decoded. Please retry.');
+      }
+      const sonicSource = audioContext.createBufferSource();
+      sonicSource.buffer = sonicBuffer;
+      sonicSource.connect(audioDestination);
+      sonicSource.start(audioContext.currentTime);
+      const outroDurationSeconds = Math.max(2.5, sonicBuffer.duration);
       const outroStartedAt = performance.now();
       await new Promise<void>(resolve => {
         const drawOutro = () => {
           const elapsed = (performance.now() - outroStartedAt) / 1000;
           drawOutroFrame(elapsed);
-          const progress = Math.min(76, 71 + Math.floor((elapsed / 2.5) * 5));
+          const progress = Math.min(76, 71 + Math.floor((elapsed / outroDurationSeconds) * 5));
           if (progress > lastReportedProgress) {
             lastReportedProgress = progress;
             updateVideoDownload(progress, 'Finishing your download…');
           }
-          if (elapsed < 2.5) animationFrame = requestAnimationFrame(drawOutro);
+          if (elapsed < outroDurationSeconds) animationFrame = requestAnimationFrame(drawOutro);
           else resolve();
         };
         drawOutro();
