@@ -30,6 +30,7 @@
 ### Circles are a separate community conversation surface
 - Joined members can subscribe to Circle messages in real time and send text messages.
 - Circle polls and voting are separate from direct/group chat message models.
+- Circle chat currently subscribes to the latest 50 messages only; it has no older-history pagination, reply/reaction layer, or media attachments in the current chat model.
 - Do not merge Circle discussion into private DMs or weaken Circle membership checks to reuse chat permissions.
 
 ## 2. High-priority work queue
@@ -59,9 +60,10 @@
 6. Test large groups for listener count, query fan-out, unread receipt writes, and member-list responsiveness.
 
 ### P2 — Circle conversation consistency
-1. Review Circle message permissions, membership revocation, moderation, and abuse reporting.
-2. Consider rich attachments, replies, reactions, and pinned announcements only where they fit the Circle model and are backed by Circle-specific authorization.
-3. Keep Circle polls/events and community governance integrated without making Circle chat a second private messenger.
+1. Add bounded cursor pagination for Circle chat history while keeping the latest 50 messages realtime.
+2. Review Circle message permissions, membership revocation, moderation, and abuse reporting.
+3. Consider rich attachments, replies, reactions, and pinned announcements only where they fit the Circle model and are backed by Circle-specific authorization.
+4. Keep Circle polls/events and community governance integrated without making Circle chat a second private messenger.
 
 ## 3. Product references
 
