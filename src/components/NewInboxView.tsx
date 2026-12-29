@@ -330,7 +330,7 @@ export default function NewInboxView({
     ? activeMessages.filter(message => String(message.content || '').toLocaleLowerCase().includes(normalizedMessageSearch))
     : [];
   const searchMatchCount = searchMatches.length;
-  useEffect(() => { setActiveSearchMatchIndex(0); }, [normalizedMessageSearch, activeChatId]);
+  useEffect(() => { setActiveSearchMatchIndex(0); }, [normalizedMessageSearch, activeChatId, searchMatchCount]);
   const jumpToMessageSearchMatch = (requestedIndex: number) => {
     if (!searchMatches.length) return;
     const index = ((requestedIndex % searchMatches.length) + searchMatches.length) % searchMatches.length;
