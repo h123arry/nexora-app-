@@ -14,6 +14,7 @@
 - Reply-to-message references, emoji reactions, sender-side edit/delete, pinning, starring, message selection, and copy.
 - Typing state, delivered/read receipts, push activity delivery, and message requests with accept/decline/block flows.
 - Cross-device conversation pin/archive/mute preferences.
+- An Unread filter across direct and group conversations is being added in this overhaul PR.
 - In-conversation search currently highlights matches in messages already loaded into the local conversation history; it is not a server-side full-history search index.
 - Direct voice/video call entry points are wired to the existing call-launch event.
 
@@ -43,7 +44,7 @@
 
 ### P1 — one-to-one everyday experience
 1. Make conversation search a real search experience: search older paginated history, show result count, move between matches, and jump to the original message. Avoid implying the whole history was searched when only loaded messages were scanned.
-2. Improve chat-list organization with useful unread/favourite/group filters while preserving existing pin, archive, mute, and request behaviour.
+2. Add favourites and improve chat-list organization while preserving pin, archive, mute, unread, and request behaviour. The Unread filter is included in this overhaul PR.
 3. Make media delivery feel immediate: stable pending bubble position, clear progress, cancel, retry, and edge-to-edge image/video presentation.
 4. Complete message details: consistent sent/delivered/read states, per-message info, and accessible controls.
 5. Polish reply navigation, edited/deleted states, reaction picker, attachment previews, voice-note recording and playback, and keyboard/system-back behaviour. The current translation affordance was wired to an empty callback, so it has been removed rather than left as a dead action; restore it only with a real translation service and clear language/result UX.
