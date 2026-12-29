@@ -53,7 +53,7 @@
 ### P1 — group experience
 1. Make group info a complete, fast, edge-to-edge surface with OS back navigation, photo crop/position controls, description expansion, and paginated member lists.
 2. Add clear admin capability controls and audit every privileged action on the server. Never trust client-side role flags.
-3. Improve shared media, documents, and links beyond a fixed recent-100-message window; use bounded cursor pagination and type filters.
+3. **Implemented in PR #753:** shared group media and links now load in bounded 50-message cursor pages, with a Load older shared media action. Continue with type filters and larger-group performance testing.
 4. Add high-value group interactions: pinned-message overview, polls, event/invite cards, mentions/replies, and useful catch-up for members joining later.
 5. Add granular join approval, invite expiry/revocation, anti-spam limits, and notification controls.
 6. Test large groups for listener count, query fan-out, unread receipt writes, and member-list responsiveness.
