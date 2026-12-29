@@ -287,16 +287,19 @@ export default function NewInboxView({
           ? message.recipientReceipts?.[currentUser.id]?.status !== 'read'
           : message.status !== 'read'))
         .map(async message => {
-          const isGroupMessage = Boolean(activeChat?.isGroup);
-          const currentReceipt = isGroupMessage ? message.recipientReceipts?.[currentUser.id]?.status : message.status;
-          if (shouldAdvanceMessageReceipt(currentReceipt, 'delivered')) {
-            await updateMessageReadReceipt(activeChatId, message.id, 'delivered', isGroupMessage);
+          try {
+            const isGroupMessage = Boolean(activeChat?.isGroup);
+            const currentReceipt = isGroupMessage ? message.recipientReceipts?.[currentUser.id]?.status : message.status;
+            if (shouldAdvanceMessageReceipt(currentReceipt, 'delivered')) {
+              await updateMessageReadReceipt(activeChatId, message.id, 'delivered', isGroupMessage);
+            }
+            if (shouldAdvanceMessageReceipt(currentReceipt, 'read')) {
+              await updateMessageReadReceipt(activeChatId, message.id, 'read', isGroupMessage);
+            }
+          } catch {
+            // Another device may have already advanced this receipt; keep processing the rest.
           }
-          if (shouldAdvanceMessageReceipt(currentReceipt, 'read')) {
-            await updateMessageReadReceipt(activeChatId, message.id, 'read', isGroupMessage);
-          }
-        }))
-        .catch(() => console.warn('[Inbox] Could not update the read status.'));
+        }));
       void markChatRead(activeChatId);
     }, () => {
       console.warn('[Inbox] Could not load this message.');
