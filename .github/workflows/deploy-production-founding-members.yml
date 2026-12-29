@@ -250,7 +250,24 @@ jobs:
 
       - name: Deploy Storage rules when Firebase Storage is provisioned
         id: storage
+        shell: bash
         run: |
+          set -euo pipefail
+          if ! enabled_apis="$(gcloud services list --enabled --project="$NEXORA_PRODUCTION_PROJECT_ID" --format='value(config.name)' 2>/dev/null)"; then
+            echo "::notice::Skipping Storage rules because required Google Cloud APIs could not be verified. No APIs were enabled and billing was not changed."
+            echo "deployed=false" >> "$GITHUB_OUTPUT"
+            echo "reason=api_preflight_unavailable" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for api in firebasestorage.googleapis.com storage.googleapis.com; do
+            if ! grep -Fxq "$api" <<< "$enabled_apis"; then
+              echo "::notice::Skipping Storage rules because $api is not already enabled. No APIs were enabled and billing was not changed."
+              echo "deployed=false" >> "$GITHUB_OUTPUT"
+              echo "reason=storage_api_not_enabled" >> "$GITHUB_OUTPUT"
+              echo "missing_api=$api" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
           if npx --yes firebase-tools@15.33.0 deploy \
             --only storage \
             --config firebase.json \
@@ -261,6 +278,7 @@ jobs:
           elif grep -Fq "Firebase Storage has not been set up" /tmp/nexora-storage-deploy.log; then
             cat /tmp/nexora-storage-deploy.log
             echo "deployed=false" >> "$GITHUB_OUTPUT"
+            echo "reason=not_provisioned" >> "$GITHUB_OUTPUT"
             echo "::notice::Firebase Storage is not provisioned in production; Storage rules were not changed."
           else
             cat /tmp/nexora-storage-deploy.log
@@ -289,6 +307,10 @@ jobs:
           fi
           if [ "${{ steps.storage.outputs.deployed }}" = "true" ]; then
             echo "- Storage rules: deployed" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${{ steps.storage.outputs.reason }}" = "storage_api_not_enabled" ]; then
+            echo "- Storage rules: not deployed; required API ${{ steps.storage.outputs.missing_api }} is not already enabled. No APIs or billing were changed." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${{ steps.storage.outputs.reason }}" = "api_preflight_unavailable" ]; then
+            echo "- Storage rules: not deployed; required API status could not be verified. No APIs or billing were changed." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "- Storage rules: skipped because Firebase Storage is not provisioned" >> "$GITHUB_STEP_SUMMARY"
           fi
