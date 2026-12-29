@@ -5,6 +5,13 @@ const ID_LIMIT = 150;
 const NOTE_LIMIT = 1000;
 const KEY_PATTERN = /^[A-Za-z0-9_-]{16,100}$/;
 
+function cleanBookingNote(value: string): string {
+  return value.normalize('NFKC')
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function bookingDate(value: unknown): Date | null {
   if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : null;
   if (typeof value === 'string') {
@@ -41,7 +48,7 @@ export async function createPageBookingRequest(
   if (!customerUid || !validId(pageId) || !validId(serviceId)
     || typeof requestedAt !== 'string' || !Number.isFinite(Date.parse(requestedAt))
     || Date.parse(requestedAt) <= Date.now() || Date.parse(requestedAt) > Date.now() + 180 * 86400000
-    || typeof note !== 'string' || note.trim().length > NOTE_LIMIT
+    || typeof note !== 'string' || cleanBookingNote(note).length > NOTE_LIMIT
     || typeof idempotencyKey !== 'string' || !KEY_PATTERN.test(idempotencyKey)) {
     throw new Error('Provide a valid service, future requested time, note and request key.');
   }
@@ -99,7 +106,7 @@ export async function createPageBookingRequest(
       pageAvatar: String(page.get('avatar') || ''),
       serviceId, serviceName, durationMinutes: bookingDuration(service.get('durationMinutes')), customerId: customerUid,
       ownerId: ownerUid, requestedAt: new Date(requestedAt),
-      note: note.trim(), status: 'pending', createdAt: now, updatedAt: now,
+      note: cleanBookingNote(note), status: 'pending', createdAt: now, updatedAt: now,
     });
     if (!existingNotification.exists) {
       tx.create(notificationRef, {
