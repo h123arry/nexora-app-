@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Compass, Sparkles, Users, Coins, Wand2, Check, Plus, Flame, Globe, X, Send, Volume2, Lock, FileText, Calendar, Shield, Trophy, Megaphone, UserCheck, BarChart2, Download, Award, Search, PlusCircle, Eye, Settings, Heart, MessageSquare, Bookmark, ThumbsUp, Trash2, AlertTriangle, UserPlus, ChevronRight, Phone, Link as LinkIcon, CheckCircle, HelpCircle, Info, Layers, ArrowRight, Forward } from 'lucide-react';
@@ -760,7 +761,7 @@ export default function CommunitiesHubView({
         {/* 🏢 Account switcher HUD on the Hub Header */}
         <div className="nx-soft-card flex items-center gap-3 p-2 rounded-2xl">
           <div className="flex items-center gap-2">
-            <img src={currentUser.avatar} alt={currentUser.name} className="w-8 h-8 rounded-xl object-cover ring-1 ring-violet-500" />
+            <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(currentUser.avatar))} alt={currentUser.name} className="w-8 h-8 rounded-xl object-cover ring-1 ring-violet-500" />
             <div className="text-left font-sans shrink-0">
               <span className="block text-[10px] font-bold text-violet-300 leading-tight">Active Identity</span>
               <span className="block text-[9px] text-current/50 font-mono">@{currentUser.username} {isActingAsPage && '🏢'}</span>
@@ -898,7 +899,7 @@ export default function CommunitiesHubView({
                     {getFeaturedCommunities().map((c) => (
                       <div key={c.id} onClick={() => void handleOpenCommunity(c)} className="p-2.5 bg-black/40 hover:bg-black/60 border border-white/5 rounded-2xl flex items-center justify-between cursor-pointer transition-all">
                         <div className="flex items-center gap-2">
-                          <img src={c.avatarImage || c.bannerImage || ''} alt="" onError={hideUnavailableImage} className="w-9 h-9 rounded-xl object-cover ring-1 ring-violet-500/30 bg-zinc-900" />
+                          <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(c.avatarImage || c.bannerImage || ''))} alt="" onError={hideUnavailableImage} className="w-9 h-9 rounded-xl object-cover ring-1 ring-violet-500/30 bg-zinc-900" />
                           <div>
                             <p className="text-xs font-bold text-white">{c.name}</p>
                             <p className="text-[9px] font-mono text-violet-400/60">{c.type === 'unknown' ? 'Access not configured' : c.type === 'public' ? 'Public community' : 'Restricted community'}</p>
@@ -921,7 +922,7 @@ export default function CommunitiesHubView({
                       getNewCommunities().map((c) => (
                       <div key={c.id} onClick={() => void handleOpenCommunity(c)} className="p-2.5 bg-black/40 hover:bg-black/60 border border-white/5 rounded-2xl flex items-center justify-between cursor-pointer transition-all">
                           <div className="flex items-center gap-2">
-                            <img src={c.avatarImage || c.bannerImage || ''} alt="" onError={hideUnavailableImage} className="w-9 h-9 rounded-xl object-cover ring-1 ring-cyan-500/30 bg-zinc-900" />
+                            <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(c.avatarImage || c.bannerImage || ''))} alt="" onError={hideUnavailableImage} className="w-9 h-9 rounded-xl object-cover ring-1 ring-cyan-500/30 bg-zinc-900" />
                             <div>
                               <p className="text-xs font-bold text-white">{c.name}</p>
                               <p className="text-[9px] font-mono text-cyan-400/60">New • {c.tags[0] ? `#${c.tags[0]}` : 'Community'}</p>
@@ -952,7 +953,7 @@ export default function CommunitiesHubView({
                     {/* Cover image banner */}
                     <div className="relative h-24 w-full bg-slate-900 border-b border-white/5 overflow-hidden">
                       <img 
-                        src={circle.bannerImage || ''}
+                        src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(circle.bannerImage || ''))}
                         alt=""
                         onError={hideUnavailableImage}
                         className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500 brightness-75" 
@@ -976,7 +977,7 @@ export default function CommunitiesHubView({
 
                       {/* Small avatar circle */}
                       <div className="absolute bottom-2 left-3 w-10 h-10 rounded-xl overflow-hidden border border-white/20 bg-zinc-900">
-                        <img src={circle.avatarImage || circle.bannerImage || ''} alt="" onError={hideUnavailableImage} className="w-full h-full object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(circle.avatarImage || circle.bannerImage || ''))} alt="" onError={hideUnavailableImage} className="w-full h-full object-cover" />
                       </div>
                     </div>
 
@@ -1050,7 +1051,7 @@ export default function CommunitiesHubView({
                   >
                     {/* Header Cover */}
                     <div className="relative h-24 bg-slate-800">
-                      <img src={pg.coverImage || ''} alt="" onError={hideUnavailableImage} className="w-full h-full object-cover brightness-75" />
+                      <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(pg.coverImage || ''))} alt="" onError={hideUnavailableImage} className="w-full h-full object-cover brightness-75" />
                       
                       {pg.isVerified && (
                         <div className="absolute top-2 right-2 bg-purple-900/80 border border-purple-500/40 text-purple-300 text-[8px] font-mono px-1.5 py-0.5 rounded flex items-center gap-0.5 uppercase">
@@ -1060,7 +1061,7 @@ export default function CommunitiesHubView({
 
                       {/* Floating Profile Avatar */}
                       <div className="absolute -bottom-4 left-4 w-12 h-12 rounded-xl overflow-hidden border border-zinc-900 bg-zinc-900">
-                        <img src={pg.avatar || ''} alt="" onError={hideUnavailableImage} className="w-full h-full object-cover" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(pg.avatar || ''))} alt="" onError={hideUnavailableImage} className="w-full h-full object-cover" />
                       </div>
                     </div>
 
@@ -1141,7 +1142,7 @@ export default function CommunitiesHubView({
                 {pages.filter(p => p.ownerId === (localStorage.getItem(PERSONAL_USER_KEY) ? JSON.parse(localStorage.getItem(PERSONAL_USER_KEY)!).id : currentUser.id)).map((p) => (
                   <div key={p.id} className="p-4 bg-black/40 border border-white/5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:bg-black/60">
                     <div className="flex items-center gap-3">
-                      <img src={p.avatar || ''} alt="" onError={hideUnavailableImage} className="w-12 h-12 rounded-xl object-cover ring-1 ring-violet-500/20 bg-zinc-900" />
+                      <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(p.avatar || ''))} alt="" onError={hideUnavailableImage} className="w-12 h-12 rounded-xl object-cover ring-1 ring-violet-500/20 bg-zinc-900" />
                       <div>
                         <div className="flex items-center gap-1.5">
                           <h4 className="text-xs sm:text-sm font-bold text-white">{p.name}</h4>
@@ -1214,7 +1215,7 @@ export default function CommunitiesHubView({
               {/* Cover Header */}
               <div className="relative h-28 sm:h-36 bg-slate-900 overflow-hidden shrink-0 flex items-end p-4 border-b border-white/10">
                 <img 
-                  src={selectedCircle.bannerImage || ''}
+                  src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(selectedCircle.bannerImage || ''))}
                   onError={hideUnavailableImage}
                   alt={selectedCircle.name} 
                   className="absolute inset-0 w-full h-full object-cover brightness-50" 
@@ -1223,7 +1224,7 @@ export default function CommunitiesHubView({
                 
                 <div className="relative z-10 flex items-center justify-between w-full gap-4">
                   <div className="flex items-center gap-3">
-                    <img src={selectedCircle.avatarImage || selectedCircle.bannerImage || ''} alt="" onError={hideUnavailableImage} className="w-12 h-12 rounded-xl object-cover ring-2 ring-violet-500 bg-zinc-900" />
+                    <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(selectedCircle.avatarImage || selectedCircle.bannerImage || ''))} alt="" onError={hideUnavailableImage} className="w-12 h-12 rounded-xl object-cover ring-2 ring-violet-500 bg-zinc-900" />
                     <div>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <h2 className="text-base sm:text-xl font-black text-white tracking-tight leading-none">
@@ -1276,7 +1277,7 @@ export default function CommunitiesHubView({
                     {/* Add Feed Composer inside Community */}
                     <form onSubmit={handleCommunityPostSubmit} className="p-4 bg-black/50 border border-white/10 rounded-2xl space-y-3">
                       <div className="flex items-center gap-2">
-                        <img src={currentUser.avatar} className="w-8 h-8 rounded-xl object-cover ring-1 ring-violet-500" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(currentUser.avatar))} className="w-8 h-8 rounded-xl object-cover ring-1 ring-violet-500" />
                         <span className="text-[10px] font-mono text-violet-400 font-bold">Acting as @{currentUser.username}</span>
                       </div>
                       <textarea
@@ -1313,7 +1314,7 @@ export default function CommunitiesHubView({
                       {communityFeedPosts.map(post => (
                         <article key={post.id} className="rounded-2xl border border-white/10 bg-zinc-900/60 p-4 space-y-3">
                           <div className="flex items-center gap-2">
-                            {post.authorAvatar ? <img src={post.authorAvatar} alt="" className="h-9 w-9 rounded-xl object-cover" /> : <div className="h-9 w-9 rounded-xl bg-violet-500/15" />}
+                            {post.authorAvatar ? <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.authorAvatar))} alt="" className="h-9 w-9 rounded-xl object-cover" /> : <div className="h-9 w-9 rounded-xl bg-violet-500/15" />}
                             <div className="min-w-0">
                               <p className="truncate text-xs font-bold text-white">{post.authorName}</p>
                               <p className="text-[10px] text-zinc-400">{post.authorUsername ? `@${post.authorUsername} · ` : ''}{post.createdAt}</p>
@@ -1424,7 +1425,7 @@ export default function CommunitiesHubView({
                     <div className="space-y-2">
                       {communityMembers.map(member => (
                         <div key={member.userId} className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 p-3">
-                          {member.avatar ? <img src={member.avatar} alt="" className="h-9 w-9 rounded-xl object-cover" /> : <div className="h-9 w-9 rounded-xl bg-violet-500/15" />}
+                          {member.avatar ? <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(member.avatar))} alt="" className="h-9 w-9 rounded-xl object-cover" /> : <div className="h-9 w-9 rounded-xl bg-violet-500/15" />}
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-xs font-semibold text-white">{member.name}</p>
                             <p className="text-[10px] text-zinc-400">{member.username ? `@${member.username}` : member.userId}</p>
@@ -1482,7 +1483,7 @@ export default function CommunitiesHubView({
             >
               {/* Cover Header */}
               <div className="relative h-28 sm:h-36 bg-slate-900 shrink-0">
-                <img src={selectedPage.coverImage || ''} alt="" onError={hideUnavailableImage} className="w-full h-full object-cover brightness-75" />
+                <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(selectedPage.coverImage || ''))} alt="" onError={hideUnavailableImage} className="w-full h-full object-cover brightness-75" />
                 <button 
                   onClick={() => setSelectedPage(null)}
                   className="absolute top-3 right-3 p-1.5 bg-black/40 hover:bg-black/60 text-white rounded-xl border border-white/5 transition-all cursor-pointer"
@@ -1492,7 +1493,7 @@ export default function CommunitiesHubView({
 
                 {/* Floating Avatar */}
                 <div className="absolute -bottom-6 left-6 w-16 h-16 rounded-2xl overflow-hidden border-2 border-zinc-900 bg-zinc-900">
-                  <img src={selectedPage.avatar || ''} alt="" onError={hideUnavailableImage} className="w-full h-full object-cover" />
+                  <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(selectedPage.avatar || ''))} alt="" onError={hideUnavailableImage} className="w-full h-full object-cover" />
                 </div>
               </div>
 
@@ -1547,8 +1548,8 @@ export default function CommunitiesHubView({
                   ) : posts.filter(post => post.userId === selectedPage.id).slice(0, 20).map(post => (
                     <article key={post.id} className="rounded-2xl border border-white/10 bg-black/25 p-4 space-y-3">
                       <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-white/90">{post.content}</p>
-                      {post.image && <img src={post.image} alt="" loading="lazy" onError={hideUnavailableImage} className="max-h-72 w-full rounded-xl object-cover" />}
-                      {post.videoUrl && <video src={post.videoUrl} controls preload="metadata" className="max-h-72 w-full rounded-xl bg-black" />}
+                      {post.image && <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.image))} alt="" loading="lazy" onError={hideUnavailableImage} className="max-h-72 w-full rounded-xl object-cover" />}
+                      {post.videoUrl && <video src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(post.videoUrl))} controls preload="metadata" className="max-h-72 w-full rounded-xl bg-black" />}
                       <div className="flex items-center justify-between border-t border-white/5 pt-2">
                         <span className="text-[10px] text-violet-200/50">{Number(post.likes || 0).toLocaleString()} Sparks</span>
                         <button type="button" onClick={() => onLikePost(post.id)} className="rounded-lg border border-violet-400/20 px-3 py-2 text-[10px] font-bold text-violet-200 hover:bg-violet-500/10">Spark</button>
