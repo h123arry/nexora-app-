@@ -1528,6 +1528,13 @@ export default function NexoraVideoPlayer({
               onStalled={() => setIsBuffering(true)}
               onAbort={() => setIsBuffering(false)}
               onEnded={handleVideoEnded}
+              // Never expose the raw source through the browser's native "Save video as"
+              // menu. All supported downloads must use the branded MediaRecorder export.
+              onContextMenu={(event) => event.preventDefault()}
+              onDragStart={(event) => event.preventDefault()}
+              controlsList="nodownload noremoteplayback"
+              disablePictureInPicture
+              draggable={false}
               className="nx-video-element relative z-[2] block w-full h-full max-h-none object-cover cursor-pointer transition-opacity duration-200"
               style={{ filter: `brightness(${brightnessLevel}%)`, opacity: isReady ? 1 : 0 }}
             />
