@@ -25,16 +25,10 @@ interface MessageBubbleProps {
   searchQuery: string;
   onToggleContextMenu: (msgId: string | null) => void;
   activeContextMessageId: string | null;
-  onTogglePlayVoice: (msgId: string) => void;
   onResolveVoiceMedia: (storagePath: string) => Promise<string>;
   onLongPress: (msgId: string, e: React.MouseEvent) => void;
   
   // Voice note extension
-  playingVoiceId: string | null;
-  voiceProgress: number;
-  voicePlaybackSpeed: 1 | 1.25 | 1.5 | 2;
-  onChangeSpeed?: (speed: 1 | 1.25 | 1.5 | 2) => void;
-  onSeekVoice?: (msgId: string, progress: number) => void;
   currentUserId: string;
   onShowReactionDetails?: (msgId: string) => void;
   isPinned: boolean;
@@ -64,14 +58,8 @@ export default function MessageBubble({
   searchQuery,
   onToggleContextMenu,
   activeContextMessageId,
-  onTogglePlayVoice,
   onResolveVoiceMedia,
   onLongPress,
-  playingVoiceId,
-  voiceProgress,
-  voicePlaybackSpeed,
-  onChangeSpeed,
-  onSeekVoice,
   currentUserId,
   onShowReactionDetails,
   isPinned,
