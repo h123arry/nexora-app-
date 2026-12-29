@@ -89,6 +89,7 @@ export default function MessageBubble({
   const [voicePlaying, setVoicePlaying] = useState(false);
   const [voiceCurrentTime, setVoiceCurrentTime] = useState(0);
   const [voiceTotalDuration, setVoiceTotalDuration] = useState(0);
+  const [voicePlaybackRate, setVoicePlaybackRate] = useState<1 | 1.5 | 2>(1);
   const [privateMediaUrl, setPrivateMediaUrl] = useState('');
   const [loadingPrivateMedia, setLoadingPrivateMedia] = useState(false);
   const [privateMediaError, setPrivateMediaError] = useState('');
@@ -209,11 +210,31 @@ export default function MessageBubble({
     const safe = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
     return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
   };
+  const cycleVoicePlaybackRate = () => {
+    const nextRate: 1 | 1.5 | 2 = voicePlaybackRate === 1 ? 1.5 : voicePlaybackRate === 1.5 ? 2 : 1;
+    setVoicePlaybackRate(nextRate);
+    if (voiceAudioRef.current) voiceAudioRef.current.playbackRate = nextRate;
+  };
+  useEffect(() => {
+    const handleOtherVoicePlayback = (event: Event) => {
+      const playingMessageId = (event as CustomEvent<{ messageId?: string }>).detail?.messageId;
+      if (playingMessageId !== message.id && voiceAudioRef.current && !voiceAudioRef.current.paused) {
+        voiceAudioRef.current.pause();
+      }
+    };
+    window.addEventListener('nexora-voice-playback-start', handleOtherVoicePlayback);
+    return () => window.removeEventListener('nexora-voice-playback-start', handleOtherVoicePlayback);
+  }, [message.id]);
   const toggleVoicePlayback = async () => {
     const audio = voiceAudioRef.current;
     if (!audio) return;
     try {
-      if (audio.paused) { await audio.play(); setVoicePlaying(true); }
+      if (audio.paused) {
+        window.dispatchEvent(new CustomEvent('nexora-voice-playback-start', { detail: { messageId: message.id } }));
+        audio.playbackRate = voicePlaybackRate;
+        await audio.play();
+        setVoicePlaying(true);
+      }
       else { audio.pause(); setVoicePlaying(false); }
     } catch { setPrivateVoiceError('This voice note could not be played on this device.'); }
   };
@@ -449,7 +470,7 @@ export default function MessageBubble({
                         ref={voiceAudioRef}
                         src={voiceSource}
                         preload="metadata"
-                        onLoadedMetadata={event => setVoiceTotalDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+                        onLoadedMetadata={event => { setVoiceTotalDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); event.currentTarget.playbackRate = voicePlaybackRate; }}
                         onTimeUpdate={event => setVoiceCurrentTime(event.currentTarget.currentTime)}
                         onPlay={() => setVoicePlaying(true)}
                         onPause={() => setVoicePlaying(false)}
@@ -471,6 +492,7 @@ export default function MessageBubble({
                         <div className="mt-1 flex items-center justify-between gap-2 text-[9px] tabular-nums text-white/50">
                           <span>{formatVoiceTime(voiceCurrentTime)}</span>
                           <span>{formatVoiceTime(voiceTotalDuration || Number.parseInt(message.voiceDuration || '0', 10))}</span>
+                          <button type="button" onClick={cycleVoicePlaybackRate} aria-label={`Voice playback speed ${voicePlaybackRate} times; change speed`} className="rounded px-1.5 py-0.5 font-semibold text-white/70 hover:bg-white/10">{voicePlaybackRate}×</button>
                         </div>
                         <input
                           type="range"
