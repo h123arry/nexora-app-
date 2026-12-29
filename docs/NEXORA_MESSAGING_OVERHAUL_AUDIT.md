@@ -15,7 +15,7 @@
 - Typing state, delivered/read receipts, push activity delivery, and message requests with accept/decline/block flows.
 - Cross-device conversation pin/archive/mute preferences.
 - Unread and Favorites filters across direct and group conversations are being added in this overhaul PR; favorite state is stored in account-owned, cross-device inbox preferences.
-- In-conversation search currently highlights matches in messages already loaded into the local conversation history; it is not a server-side full-history search index.
+- In-conversation search highlights loaded messages and now exposes a result count plus a Search older action that pages through older history. It is progressive client-side history search, not a server-side full-history search index.
 - Direct voice/video call entry points are wired to the existing call-launch event.
 
 ### Group messaging already present
@@ -43,7 +43,7 @@
 6. Test reconnect/offline states: queued drafts, retry affordances, stale indicators, and duplicate prevention.
 
 ### P1 — one-to-one everyday experience
-1. Make conversation search a real search experience: search older paginated history, show result count, move between matches, and jump to the original message. Avoid implying the whole history was searched when only loaded messages were scanned.
+1. Complete conversation search: progressive older-page scanning and a loaded-history result count are now included; next add next/previous result navigation and direct jumps. Do not imply the whole history was searched until all pages are scanned.
 2. Improve chat-list organization while preserving pin, archive, mute, unread, favourites, and request behaviour. Unread and Favorites filters are included in this overhaul PR.
 3. Make media delivery feel immediate: stable pending bubble position, clear progress, cancel, retry, and edge-to-edge image/video presentation.
 4. Complete message details: consistent sent/delivered/read states, per-message info, and accessible controls.
