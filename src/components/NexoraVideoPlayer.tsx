@@ -1142,6 +1142,7 @@ export default function NexoraVideoPlayer({
     }
 
     let exportVideo: HTMLVideoElement | null = null;
+    let exportStream: MediaStream | null = null;
     let recorder: MediaRecorder | null = null;
     let animationFrame = 0;
     let audioContext: AudioContext | null = null;
@@ -1184,6 +1185,7 @@ export default function NexoraVideoPlayer({
         throw new Error('Branded video export is not supported by this browser. Please update Nexora or use a supported device.');
       }
       const canvasStream = canvas.captureStream(30);
+      exportStream = canvasStream;
       let audioDestination: MediaStreamAudioDestinationNode | null = null;
       try {
         audioContext = new AudioContext();
@@ -1438,6 +1440,7 @@ export default function NexoraVideoPlayer({
     } finally {
       if (animationFrame) cancelAnimationFrame(animationFrame);
       if (recorder && recorder.state !== 'inactive') recorder.stop();
+      exportStream?.getTracks().forEach(track => track.stop());
       exportVideo?.pause();
       if (exportVideo) { exportVideo.removeAttribute('src'); exportVideo.load(); }
       if (audioContext && audioContext.state !== 'closed') void audioContext.close().catch(() => undefined);
@@ -1798,120 +1801,3 @@ export default function NexoraVideoPlayer({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={(e) => { e.stopPropagation(); setShowSaveModal(false); }}
-              className="absolute inset-0 bg-black/75 backdrop-blur-xs z-45 flex items-center justify-center p-4 cursor-pointer"
-            >
-              <motion.div
-                initial={{ scale: 0.95, y: 15 }}
-                animate={{ scale: 1, y: 0 }}
-                exit={{ scale: 0.95, y: 15 }}
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-sm bg-[#0a071d]/95 border border-white/10 p-5 rounded-3xl text-left shadow-md backdrop-blur-xl cursor-default"
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[10px] font-mono tracking-widest text-[#8B5CF6] font-extrabold uppercase flex items-center gap-1.5">
-                    🔖 Save to Collection
-                  </span>
-                  <button
-                    onClick={() => setShowSaveModal(false)}
-                    className="p-1 rounded-full hover:bg-white/15 text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Collections List */}
-                <div className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar pr-1 mb-4">
-                  {collections.map((col) => (
-                    <button
-                      key={col}
-                      onClick={() => handleSaveToCollection(col)}
-                      className={`w-full p-3 rounded-2xl text-left text-xs font-sans font-semibold flex items-center justify-between transition-all border cursor-pointer ${
-                        savedCollectionForThis === col
-                          ? 'bg-violet-600/25 border-white/10 text-violet-200'
-                          : 'bg-white/5 border-white/5 hover:border-white/10 text-zinc-300 hover:text-white'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span>📁</span>
-                        <span>{col}</span>
-                      </div>
-                      {savedCollectionForThis === col && (
-                        <Check className="w-3.5 h-3.5 text-violet-400" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Create New Collection Form */}
-                <div className="flex gap-2 pt-2 border-t border-white/5">
-                  <input
-                    type="text"
-                    placeholder="New folder name..."
-                    value={newCollectionName}
-                    onChange={(e) => setNewCollectionName(e.target.value)}
-                    className="flex-1 bg-white/5 hover:bg-white/8 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-hidden focus:border-white/10 font-sans"
-                  />
-                  <button
-                    onClick={handleCreateNewCollection}
-                    className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white rounded-xl text-xs font-sans font-extrabold cursor-pointer transition-colors shrink-0"
-                  >
-                    Create
-                  </button>
-                </div>
-              </motion.div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-
-      {/* Nexora Share Sheet */}
-      <ShareSheet 
-        isOpen={showShareSheet} 
-        onClose={() => setShowShareSheet(false)} 
-        post={post}
-        onShare={(recipientId) => {
-          recordRecommendationEvent('share', { tags: post.tags, creatorId: post.userId, creatorUsername: post.username });
-        }}
-        onSave={() => {
-          setShowSaveModal(true);
-        }}
-      />
-
-      {/* Quick Actions Sheet (Triggered by 5s intentional long press or three-dot button) */}
-      <QuickActionsSheet 
-        isOpen={isQuickActionsOpen}
-        onClose={() => setIsQuickActionsOpen(false)}
-        onAction={handleQuickAction}
-        isOwnPost={isOwnPost}
-        isArchived={post.isArchived}
-        compact
-      />
-
-      {/* Floating Bottom custom simplified controls block */}
-      <div className="absolute top-4 right-4 flex items-center gap-2 z-10">
-        {/* Maximize / Fullscreen Button */}
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            handleOpenFullscreenWithSync();
-          }}
-          className="p-2 bg-black/60 hover:bg-black/85 border border-white/10 backdrop-blur-md rounded-full text-white transition-all cursor-pointer active:scale-90 shadow-md"
-          title="Expand Full Immersive Player Mode"
-        >
-          <Maximize2 className="w-3.5 h-3.5 text-violet-300" />
-        </button>
-      </div>
-
-      {/* Thin elegant progress bar indicator at the very bottom edge of the player */}
-      <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-white/10 z-10 pointer-events-none">
-        <div 
-          className="h-full bg-linear-to-r from-violet-600 via-pink-500 to-cyan-400 transition-all duration-100"
-          style={{ width: `${(currentTime / (duration || 1)) * 100}%` }}
-        />
-      </div>
-
-    </div>
-  );
-}
