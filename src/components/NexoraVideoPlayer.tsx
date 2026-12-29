@@ -109,8 +109,39 @@ export default function NexoraVideoPlayer({
   // genuinely visible. Feed-card impressions remain a separate surface.
   useEffect(() => {
     const target = containerRef.current;
-    if (!target || isActive === false || videoImpressionRecordedRef.current || typeof IntersectionObserver === 'undefined') return;
+    if (!target || isActive === false || videoImpressionRecordedRef.current) return;
     let timer: number | null = null;
+    if (typeof IntersectionObserver === 'undefined') {
+      const checkVisibility = () => {
+        const rect = target.getBoundingClientRect();
+        const visibleHeight = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+        const visibleEnough = document.visibilityState === 'visible' && rect.bottom > 0 && rect.top < window.innerHeight
+          && visibleHeight >= Math.min(rect.height, window.innerHeight) * 0.5;
+        if (visibleEnough && timer === null && !videoImpressionRecordedRef.current) {
+          timer = window.setTimeout(() => {
+            timer = null;
+            if (videoImpressionRecordedRef.current) return;
+            videoImpressionRecordedRef.current = true;
+            trackClientObservation({ eventType: 'content_impression', eventId: 'video_player_impression_' + post.id + '_' + Date.now(),
+              entityType: 'post', entityId: post.id,
+              properties: { surface: 'video_player', qualification: '50_percent_for_1_second' } });
+          }, 1000);
+        } else if (!visibleEnough && timer !== null) {
+          window.clearTimeout(timer);
+          timer = null;
+        }
+      };
+      checkVisibility();
+      window.addEventListener('scroll', checkVisibility, true);
+      window.addEventListener('resize', checkVisibility);
+      document.addEventListener('visibilitychange', checkVisibility);
+      return () => {
+        window.removeEventListener('scroll', checkVisibility, true);
+        window.removeEventListener('resize', checkVisibility);
+        document.removeEventListener('visibilitychange', checkVisibility);
+        if (timer !== null) window.clearTimeout(timer);
+      };
+    }
     const observer = new IntersectionObserver(entries => {
       const entry = entries.find(item => item.target === target);
       if (!entry) return;
@@ -395,34 +426,53 @@ export default function NexoraVideoPlayer({
   // Observer 1: Detect if video container is nearby (within 1 viewport height above/below)
   // Used for preloading / unloading (lazy loading far off-screen videos to free memory)
   useEffect(() => {
-    if (!containerRef.current) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          setIsNearby(entry.isIntersecting);
-        });
-      },
-      {
-        rootMargin: '100% 0px', // 100% viewport margin (current & next/prev preloading)
-        threshold: 0.0,
-      }
-    );
-
-    observer.observe(containerRef.current);
-    return () => {
-      observer.disconnect();
-    };
+    const target = containerRef.current;
+    if (!target) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      const checkNearby = () => {
+        const rect = target.getBoundingClientRect();
+        setIsNearby(rect.bottom > -window.innerHeight && rect.top < window.innerHeight * 2);
+      };
+      checkNearby();
+      window.addEventListener('scroll', checkNearby, true);
+      window.addEventListener('resize', checkNearby);
+      return () => {
+        window.removeEventListener('scroll', checkNearby, true);
+        window.removeEventListener('resize', checkNearby);
+      };
+    }
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => setIsNearby(entry.isIntersecting)),
+      { rootMargin: '100% 0px', threshold: 0.0 });
+    observer.observe(target);
+    return () => observer.disconnect();
   }, []);
 
   // Keep a strict viewport signal separate from the wider preload signal.
   useEffect(() => {
-    if (!containerRef.current) return;
+    const target = containerRef.current;
+    if (!target) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      const checkVisibility = () => {
+        const rect = target.getBoundingClientRect();
+        const visibleHeight = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+        setIsVisible(document.visibilityState === 'visible' && rect.bottom > 0 && rect.top < window.innerHeight
+          && visibleHeight >= Math.min(rect.height, window.innerHeight) * 0.45);
+      };
+      checkVisibility();
+      window.addEventListener('scroll', checkVisibility, true);
+      window.addEventListener('resize', checkVisibility);
+      document.addEventListener('visibilitychange', checkVisibility);
+      return () => {
+        window.removeEventListener('scroll', checkVisibility, true);
+        window.removeEventListener('resize', checkVisibility);
+        document.removeEventListener('visibilitychange', checkVisibility);
+      };
+    }
     const observer = new IntersectionObserver(
       ([entry]) => setIsVisible(entry.isIntersecting && entry.intersectionRatio >= 0.45),
       { threshold: [0, 0.45, 0.7] }
     );
-    observer.observe(containerRef.current);
+    observer.observe(target);
     return () => observer.disconnect();
   }, []);
 
@@ -440,6 +490,7 @@ export default function NexoraVideoPlayer({
       return;
     }
 
+    if (typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
