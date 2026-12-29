@@ -113,6 +113,11 @@ jobs:
           service_account: ${{ secrets.GCP_PRODUCTION_SERVICE_ACCOUNT }}
           project_id: nexora-prod-voiceharrison
 
+      - name: Set up gcloud for read-only production API checks
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: nexora-prod-voiceharrison
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -182,7 +187,29 @@ jobs:
           set -euo pipefail
           deploy_functions() {
             test "$NEXORA_PRODUCTION_PROJECT_ID" = "nexora-prod-voiceharrison"
-            echo "Deploying the explicit Firebase Functions allowlist to nexora-prod-voiceharrison"
+
+            # Firebase CLI may try to enable missing Google Cloud APIs automatically.
+            # NEXORA production must never enable APIs or alter billing as a side effect
+            # of a deployment. Only deploy Functions when every required API is already enabled.
+            local enabled_apis
+            if ! enabled_apis="$(gcloud services list --enabled --project="$NEXORA_PRODUCTION_PROJECT_ID" --format='value(config.name)' 2>/dev/null)"; then
+              echo "::notice::Skipping Firebase Functions deployment because required Google Cloud APIs could not be verified. No APIs were enabled and billing was not changed."
+              echo "deployed=false" >> "$GITHUB_OUTPUT"
+              echo "reason=api_preflight_unavailable" >> "$GITHUB_OUTPUT"
+              return 0
+            fi
+
+            for api in cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com storage.googleapis.com; do
+              if ! grep -Fxq "$api" <<< "$enabled_apis"; then
+                echo "::notice::Skipping Firebase Functions deployment because $api is not already enabled. This workflow will not enable APIs or change billing."
+                echo "deployed=false" >> "$GITHUB_OUTPUT"
+                echo "reason=missing_required_api" >> "$GITHUB_OUTPUT"
+                echo "missing_api=$api" >> "$GITHUB_OUTPUT"
+                return 0
+              fi
+            done
+
+            echo "All required Google Cloud APIs are already enabled; deploying the explicit Firebase Functions allowlist."
             npx --yes firebase-tools@15.33.0 use production
             echo "Active Firebase project selected through the production alias."
             npx --yes firebase-tools@15.33.0 deploy \
@@ -203,6 +230,7 @@ jobs:
           else
             echo "No Firebase Functions source or firebase.json changes detected; skipping unchanged Functions."
             echo "deployed=false" >> "$GITHUB_OUTPUT"
+            echo "reason=unchanged" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Verify deployed video and text view analytics callables
@@ -246,6 +274,10 @@ jobs:
           echo "- Firestore database: $FIRESTORE_DATABASE_ID" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.functions.outputs.deployed }}" = "true" ]; then
             echo "- Firebase Functions: deployed (Founding 300, GiftVerse, notifications, creator follows, comments, replies, reposts, early-community recognition and NEXORA LiveKit transport/session/moderation)" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${{ steps.functions.outputs.reason }}" = "missing_required_api" ]; then
+            echo "- Firebase Functions: not deployed; required API ${{ steps.functions.outputs.missing_api }} is not already enabled. No APIs or billing were changed." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${{ steps.functions.outputs.reason }}" = "api_preflight_unavailable" ]; then
+            echo "- Firebase Functions: not deployed; required API status could not be verified. No APIs or billing were changed." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "- Firebase Functions: unchanged; deployment correctly skipped" >> "$GITHUB_STEP_SUMMARY"
           fi
