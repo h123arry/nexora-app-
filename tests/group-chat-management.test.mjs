@@ -474,3 +474,11 @@ test('favorite chat filters and toggles sync through account-owned preferences',
   assert.match(rules, /'chatId', 'pinned', 'archived', 'muted', 'favorite', 'updatedAt'/);
   assert.match(rules, /request\.resource\.data\.favorite is bool/);
 });
+
+test('conversation search reports its loaded-history scope and can page older messages', async () => {
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  assert.match(inbox, /matches in loaded messages/);
+  assert.match(inbox, /onClick=\{\(\) => void loadOlderMessages\(\)\}/);
+  assert.match(inbox, /Search older/);
+  assert.match(inbox, /End of history/);
+});
