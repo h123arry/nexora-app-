@@ -813,6 +813,41 @@ const publicProfile = (uid) => ({
     await assertSucceeds(deleteDoc(doc(dbFor('alice'), 'chats', 'server-group-chat')));
   });
 
+  it('prevents direct and group read receipts from moving backwards', async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'chats', 'direct-receipt-chat'), {
+        id: 'direct-receipt-chat', participants: ['alice', 'bob'], isGroup: false
+      });
+      await setDoc(doc(db, 'chats', 'direct-receipt-chat', 'messages', 'direct-message'), {
+        id: 'direct-message', chatId: 'direct-receipt-chat', senderId: 'alice',
+        content: 'Hello', status: 'sent', timestamp: new Date().toISOString()
+      });
+      await setDoc(doc(db, 'chats', 'group-receipt-chat'), {
+        id: 'group-receipt-chat', participants: ['alice', 'bob'], isGroup: true,
+        ownerId: 'alice', admins: []
+      });
+      await setDoc(doc(db, 'chats', 'group-receipt-chat', 'messages', 'group-message'), {
+        id: 'group-message', chatId: 'group-receipt-chat', senderId: 'alice',
+        content: 'Hello group', status: 'sent', timestamp: new Date().toISOString(),
+        recipientReceipts: { bob: { status: 'delivered', updatedAt: Timestamp.now() } }
+      });
+    });
+
+    const directMessage = doc(dbFor('bob'), 'chats', 'direct-receipt-chat', 'messages', 'direct-message');
+    await assertSucceeds(updateDoc(directMessage, { status: 'read' }));
+    await assertFails(updateDoc(directMessage, { status: 'delivered' }));
+
+    const groupMessage = doc(dbFor('bob'), 'chats', 'group-receipt-chat', 'messages', 'group-message');
+    await assertSucceeds(updateDoc(groupMessage, {
+      'recipientReceipts.bob.status': 'read',
+      'recipientReceipts.bob.updatedAt': serverTimestamp()
+    }));
+    await assertFails(updateDoc(groupMessage, {
+      'recipientReceipts.bob.status': 'delivered',
+      'recipientReceipts.bob.updatedAt': serverTimestamp()
+    }));
+  });
+
   it('allows creators to list only their own uploaded media assets', async () => {
     await seed(async (db) => {
       await setDoc(doc(db, 'mediaAssets', 'alice-media'), {
