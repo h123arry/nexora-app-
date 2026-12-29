@@ -3367,3 +3367,20 @@ body {
   background: #C7CDD6 !important;
   box-shadow: none !important;
 }
+
+
+/* Chat messages use Nexora's message-selection interaction, not browser text selection.
+   Composer fields remain untouched so normal keyboard editing and copy/paste work. */
+.nx-message-item {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.nx-message-item img,
+.nx-message-item video,
+.nx-message-item svg {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
