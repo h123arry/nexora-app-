@@ -80,7 +80,7 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
   const [pollOptionInputs, setPollOptionInputs] = useState(['', '']);
   const [isCreatingPoll, setIsCreatingPoll] = useState(false);
   const [votingPollId, setVotingPollId] = useState<string | null>(null);
-  const [chatMessages, setChatMessages] = useState<Array<{ sender: string; avatar: string; text: string; time: string }>>([]);
+  const [chatMessages, setChatMessages] = useState<Array<{ id: string; senderId: string; sender: string; avatar: string; text: string; time: string }>>([]);
   const [chatError, setChatError] = useState<string | null>(null);
   const [isSendingMessage, setIsSendingMessage] = useState(false);
 
@@ -95,6 +95,8 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
       selectedCircle.id,
       currentUser.id,
       messages => setChatMessages(messages.map(message => ({
+        id: message.id,
+        senderId: message.senderId,
         sender: message.senderId === currentUser.id ? currentUser.name : (circlePeople.find(person => person.userId === message.senderId)?.name || 'Circle member'),
         avatar: message.senderId === currentUser.id ? currentUser.avatar : (circlePeople.find(person => person.userId === message.senderId)?.avatar || '/nexora-mark.png'),
         text: message.content,
@@ -608,8 +610,8 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
                         <p className="text-center text-[10px] text-white/35">Circle messages are visible to members. They are not end-to-end encrypted.</p>
                         {chatError && <p role="alert" className="rounded-xl bg-rose-950/30 p-3 text-xs text-rose-200">{chatError}</p>}
                         {chatMessages.length === 0 && !chatError && <p className="py-12 text-center text-xs text-violet-200/55">No messages yet. Say hello and start the conversation.</p>}
-                        {chatMessages.map((msg, i) => (
-                          <div key={i} className="flex items-start gap-2.5">
+                        {chatMessages.map(msg => (
+                          <div key={msg.id} className="flex items-start gap-2.5">
                             <img src={safeCircleAvatar(msg.avatar)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                             <div className="max-w-[85%] rounded-2xl rounded-tl-md border border-white/10 bg-white/[0.045] px-3 py-2.5">
                               <div className="mb-1 flex items-center gap-2"><span className="text-[11px] font-semibold text-violet-200">{msg.sender}</span><span className="text-[9px] text-white/35">{msg.time}</span></div>

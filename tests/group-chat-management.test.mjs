@@ -131,10 +131,12 @@ test('conversation mute preferences sync across devices and suppress matching pu
   const preferences = await readFile(new URL('../src/services/firebase/inboxPreferencesService.ts', import.meta.url), 'utf8');
   assert.match(preferences, /muted: boolean/);
   assert.match(preferences, /muted: item\.data\(\)\.muted === true/);
-  assert.match(preferences, /item\.pinned \|\| item\.archived \|\| item\.muted/);
+  assert.match(preferences, /item\.pinned \|\| item\.archived \|\| item\.muted \|\| item\.favorite/);
   assert.match(preferences, /muted: typeof patch\.muted === 'boolean'/);
+  assert.match(preferences, /favorite: typeof patch\.favorite === 'boolean'/);
+  assert.match(preferences, /favorite: item\.data\(\)\.favorite === true/);
   const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
-  assert.match(rules, /'chatId', 'pinned', 'archived', 'muted', 'updatedAt'/);
+  assert.match(rules, /'chatId', 'pinned', 'archived', 'muted', 'favorite', 'updatedAt'/);
   assert.match(rules, /request\.resource\.data\.muted is bool/);
   const push = await readFile(new URL('../functions/src/pushDelivery.ts', import.meta.url), 'utf8');
   assert.match(push, /collection\('inboxPreferences'\)\.doc\(targetId\)/);
@@ -450,4 +452,91 @@ test('group details follows the phone back gesture and closes nested panels befo
   assert.match(navigation, /window\.history\.pushState/);
   assert.match(modal, /aria-label="Back to group details"/);
   assert.doesNotMatch(modal.slice(modal.indexOf('<header'), modal.indexOf('</header>')), /aria-label="Close group details"/);
+});
+
+test('inbox exposes an unread filter across direct and group conversations', async () => {
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  assert.match(inbox, /'archived' \| 'unread'/);
+  assert.match(inbox, /id: 'unread', label: 'Unread', count: tabCounts\.unread/);
+  assert.match(inbox, /chat\.unreadCount <= 0 \|\| chat\.requestStatus === 'pending'/);
+  assert.match(inbox, /unread: chats\.filter\(chat => !archivedChats\.includes\(chat\.id\) && chat\.requestStatus !== 'pending' && chat\.unreadCount > 0\)\.length/);
+});
+
+test('favorite chat filters and toggles sync through account-owned preferences', async () => {
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  const preferences = await readFile(new URL('../src/services/firebase/inboxPreferencesService.ts', import.meta.url), 'utf8');
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(inbox, /id: 'favorites', label: 'Favorites', count: tabCounts\.favorites/);
+  assert.match(inbox, /setInboxChatPreference\(currentUser\.id, activeChat\.id, \{ favorite \}\)/);
+  assert.match(inbox, /favoriteChats\.includes\(chat\.id\)/);
+  assert.match(preferences, /favorite: item\.data\(\)\.favorite === true/);
+  assert.ok(preferences.includes("Pick<InboxChatPreference, 'pinned' | 'archived' | 'muted' | 'favorite'>"));
+  assert.match(rules, /'chatId', 'pinned', 'archived', 'muted', 'favorite', 'updatedAt'/);
+  assert.match(rules, /request\.resource\.data\.favorite is bool/);
+});
+
+test('conversation search reports its loaded-history scope and can page older messages', async () => {
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  assert.match(inbox, /title="Matches in loaded history"/);
+  assert.match(inbox, /onClick=\{\(\) => void loadOlderMessages\(\)\}/);
+  assert.match(inbox, /Search older/);
+  assert.match(inbox, /hasOlderMessages\[activeChatId \|\| ''\] \? 'Older' : 'End'/);
+});
+
+
+test('group shared media uses bounded cursor pagination and cleans up private previews', async () => {
+  const modal = await readFile(new URL('../src/components/GroupChatDetailsModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /orderBy\('timestamp', 'desc'\), limit\(50\)/);
+  assert.match(modal, /startAfter\(mediaCursor\), limit\(50\)/);
+  assert.match(modal, /Load older shared media/);
+  assert.match(modal, /URL\.revokeObjectURL\(url\)/);
+  assert.match(modal, /setSharedLinks\(previous => \[\.\.\.previous/);
+  assert.match(modal, /item\.customMediaType === 'voice'/);
+  assert.match(modal, /Filter shared group media/);
+  assert.match(modal, /aria-pressed=\{mediaFilter === filter\.id\}/);
+});
+
+test('voice notes support speed controls and only one voice note plays at a time', async () => {
+  const bubble = await readFile(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
+  assert.match(bubble, /setVoicePlaybackRate/);
+  assert.match(bubble, /voicePlaybackRate === 1 \? 1\.5 : voicePlaybackRate === 1\.5 \? 2 : 1/);
+  assert.match(bubble, /nexora-voice-playback-start/);
+  assert.match(bubble, /audio\.playbackRate = voicePlaybackRate/);
+});
+
+
+test('direct chat search supports next and previous result navigation', async () => {
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  const bubble = await readFile(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
+  assert.match(inbox, /jumpToMessageSearchMatch/);
+  assert.match(inbox, /Previous search result/);
+  assert.match(inbox, /Next search result/);
+  assert.match(inbox, /event\.shiftKey \? -1 : 1/);
+  assert.match(inbox, /scrollIntoView\(\{ behavior: 'smooth', block: 'center' \}\)/);
+  assert.match(inbox, /isSearchMatchActive=/);
+  assert.match(bubble, /ring-amber-300\/70/);
+});
+
+
+test('message selection uses the existing action menu and tap-to-select mode without browser text selection', async () => {
+  const bubble = await readFile(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
+  const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  const styles = await readFile(new URL('../src/index.css', import.meta.url), 'utf8');
+
+  // Keep the established long-press popup and its Select action; do not add a parallel menu.
+  assert.match(bubble, /onContextMenu=\{\(e\) => \{/);
+  assert.match(bubble, /aria-label="Message actions"/);
+  assert.match(bubble, /<span className="text-\[10px\]">Select<\/span>/);
+  assert.match(bubble, /onSelectMessage\?\.\(message\)/);
+
+  // Once selection begins, tapping additional message bubbles toggles whole messages.
+  assert.match(inbox, /isSelectionMode=\{selectedMessageIds\.length > 0\}/);
+  assert.match(inbox, /isSelected=\{selectedMessageIds\.includes\(msg\.id\)\}/);
+  assert.match(bubble, /if \(!isSelectionMode\) return;/);
+  assert.match(bubble, /onSelectMessage\?\.\(message\)/);
+  assert.match(inbox, /Selected messages copied\./);
+
+  // Selection suppression is scoped to message surfaces, not composer inputs.
+  assert.match(styles, /\.nx-message-item\s*\{[^}]*user-select:\s*none;[^}]*-webkit-touch-callout:\s*none;/s);
+  assert.doesNotMatch(styles, /(?:^|\n)\*\s*\{[^}]*user-select:\s*none/s);
 });

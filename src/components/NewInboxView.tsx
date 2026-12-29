@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Search, Plus, Users, Check, CheckCheck, Send, MessageSquare, 
-  ArrowLeft, ShieldCheck, User as UserIcon, X, Sparkles,
+  ArrowLeft, ChevronUp, ChevronDown, ShieldCheck, User as UserIcon, X, Sparkles,
   Paperclip, Image as ImageIcon, Video, Mic, Smile, MoreVertical,
-  Phone, Archive, Pin, Trash2, Globe, Quote, Eye, EyeOff, Volume2, Pause, Play, Download, Bell, BellOff
+  Phone, Archive, Pin, Trash2, Quote, Eye, EyeOff, Volume2, Pause, Play, Download, Bell, BellOff, Star
 } from 'lucide-react';
 import { User, Chat, ExtendedMessage } from '../types';
 import { db } from '../lib/firebase';
@@ -18,6 +18,7 @@ import GroupChatDetailsModal from './GroupChatDetailsModal';
 import { getTranslations } from '../utils/translations';
 import { uploadPrivateChatMediaFile, resolvePrivateChatMedia } from '../services/firebase/storageService';
 import { aggregateMessageReactions, isSupportedOutgoingMediaType, serializeOutgoingMessage, toggleMessageReaction } from '../utils/messageSerialization';
+import { shouldAdvanceMessageReceipt } from '../utils/messageReceipts';
 import { normalizeChatAttachmentContentType, voiceRecordingExtension } from '../utils/chatMediaPolicy';
 import { apiRequestUrl } from '../lib/apiBaseUrl';
 import { 
@@ -107,10 +108,11 @@ export default function NewInboxView({
     window.addEventListener('nexora-open-chat', handlePushOpenChat as EventListener);
     return () => window.removeEventListener('nexora-open-chat', handlePushOpenChat as EventListener);
   }, []);
-  const [inboxTab, setInboxTab] = useState<'chats' | 'groups' | 'circles' | 'requests' | 'archived'>('chats');
+  const [inboxTab, setInboxTab] = useState<'chats' | 'groups' | 'circles' | 'requests' | 'archived' | 'unread' | 'favorites'>('chats');
   const [searchQuery, setSearchQuery] = useState('');
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageSearchQuery, setMessageSearchQuery] = useState('');
+  const [activeSearchMatchIndex, setActiveSearchMatchIndex] = useState(0);
   const [newMessageText, setNewMessageText] = useState('');
   const [showNewMessageModal, setShowNewMessageModal] = useState(false);
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
@@ -165,6 +167,7 @@ export default function NewInboxView({
   const [pinnedChats, setPinnedChats] = useState<string[]>(() => readChatIdList(currentUser.id, 'pinned_chats'));
   const [archivedChats, setArchivedChats] = useState<string[]>(() => readChatIdList(currentUser.id, 'archived_chats'));
   const [mutedChats, setMutedChats] = useState<string[]>([]);
+  const [favoriteChats, setFavoriteChats] = useState<string[]>([]);
   const [messageRequests, setMessageRequests] = useState<Chat[]>([]);
   const [resolvingRequestId, setResolvingRequestId] = useState<string | null>(null);
   const [partnerTyping, setPartnerTyping] = useState(false);
@@ -213,6 +216,7 @@ export default function NewInboxView({
       setPinnedChats(preferences.filter(item => item.pinned).map(item => item.chatId).slice(0, 500));
       setArchivedChats(preferences.filter(item => item.archived).map(item => item.chatId).slice(0, 500));
       setMutedChats(preferences.filter(item => item.muted).map(item => item.chatId).slice(0, 500));
+      setFavoriteChats(preferences.filter(item => item.favorite).map(item => item.chatId).slice(0, 500));
     }, error => console.warn('[NEXORA inbox] Chat settings could not be loaded:', error));
   }, [currentUser.id]);
 
@@ -283,12 +287,19 @@ export default function NewInboxView({
           ? message.recipientReceipts?.[currentUser.id]?.status !== 'read'
           : message.status !== 'read'))
         .map(async message => {
-          const isGroupMessage = Boolean(activeChat?.isGroup);
-          const currentReceipt = isGroupMessage ? message.recipientReceipts?.[currentUser.id]?.status : message.status;
-          if (currentReceipt !== 'delivered') await updateMessageReadReceipt(activeChatId, message.id, 'delivered', isGroupMessage);
-          await updateMessageReadReceipt(activeChatId, message.id, 'read', isGroupMessage);
-        }))
-        .catch(() => console.warn('[Inbox] Could not update the read status.'));
+          try {
+            const isGroupMessage = Boolean(activeChat?.isGroup);
+            const currentReceipt = isGroupMessage ? message.recipientReceipts?.[currentUser.id]?.status : message.status;
+            if (shouldAdvanceMessageReceipt(currentReceipt, 'delivered')) {
+              await updateMessageReadReceipt(activeChatId, message.id, 'delivered', isGroupMessage);
+            }
+            if (shouldAdvanceMessageReceipt(currentReceipt, 'read')) {
+              await updateMessageReadReceipt(activeChatId, message.id, 'read', isGroupMessage);
+            }
+          } catch {
+            // Another device may have already advanced this receipt; keep processing the rest.
+          }
+        }));
       void markChatRead(activeChatId);
     }, () => {
       console.warn('[Inbox] Could not load this message.');
@@ -322,6 +333,22 @@ export default function NewInboxView({
     }));
   };
   const activeMessages = activeChatId ? (localMessages[activeChatId] || []) : [];
+  const normalizedMessageSearch = messageSearchQuery.trim().toLocaleLowerCase();
+  const searchMatches = normalizedMessageSearch
+    ? activeMessages.filter(message => String(message.content || '').toLocaleLowerCase().includes(normalizedMessageSearch))
+    : [];
+  const searchMatchCount = searchMatches.length;
+  useEffect(() => { setActiveSearchMatchIndex(0); }, [normalizedMessageSearch, activeChatId, searchMatchCount]);
+  const jumpToMessageSearchMatch = (requestedIndex: number) => {
+    if (!searchMatches.length) return;
+    const index = ((requestedIndex % searchMatches.length) + searchMatches.length) % searchMatches.length;
+    setActiveSearchMatchIndex(index);
+    const messageId = searchMatches[index].id;
+    const target = messagesScrollRef.current
+      ? Array.from(messagesScrollRef.current.querySelectorAll<HTMLElement>('[data-message-id]')).find(element => element.dataset.messageId === messageId)
+      : undefined;
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
   const isOutgoingPendingRequest = Boolean(activeChat?.requestStatus === 'pending' && activeChat.requesterId === currentUser.id);
   const hasSentRequestIntroduction = Boolean(isOutgoingPendingRequest && activeChat?.requestMessageId && activeMessages.some(message => message.id === activeChat.requestMessageId));
 
@@ -332,7 +359,9 @@ export default function NewInboxView({
     return source.filter(chat => {
       const isArchived = archivedChats.includes(chat.id);
       if (inboxTab === 'archived' && !isArchived) return false;
-      if ((inboxTab === 'chats' || inboxTab === 'groups') && isArchived) return false;
+      if ((inboxTab === 'chats' || inboxTab === 'groups' || inboxTab === 'unread' || inboxTab === 'favorites') && isArchived) return false;
+      if (inboxTab === 'unread' && (chat.unreadCount <= 0 || chat.requestStatus === 'pending')) return false;
+      if (inboxTab === 'favorites' && (!favoriteChats.includes(chat.id) || chat.requestStatus === 'pending')) return false;
       if (inboxTab === 'chats' && (chat.isGroup || chat.requestStatus === 'pending')) return false;
       if (inboxTab === 'groups' && !chat.isGroup) return false;
       if (inboxTab === 'requests' && chat.requestStatus !== 'pending') return false;
@@ -354,14 +383,16 @@ export default function NewInboxView({
       const bTime = b.lastTimestamp ? new Date(b.lastTimestamp).getTime() : 0;
       return bTime - aTime;
     });
-  }, [chats, searchQuery, inboxTab, archivedChats, pinnedChats, messageRequests]);
+  }, [chats, searchQuery, inboxTab, archivedChats, pinnedChats, favoriteChats, messageRequests]);
 
   const tabCounts = useMemo(() => ({
     chats: chats.filter(chat => !chat.isGroup && !archivedChats.includes(chat.id)).length,
     groups: chats.filter(chat => Boolean(chat.isGroup) && !archivedChats.includes(chat.id)).length,
     requests: messageRequests.length,
     archived: chats.filter(chat => archivedChats.includes(chat.id)).length,
-  }), [chats, archivedChats, messageRequests]);
+    unread: chats.filter(chat => !archivedChats.includes(chat.id) && chat.requestStatus !== 'pending' && chat.unreadCount > 0).length,
+    favorites: chats.filter(chat => !archivedChats.includes(chat.id) && chat.requestStatus !== 'pending' && favoriteChats.includes(chat.id)).length,
+  }), [chats, archivedChats, favoriteChats, messageRequests]);
 
   const availableUsers = useMemo(() => {
     const q = userSearchQuery.toLowerCase();
@@ -929,6 +960,8 @@ export default function NewInboxView({
             {([
               { id: 'chats', label: copy.inboxChats, count: tabCounts.chats },
               { id: 'groups', label: 'Groups', count: tabCounts.groups },
+              { id: 'unread', label: 'Unread', count: tabCounts.unread },
+              { id: 'favorites', label: 'Favorites', count: tabCounts.favorites },
               { id: 'circles', label: 'Circles' },
               { id: 'requests', label: copy.inboxRequests, count: tabCounts.requests },
               { id: 'archived', label: copy.inboxArchived, count: tabCounts.archived },
@@ -1098,8 +1131,9 @@ export default function NewInboxView({
               </div>
 
               <div className="flex min-w-0 items-center justify-between gap-2">
-              {/* Conversation organisation controls; saved per account on this device. */}
+              {/* Conversation organisation controls; saved per account and synced across devices. */}
               <div className="flex shrink-0 items-center gap-1">
+                <button type="button" aria-pressed={favoriteChats.includes(activeChat.id)} onClick={() => { const favorite = !favoriteChats.includes(activeChat.id); setFavoriteChats(previous => favorite ? [activeChat.id, ...previous].slice(0, 500) : previous.filter(id => id !== activeChat.id)); void setInboxChatPreference(currentUser.id, activeChat.id, { favorite }).catch(error => console.warn('[NEXORA inbox] Could not sync favorite:', error)); }} className={`p-2 rounded-xl border border-white/10 bg-white/5 ${favoriteChats.includes(activeChat.id) ? 'text-amber-300' : 'text-zinc-300'} hover:text-amber-200`} aria-label={favoriteChats.includes(activeChat.id) ? 'Remove from favorites' : 'Add to favorites'} title={favoriteChats.includes(activeChat.id) ? 'Remove from favorites' : 'Add to favorites'}><Star className="w-4 h-4" fill={favoriteChats.includes(activeChat.id) ? 'currentColor' : 'none'} /></button>
                 <button type="button" aria-pressed={pinnedChats.includes(activeChat.id)} onClick={() => { const pinned = !pinnedChats.includes(activeChat.id); setPinnedChats(previous => pinned ? [activeChat.id, ...previous].slice(0, 500) : previous.filter(id => id !== activeChat.id)); void setInboxChatPreference(currentUser.id, activeChat.id, { pinned }).catch(error => console.warn('[NEXORA inbox] Could not sync pin:', error)); }} className="p-2 rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:text-violet-200" aria-label={pinnedChats.includes(activeChat.id) ? 'Unpin conversation' : 'Pin conversation'} title={pinnedChats.includes(activeChat.id) ? 'Unpin conversation' : 'Pin conversation'}><Pin className="w-4 h-4" /></button>
                 <button type="button" aria-pressed={mutedChats.includes(activeChat.id)} onClick={() => { const muted = !mutedChats.includes(activeChat.id); setMutedChats(previous => muted ? [activeChat.id, ...previous].slice(0, 500) : previous.filter(id => id !== activeChat.id)); void setInboxChatPreference(currentUser.id, activeChat.id, { muted }).catch(error => console.warn('[NEXORA inbox] Could not sync mute:', error)); }} className="p-2 rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:text-violet-200" aria-label={mutedChats.includes(activeChat.id) ? 'Unmute conversation notifications' : 'Mute conversation notifications'} title={mutedChats.includes(activeChat.id) ? 'Unmute notifications' : 'Mute notifications'}>{mutedChats.includes(activeChat.id) ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}</button>
                 <button type="button" aria-pressed={archivedChats.includes(activeChat.id)} onClick={() => { const isArchived = archivedChats.includes(activeChat.id); setArchivedChats(previous => isArchived ? previous.filter(id => id !== activeChat.id) : [...previous, activeChat.id].slice(-500)); void setInboxChatPreference(currentUser.id, activeChat.id, { archived: !isArchived }).catch(error => console.warn('[NEXORA inbox] Could not sync archive:', error)); if (!isArchived) setActiveChatId(null); }} className="p-2 rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:text-violet-200" aria-label={archivedChats.includes(activeChat.id) ? 'Restore conversation' : 'Archive conversation'} title={archivedChats.includes(activeChat.id) ? 'Restore conversation' : 'Archive conversation'}><Archive className="w-4 h-4" /></button>
@@ -1158,12 +1192,18 @@ export default function NewInboxView({
                   autoFocus
                   value={messageSearchQuery}
                   onChange={event => setMessageSearchQuery(event.target.value)}
-                  onKeyDown={event => { if (event.key === 'Escape') { setShowMessageSearch(false); setMessageSearchQuery(''); } }}
+                  onKeyDown={event => { if (event.key === 'Escape') { setShowMessageSearch(false); setMessageSearchQuery(''); } else if (event.key === 'Enter') { event.preventDefault(); jumpToMessageSearchMatch(activeSearchMatchIndex + (event.shiftKey ? -1 : 1)); } }}
                   placeholder="Search messages in this chat..."
                   aria-label="Search messages in this chat"
                   className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-zinc-500"
                 />
-                {messageSearchQuery && <span className="text-[10px] text-violet-300">Highlighting matches</span>}
+                {messageSearchQuery.trim() && <>
+                  <span title="Matches in loaded history" className="shrink-0 text-[10px] text-violet-300">{searchMatchCount} matches</span>
+                  {searchMatchCount > 0 && <span className="shrink-0 text-[10px] tabular-nums text-zinc-400">{activeSearchMatchIndex + 1}/{searchMatchCount}</span>}
+                  <button type="button" onClick={() => jumpToMessageSearchMatch(activeSearchMatchIndex - 1)} disabled={!searchMatchCount} aria-label="Previous search result" className="shrink-0 rounded-lg border border-white/10 p-1.5 text-zinc-200 disabled:opacity-30"><ChevronUp className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => jumpToMessageSearchMatch(activeSearchMatchIndex + 1)} disabled={!searchMatchCount} aria-label="Next search result" className="shrink-0 rounded-lg border border-white/10 p-1.5 text-zinc-200 disabled:opacity-30"><ChevronDown className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => void loadOlderMessages()} disabled={!activeChatId || !hasOlderMessages[activeChatId] || isLoadingOlderMessages} title="Search older messages" className="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[10px] font-semibold text-zinc-200 disabled:opacity-40">{isLoadingOlderMessages ? 'Loading…' : hasOlderMessages[activeChatId || ''] ? 'Older' : 'End'}</button>
+                </>}
                 <button type="button" onClick={() => { setShowMessageSearch(false); setMessageSearchQuery(''); }} aria-label="Close message search" className="rounded-lg p-1 text-zinc-400 hover:bg-white/10"><X className="h-4 w-4" /></button>
               </div>
             )}
@@ -1245,19 +1285,17 @@ export default function NewInboxView({
                       onDelete={handleDeleteMessage}
                       onEdit={handleEditMessage}
                       onPin={handlePinMessage}
-                      onTranslate={() => {}}
                       searchQuery={messageSearchQuery}
                       onToggleContextMenu={(messageId) => setActiveContextMessageId(messageId)}
                       activeContextMessageId={activeContextMessageId}
-                      onTogglePlayVoice={() => {}}
                       onResolveVoiceMedia={resolvePrivateChatMedia}
                       onLongPress={(messageId) => setActiveContextMessageId(messageId)}
-                      playingVoiceId={null}
-                      voiceProgress={0}
-                      voicePlaybackSpeed={1}
                       currentUserId={currentUser.id}
                       isPinned={Boolean((msg as ExtendedMessage & { isPinned?: boolean }).isPinned)}
+                      isSearchMatchActive={Boolean(normalizedMessageSearch && searchMatches[activeSearchMatchIndex]?.id === msg.id)}
                       onStar={handleStarMessage}
+                      isSelectionMode={selectedMessageIds.length > 0}
+                      isSelected={selectedMessageIds.includes(msg.id)}
                       onSelectMessage={(message) => setSelectedMessageIds(previous => previous.includes(message.id) ? previous.filter(id => id !== message.id) : [...previous, message.id].slice(-100))}
                       groupReadCount={activeChat?.isGroup ? Object.values(msg.recipientReceipts || {}).filter(receipt => receipt.status === 'read').length : 0}
                       groupDeliveredCount={activeChat?.isGroup ? Object.values(msg.recipientReceipts || {}).filter(receipt => receipt.status === 'delivered' || receipt.status === 'read').length : 0}
@@ -1275,7 +1313,7 @@ export default function NewInboxView({
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => {
                     const selected = activeMessages.filter(message => selectedMessageIds.includes(message.id));
-                    void navigator.clipboard.writeText(selected.map(message => message.content).filter(Boolean).join('\n')).then(() => {
+                    void navigator.clipboard.writeText(selected.map(message => message.customMediaData?.emoji || message.content || message.fileName || '').filter(Boolean).join('\n')).then(() => {
                       window.dispatchEvent(new CustomEvent('toast', { detail: 'Selected messages copied.' }));
                     }).catch(() => window.dispatchEvent(new CustomEvent('toast', { detail: 'Could not copy selected messages.' })));
                   }} className="rounded-lg px-3 py-2 text-xs text-violet-200 hover:bg-white/5">Copy</button>

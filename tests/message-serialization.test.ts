@@ -130,7 +130,7 @@ describe('NEXORA message interaction experience', () => {
     assert.match(bubble, /longPressTriggeredRef/);
     assert.match(bubble, /onTouchStart=/);
     assert.match(bubble, /onTouchEnd=/);
-    assert.match(bubble, /onDoubleClick=\{\(event\) => \{ event\.preventDefault\(\); setShowReactionPicker\(true\); \}\}/);
+    assert.match(bubble, /onDoubleClick=\{\(event\) => \{ event\.preventDefault\(\); if \(!isSelectionMode\) setShowReactionPicker\(true\); \}\}/);
     assert.match(bubble, /Choose a message reaction/);
     assert.match(bubble, /nexora-message-escape/);
     assert.match(inbox, /onToggleContextMenu=\{\(messageId\) => setActiveContextMessageId\(messageId\)\}/);

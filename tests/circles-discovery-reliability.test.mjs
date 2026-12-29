@@ -23,3 +23,11 @@ test('Circle filters use the restrained NEXORA purple active state', async () =>
   assert.doesNotMatch(source, /border-pink-500 text-pink-400/);
   assert.match(source, /border-violet-400 text-white/);
 });
+
+
+test('Circle chat preserves Firestore message IDs as stable list keys', async () => {
+  const source = await readFile(new URL('../src/components/CirclesView.tsx', import.meta.url), 'utf8');
+  assert.match(source, /id: message\.id/);
+  assert.match(source, /chatMessages\.map\(msg =>/);
+  assert.match(source, /<div key=\{msg\.id\}/);
+});

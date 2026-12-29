@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Play, Pause, Check, CheckCheck, Pin, Trash2, Edit, Globe, Quote, MapPin, FileText, Download, Loader2, Copy, Info, Star, CheckSquare, X } from 'lucide-react';
+import { Play, Pause, Check, CheckCheck, Pin, Trash2, Edit, Quote, MapPin, FileText, Download, Loader2, Copy, Info, Star, CheckSquare, X } from 'lucide-react';
 import { ExtendedMessage } from '../types';
 import RelativeTime from './RelativeTime';
 
@@ -22,28 +22,24 @@ interface MessageBubbleProps {
   onDelete: (msgId: string, forEveryone: boolean) => void;
   onEdit: (msg: ExtendedMessage) => void;
   onPin: (msg: ExtendedMessage) => void;
-  onTranslate: (msgId: string) => void;
   searchQuery: string;
   onToggleContextMenu: (msgId: string | null) => void;
   activeContextMessageId: string | null;
-  onTogglePlayVoice: (msgId: string) => void;
   onResolveVoiceMedia: (storagePath: string) => Promise<string>;
   onLongPress: (msgId: string, e: React.MouseEvent) => void;
   
   // Voice note extension
-  playingVoiceId: string | null;
-  voiceProgress: number;
-  voicePlaybackSpeed: 1 | 1.25 | 1.5 | 2;
-  onChangeSpeed?: (speed: 1 | 1.25 | 1.5 | 2) => void;
-  onSeekVoice?: (msgId: string, progress: number) => void;
   currentUserId: string;
   onShowReactionDetails?: (msgId: string) => void;
   isPinned: boolean;
+  isSearchMatchActive?: boolean;
   groupReadCount?: number;
   groupDeliveredCount?: number;
   groupRecipientCount?: number;
   onStar?: (msg: ExtendedMessage) => void;
   onSelectMessage?: (msg: ExtendedMessage) => void;
+  isSelectionMode?: boolean;
+  isSelected?: boolean;
   onJumpToReply?: (messageId: string) => void;
 }
 
@@ -62,26 +58,22 @@ export default function MessageBubble({
   onDelete,
   onEdit,
   onPin,
-  onTranslate,
   searchQuery,
   onToggleContextMenu,
   activeContextMessageId,
-  onTogglePlayVoice,
   onResolveVoiceMedia,
   onLongPress,
-  playingVoiceId,
-  voiceProgress,
-  voicePlaybackSpeed,
-  onChangeSpeed,
-  onSeekVoice,
   currentUserId,
   onShowReactionDetails,
   isPinned,
+  isSearchMatchActive = false,
   groupReadCount = 0,
   groupDeliveredCount = 0,
   groupRecipientCount = 0,
   onStar,
   onSelectMessage,
+  isSelectionMode = false,
+  isSelected = false,
   onJumpToReply,
 }: MessageBubbleProps) {
   const [privateVoiceUrl, setPrivateVoiceUrl] = useState('');
@@ -91,6 +83,7 @@ export default function MessageBubble({
   const [voicePlaying, setVoicePlaying] = useState(false);
   const [voiceCurrentTime, setVoiceCurrentTime] = useState(0);
   const [voiceTotalDuration, setVoiceTotalDuration] = useState(0);
+  const [voicePlaybackRate, setVoicePlaybackRate] = useState<1 | 1.5 | 2>(1);
   const [privateMediaUrl, setPrivateMediaUrl] = useState('');
   const [loadingPrivateMedia, setLoadingPrivateMedia] = useState(false);
   const [privateMediaError, setPrivateMediaError] = useState('');
@@ -211,11 +204,31 @@ export default function MessageBubble({
     const safe = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
     return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
   };
+  const cycleVoicePlaybackRate = () => {
+    const nextRate: 1 | 1.5 | 2 = voicePlaybackRate === 1 ? 1.5 : voicePlaybackRate === 1.5 ? 2 : 1;
+    setVoicePlaybackRate(nextRate);
+    if (voiceAudioRef.current) voiceAudioRef.current.playbackRate = nextRate;
+  };
+  useEffect(() => {
+    const handleOtherVoicePlayback = (event: Event) => {
+      const playingMessageId = (event as CustomEvent<{ messageId?: string }>).detail?.messageId;
+      if (playingMessageId !== message.id && voiceAudioRef.current && !voiceAudioRef.current.paused) {
+        voiceAudioRef.current.pause();
+      }
+    };
+    window.addEventListener('nexora-voice-playback-start', handleOtherVoicePlayback);
+    return () => window.removeEventListener('nexora-voice-playback-start', handleOtherVoicePlayback);
+  }, [message.id]);
   const toggleVoicePlayback = async () => {
     const audio = voiceAudioRef.current;
     if (!audio) return;
     try {
-      if (audio.paused) { await audio.play(); setVoicePlaying(true); }
+      if (audio.paused) {
+        window.dispatchEvent(new CustomEvent('nexora-voice-playback-start', { detail: { messageId: message.id } }));
+        audio.playbackRate = voicePlaybackRate;
+        await audio.play();
+        setVoicePlaying(true);
+      }
       else { audio.pause(); setVoicePlaying(false); }
     } catch { setPrivateVoiceError('This voice note could not be played on this device.'); }
   };
@@ -232,7 +245,15 @@ export default function MessageBubble({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
       data-message-id={message.id}
-      className={`flex ${isMe ? 'justify-end' : 'justify-start'} ${isGrouped ? 'mt-0.25' : 'mt-2'} relative group/bubble`}
+      data-selection-mode={isSelectionMode ? 'true' : undefined}
+      data-selected={isSelected ? 'true' : undefined}
+      onClick={(event) => {
+        if (!isSelectionMode) return;
+        const target = event.target as HTMLElement;
+        if (target.closest('button, a, input, textarea, audio, video, [role="menu"], [contenteditable="true"]')) return;
+        onSelectMessage?.(message);
+      }}
+      className={`nx-message-item flex ${isMe ? 'justify-end' : 'justify-start'} ${isGrouped ? 'mt-0.25' : 'mt-2'} relative group/bubble ${isSelected ? 'rounded-xl bg-violet-400/10 ring-2 ring-violet-300/70 ring-offset-2 ring-offset-[#090714]' : ''} ${isSearchMatchActive ? 'rounded-xl ring-2 ring-amber-300/70 ring-offset-2 ring-offset-black' : ''}`}
       drag="x"
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.12}
@@ -241,6 +262,7 @@ export default function MessageBubble({
         if ((!isMe && info.offset.x > threshold) || (isMe && info.offset.x < -threshold)) onReply(message);
       }}
       onTouchStart={() => {
+        if (isSelectionMode) { clearLongPress(); return; }
         clearLongPress();
         longPressTriggeredRef.current = false;
         longPressTimer.current = setTimeout(() => {
@@ -251,6 +273,7 @@ export default function MessageBubble({
       }}
       onTouchEnd={() => {
         clearLongPress();
+        if (isSelectionMode) { longPressTriggeredRef.current = false; lastTapAtRef.current = 0; return; }
         if (longPressTriggeredRef.current) {
           longPressTriggeredRef.current = false;
           lastTapAtRef.current = 0;
@@ -264,9 +287,10 @@ export default function MessageBubble({
       }}
       onTouchMove={() => { clearLongPress(); lastTapAtRef.current = 0; }}
       onTouchCancel={() => { clearLongPress(); lastTapAtRef.current = 0; }}
-      onDoubleClick={(event) => { event.preventDefault(); setShowReactionPicker(true); }}
+      onDoubleClick={(event) => { event.preventDefault(); if (!isSelectionMode) setShowReactionPicker(true); }}
       onContextMenu={(e) => {
         e.preventDefault();
+        if (isSelectionMode) return;
         longPressTriggeredRef.current = true;
         onToggleContextMenu(message.id);
         onLongPress(message.id, e);
@@ -336,13 +360,6 @@ export default function MessageBubble({
                 title="Reply"
               >
                 <Quote className="w-3 h-3" />
-              </button>
-              <button 
-                onClick={() => onTranslate(message.id)} 
-                className="p-1 hover:bg-violet-600/30 text-violet-300 rounded cursor-pointer"
-                title="Translate"
-              >
-                <Globe className="w-3 h-3" />
               </button>
             </div>
 
@@ -458,7 +475,7 @@ export default function MessageBubble({
                         ref={voiceAudioRef}
                         src={voiceSource}
                         preload="metadata"
-                        onLoadedMetadata={event => setVoiceTotalDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+                        onLoadedMetadata={event => { setVoiceTotalDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); event.currentTarget.playbackRate = voicePlaybackRate; }}
                         onTimeUpdate={event => setVoiceCurrentTime(event.currentTarget.currentTime)}
                         onPlay={() => setVoicePlaying(true)}
                         onPause={() => setVoicePlaying(false)}
@@ -480,6 +497,7 @@ export default function MessageBubble({
                         <div className="mt-1 flex items-center justify-between gap-2 text-[9px] tabular-nums text-white/50">
                           <span>{formatVoiceTime(voiceCurrentTime)}</span>
                           <span>{formatVoiceTime(voiceTotalDuration || Number.parseInt(message.voiceDuration || '0', 10))}</span>
+                          <button type="button" onClick={cycleVoicePlaybackRate} aria-label={`Voice playback speed ${voicePlaybackRate} times; change speed`} className="rounded px-1.5 py-0.5 font-semibold text-white/70 hover:bg-white/10">{voicePlaybackRate}×</button>
                         </div>
                         <input
                           type="range"

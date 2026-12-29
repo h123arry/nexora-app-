@@ -96,8 +96,14 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   const [activeTab, setActiveTab] = useState<'members' | 'media' | 'settings'>('members');
   const [mediaItems, setMediaItems] = useState<Array<{ id: string; type: string; url: string; fileName: string; timestamp: string }>>([]);
   const [mediaLoading, setMediaLoading] = useState(false);
+  const [mediaLoadingMore, setMediaLoadingMore] = useState(false);
+  const [mediaCursor, setMediaCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [hasMoreMedia, setHasMoreMedia] = useState(false);
+  const mediaObjectUrlsRef = React.useRef<string[]>([]);
+  const mediaRequestRef = React.useRef(0);
   const [sharedLinks, setSharedLinks] = useState<Array<{ id: string; url: string }>>([]);
   const [linkSearch, setLinkSearch] = useState('');
+  const [mediaFilter, setMediaFilter] = useState<'all' | 'photos' | 'videos' | 'audio' | 'files'>('all');
   navigationStateRef.current = { showActionsMenu, showPhotoEditor, showQrCode, showPermissions, showAllMembers };
   const permissionOptions: Array<{ key: 'editInfo' | 'addMembers' | 'sendMessages'; label: string; help: string }> = [
     { key: 'editInfo', label: 'Edit group information', help: 'Who can change the group name, photo and description?' },
@@ -153,16 +159,27 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
   useEffect(() => {
     if (activeTab !== 'media') return;
     let cancelled = false;
-    const objectUrls: string[] = [];
+    const requestId = ++mediaRequestRef.current;
+    mediaObjectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+    mediaObjectUrlsRef.current = [];
     setMediaLoading(true);
-    const mediaQuery = query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'desc'), limit(100));
+    setMediaLoadingMore(false);
+    setMediaItems([]);
+    setSharedLinks([]);
+    setMediaCursor(null);
+    setHasMoreMedia(false);
+    const mediaQuery = query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'desc'), limit(50));
     void getDocs(mediaQuery).then(async snapshot => {
       const links = snapshot.docs.flatMap(item => {
         const body = item.data().content;
         const matches = typeof body === 'string' ? body.match(/https?:\/\/[^\s<>"']+/g) || [] : [];
         return matches.map((url, index) => ({ id: item.id + '-' + index, url: url.replace(/[),.!?]+$/, '') }));
       });
-      if (!cancelled) setSharedLinks(links);
+      if (!cancelled) {
+        setSharedLinks(links);
+        setMediaCursor(snapshot.docs[snapshot.docs.length - 1] || null);
+        setHasMoreMedia(snapshot.docs.length === 50);
+      }
       const candidates = snapshot.docs.map(item => {
         const data = item.data();
         return {
@@ -179,20 +196,84 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
         const path = typeof item.mediaStoragePath === 'string' ? item.mediaStoragePath : typeof item.voiceAudioUrl === 'string' ? item.voiceAudioUrl : '';
         let url = '';
         if (path) {
-          try { url = await resolvePrivateChatMedia(path); if (cancelled) { URL.revokeObjectURL(url); url = ''; } else objectUrls.push(url); } catch { /* keep the attachment card available without a preview */ }
+          try {
+            url = await resolvePrivateChatMedia(path);
+            if (cancelled || mediaRequestRef.current !== requestId) { URL.revokeObjectURL(url); url = ''; }
+            else mediaObjectUrlsRef.current.push(url);
+          } catch { /* keep the attachment card available without a preview */ }
         }
         const rawTime = item.timestamp;
         const timestamp = rawTime && typeof rawTime === 'object' && 'toDate' in rawTime && typeof (rawTime as { toDate?: unknown }).toDate === 'function'
           ? (rawTime as { toDate: () => Date }).toDate().toISOString()
           : typeof rawTime === 'string' ? rawTime : '';
-        return { id: item.id, type: String(item.mediaType || item.customMediaType || (item.voiceAudioUrl ? 'voice' : 'file')), url, fileName: typeof item.fileName === 'string' ? item.fileName : '', timestamp };
+        return { id: item.id, type: item.customMediaType === 'voice' || item.voiceAudioUrl ? 'voice' : String(item.mediaType || item.customMediaType || 'file'), url, fileName: typeof item.fileName === 'string' ? item.fileName : '', timestamp };
       }));
-      if (!cancelled) setMediaItems(resolved);
+      if (!cancelled && mediaRequestRef.current === requestId) setMediaItems(resolved);
     }).catch(cause => {
       if (!cancelled) setError(cause instanceof Error ? cause.message : 'Group media could not be loaded.');
     }).finally(() => { if (!cancelled) setMediaLoading(false); });
-    return () => { cancelled = true; objectUrls.forEach(url => URL.revokeObjectURL(url)); };
+    return () => {
+      cancelled = true;
+      if (mediaRequestRef.current === requestId) mediaRequestRef.current += 1;
+      mediaObjectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+      mediaObjectUrlsRef.current = [];
+    };
   }, [activeTab, chat.id]);
+
+  const loadOlderGroupMedia = async () => {
+    if (!mediaCursor || !hasMoreMedia || mediaLoadingMore) return;
+    const requestId = mediaRequestRef.current;
+    setMediaLoadingMore(true);
+    try {
+      const pageQuery = query(collection(db, 'chats', chat.id, 'messages'), orderBy('timestamp', 'desc'), startAfter(mediaCursor), limit(50));
+      const snapshot = await getDocs(pageQuery);
+      if (mediaRequestRef.current !== requestId) return;
+      setMediaCursor(snapshot.docs[snapshot.docs.length - 1] || mediaCursor);
+      setHasMoreMedia(snapshot.docs.length === 50);
+      const links = snapshot.docs.flatMap(item => {
+        const body = item.data().content;
+        const matches = typeof body === 'string' ? body.match(/https?:\/\/[^\s<>"']+/g) || [] : [];
+        return matches.map((url, index) => ({ id: item.id + '-' + index, url: url.replace(/[),.!?]+$/, '') }));
+      });
+      setSharedLinks(previous => [...previous, ...links.filter(link => !previous.some(existing => existing.id === link.id))]);
+      const candidates = snapshot.docs.map(item => {
+        const data = item.data();
+        return {
+          id: item.id,
+          mediaStoragePath: data.mediaStoragePath,
+          fileName: data.fileName,
+          voiceAudioUrl: data.voiceAudioUrl,
+          mediaType: data.mediaType,
+          customMediaType: data.customMediaType,
+          timestamp: data.timestamp,
+        };
+      }).filter(item => Boolean(item.mediaStoragePath || item.fileName || item.voiceAudioUrl || item.mediaType === 'image' || item.mediaType === 'video'));
+      const resolved = await Promise.all(candidates.map(async item => {
+        const path = typeof item.mediaStoragePath === 'string' ? item.mediaStoragePath : typeof item.voiceAudioUrl === 'string' ? item.voiceAudioUrl : '';
+        let url = '';
+        if (path) {
+          try {
+            url = await resolvePrivateChatMedia(path);
+            if (mediaRequestRef.current !== requestId) { URL.revokeObjectURL(url); url = ''; }
+            else mediaObjectUrlsRef.current.push(url);
+          } catch { /* keep the attachment card available without a preview */ }
+        }
+        const rawTime = item.timestamp;
+        const timestamp = rawTime && typeof rawTime === 'object' && 'toDate' in rawTime && typeof (rawTime as { toDate?: unknown }).toDate === 'function'
+          ? (rawTime as { toDate: () => Date }).toDate().toISOString()
+          : typeof rawTime === 'string' ? rawTime : '';
+        return { id: item.id, type: item.customMediaType === 'voice' || item.voiceAudioUrl ? 'voice' : String(item.mediaType || item.customMediaType || 'file'), url, fileName: typeof item.fileName === 'string' ? item.fileName : '', timestamp };
+      }));
+      if (mediaRequestRef.current === requestId) {
+        setMediaItems(previous => [...previous, ...resolved.filter(item => !previous.some(existing => existing.id === item.id))]);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Older group media could not be loaded.');
+    } finally {
+      if (mediaRequestRef.current === requestId) setMediaLoadingMore(false);
+    }
+  };
+
 
   useEffect(() => { void refresh(); }, [chat.id]);
 
@@ -542,13 +623,17 @@ export default function GroupChatDetailsModal({ chat, currentUserId, creators, o
           {(['members', 'media', 'settings'] as const).map(tab => <button key={tab} type="button" onClick={() => { setActiveTab(tab); if (tab === 'settings' && isAdmin) void openPermissions(); }} className={activeTab === tab ? 'border-b-2 border-white px-2 py-3 text-xs font-bold capitalize text-white' : 'border-b-2 border-transparent px-2 py-3 text-xs font-semibold capitalize text-zinc-500 hover:text-zinc-200'}>{tab}</button>)}
         </nav>}
         {activeTab === 'media' && !showAllMembers && !showQrCode && <section className="space-y-4">
-          <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-white">Shared media and files</h3><span className="text-[10px] text-zinc-500">Recent 100 messages</span></div>
+          <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-white">Shared media and files</h3><span className="text-[10px] text-zinc-500">Paginated history</span></div>
+          <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter shared group media">
+            {([{ id: 'all', label: 'All' }, { id: 'photos', label: 'Photos' }, { id: 'videos', label: 'Videos' }, { id: 'audio', label: 'Audio' }, { id: 'files', label: 'Files' }] as const).map(filter => <button key={filter.id} type="button" onClick={() => setMediaFilter(filter.id)} aria-pressed={mediaFilter === filter.id} className={mediaFilter === filter.id ? 'shrink-0 rounded-full bg-white px-3 py-1.5 text-[10px] font-bold text-[#080b14]' : 'shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-semibold text-zinc-300 hover:bg-white/5'}>{filter.label}</button>)}
+          </div>
           <div className="space-y-2 border-b border-white/[0.08] pb-4"><div className="flex items-center justify-between"><h4 className="text-xs font-semibold text-zinc-200">Shared links</h4><span className="text-[10px] text-zinc-500">{sharedLinks.length}</span></div><input value={linkSearch} onChange={event => setLinkSearch(event.target.value)} placeholder="Search shared links" aria-label="Search shared links" className="nx-field w-full px-3 py-2 text-xs" />{sharedLinks.filter(link => link.url.toLowerCase().includes(linkSearch.trim().toLowerCase())).length ? <div className="space-y-1">{sharedLinks.filter(link => link.url.toLowerCase().includes(linkSearch.trim().toLowerCase())).map(link => <a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer" className="block truncate border-b border-white/[0.045] px-1 py-2 text-[11px] text-violet-200 hover:text-white">{link.url}</a>)}</div> : <p className="py-3 text-center text-[11px] text-zinc-500">{linkSearch ? 'No matching links.' : 'No links shared in recent messages.'}</p>}</div>
-          {mediaLoading ? <div className="py-10 text-center text-xs text-zinc-400"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />Loading shared media…</div> : mediaItems.length ? <div className="grid grid-cols-3 gap-2">
-            {mediaItems.map(item => <div key={item.id} className="relative aspect-square overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]">
-              {item.url && item.type === 'image' ? <img src={safeGroupImageSource(item.url)} alt={item.fileName || 'Shared group image'} loading="lazy" className="h-full w-full object-cover" /> : item.url && item.type === 'video' ? <video src={safeGroupImageSource(item.url)} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-zinc-400">{item.type === 'video' ? <Play className="h-6 w-6" /> : <FileText className="h-6 w-6" />}<span className="line-clamp-2 text-[10px]">{item.fileName || (item.type === 'voice' ? 'Voice note' : 'Shared file')}</span></div>}
+          {mediaLoading ? <div className="py-10 text-center text-xs text-zinc-400"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />Loading shared media…</div> : mediaItems.filter(item => mediaFilter === 'all' || (mediaFilter === 'photos' && item.type === 'image') || (mediaFilter === 'videos' && item.type === 'video') || (mediaFilter === 'audio' && (item.type === 'voice' || item.type === 'audio')) || (mediaFilter === 'files' && !['image', 'video', 'voice', 'audio'].includes(item.type))).length ? <div className="grid grid-cols-3 gap-2">
+            {mediaItems.filter(item => mediaFilter === 'all' || (mediaFilter === 'photos' && item.type === 'image') || (mediaFilter === 'videos' && item.type === 'video') || (mediaFilter === 'audio' && (item.type === 'voice' || item.type === 'audio')) || (mediaFilter === 'files' && !['image', 'video', 'voice', 'audio'].includes(item.type))).map(item => <div key={item.id} className="relative aspect-square overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]">
+              {item.url && item.type === 'image' ? <img src={safeGroupImageSource(item.url)} alt={item.fileName || 'Shared group image'} loading="lazy" className="h-full w-full object-cover" /> : item.url && item.type === 'video' ? <video src={safeGroupImageSource(item.url)} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : item.url && (item.type === 'voice' || item.type === 'audio') ? <div className="flex h-full flex-col items-center justify-center gap-2 p-2"><div className="text-[10px] font-semibold text-zinc-300">{item.fileName || 'Voice note'}</div><audio controls preload="none" src={safeGroupImageSource(item.url)} className="w-full max-w-full" aria-label={item.fileName || 'Shared audio'} /></div> : <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-zinc-400">{item.type === 'video' ? <Play className="h-6 w-6" /> : <FileText className="h-6 w-6" />}<span className="line-clamp-2 text-[10px]">{item.fileName || (item.type === 'voice' ? 'Voice note' : 'Shared file')}</span></div>}
             </div>)}
-          </div> : <p className="rounded-xl border border-white/10 px-4 py-8 text-center text-xs text-zinc-500">No shared media yet.</p>}
+          </div> : <p className="rounded-xl border border-white/10 px-4 py-8 text-center text-xs text-zinc-500">{mediaItems.length ? `No ${mediaFilter} shared yet.` : 'No shared media yet.'}</p>}
+          {hasMoreMedia && <button type="button" onClick={() => void loadOlderGroupMedia()} disabled={mediaLoadingMore || mediaLoading} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] text-xs font-semibold text-zinc-200 hover:bg-white/[0.07] disabled:opacity-50">{mediaLoadingMore ? <><Loader2 className="h-4 w-4 animate-spin" />Loading older media…</> : 'Load older shared media'}</button>}
         </section>}
         {activeTab === 'settings' && !isAdmin && !showAllMembers && !showQrCode && !showPermissions && <section className="space-y-3">
           <h3 className="text-sm font-bold text-white">Your group settings</h3>
