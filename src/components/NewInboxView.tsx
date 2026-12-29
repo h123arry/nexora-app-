@@ -1190,11 +1190,11 @@ export default function NewInboxView({
                   className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-zinc-500"
                 />
                 {messageSearchQuery.trim() && <>
-                  <span className="shrink-0 text-[10px] text-violet-300">{searchMatchCount} matches in loaded history</span>
+                  <span title="Matches in loaded history" className="shrink-0 text-[10px] text-violet-300">{searchMatchCount} matches</span>
                   {searchMatchCount > 0 && <span className="shrink-0 text-[10px] tabular-nums text-zinc-400">{activeSearchMatchIndex + 1}/{searchMatchCount}</span>}
                   <button type="button" onClick={() => jumpToMessageSearchMatch(activeSearchMatchIndex - 1)} disabled={!searchMatchCount} aria-label="Previous search result" className="shrink-0 rounded-lg border border-white/10 p-1.5 text-zinc-200 disabled:opacity-30"><ChevronUp className="h-3.5 w-3.5" /></button>
                   <button type="button" onClick={() => jumpToMessageSearchMatch(activeSearchMatchIndex + 1)} disabled={!searchMatchCount} aria-label="Next search result" className="shrink-0 rounded-lg border border-white/10 p-1.5 text-zinc-200 disabled:opacity-30"><ChevronDown className="h-3.5 w-3.5" /></button>
-                  <button type="button" onClick={() => void loadOlderMessages()} disabled={!activeChatId || !hasOlderMessages[activeChatId] || isLoadingOlderMessages} className="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[10px] font-semibold text-zinc-200 disabled:opacity-40">{isLoadingOlderMessages ? 'Loading…' : hasOlderMessages[activeChatId || ''] ? 'Search older' : 'End of history'}</button>
+                  <button type="button" onClick={() => void loadOlderMessages()} disabled={!activeChatId || !hasOlderMessages[activeChatId] || isLoadingOlderMessages} title="Search older messages" className="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[10px] font-semibold text-zinc-200 disabled:opacity-40">{isLoadingOlderMessages ? 'Loading…' : hasOlderMessages[activeChatId || ''] ? 'Older' : 'End'}</button>
                 </>}
                 <button type="button" onClick={() => { setShowMessageSearch(false); setMessageSearchQuery(''); }} aria-label="Close message search" className="rounded-lg p-1 text-zinc-400 hover:bg-white/10"><X className="h-4 w-4" /></button>
               </div>
