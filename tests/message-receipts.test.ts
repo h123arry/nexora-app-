@@ -40,4 +40,5 @@ test('receipt writes stay write-only and use monotonic guards plus safe field pa
   );
   assert.match(inbox, /shouldAdvanceMessageReceipt\(currentReceipt, 'delivered'\)/);
   assert.match(inbox, /shouldAdvanceMessageReceipt\(currentReceipt, 'read'\)/);
+  assert.match(inbox, /Another device may have already advanced this receipt/);
 });
