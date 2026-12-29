@@ -25,13 +25,19 @@ test('Firestore rules prevent direct and group receipt regression', async () => 
   assert.match(rules, /previousReceipt\.get\('status', ''\) != 'read' \|\| nextReceipt\.status == 'read'/);
 });
 
-test('receipt writes use a transaction and the monotonic transition guard', async () => {
+test('receipt writes stay write-only and use monotonic guards plus safe field paths', async () => {
   const service = await (await import('node:fs/promises')).readFile(
     new URL('../src/services/dataService.ts', import.meta.url),
     'utf8',
   );
-  assert.match(service, /runTransaction\(db, async transaction =>/);
+  assert.doesNotMatch(service, /runTransaction\(db, async transaction =>/);
+  assert.match(service, /updateDoc\(\s*messageRef,/);
   assert.match(service, /new FieldPath\('recipientReceipts', uid as string, 'status'\)/);
-  assert.match(service, /shouldAdvanceMessageReceipt\(current, status\)/);
-  assert.match(service, /shouldAdvanceMessageReceipt\(snapshot\.get\('status'\), status\)/);
+  assert.match(service, /new FieldPath\('recipientReceipts', uid as string, 'status'\)/);
+  const inbox = await (await import('node:fs/promises')).readFile(
+    new URL('../src/components/NewInboxView.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.match(inbox, /shouldAdvanceMessageReceipt\(currentReceipt, 'delivered'\)/);
+  assert.match(inbox, /shouldAdvanceMessageReceipt\(currentReceipt, 'read'\)/);
 });
