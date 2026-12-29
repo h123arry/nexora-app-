@@ -324,6 +324,10 @@ export default function NewInboxView({
     }));
   };
   const activeMessages = activeChatId ? (localMessages[activeChatId] || []) : [];
+  const normalizedMessageSearch = messageSearchQuery.trim().toLocaleLowerCase();
+  const searchMatchCount = normalizedMessageSearch
+    ? activeMessages.filter(message => String(message.content || '').toLocaleLowerCase().includes(normalizedMessageSearch)).length
+    : 0;
   const isOutgoingPendingRequest = Boolean(activeChat?.requestStatus === 'pending' && activeChat.requesterId === currentUser.id);
   const hasSentRequestIntroduction = Boolean(isOutgoingPendingRequest && activeChat?.requestMessageId && activeMessages.some(message => message.id === activeChat.requestMessageId));
 
@@ -1172,7 +1176,10 @@ export default function NewInboxView({
                   aria-label="Search messages in this chat"
                   className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-zinc-500"
                 />
-                {messageSearchQuery && <span className="text-[10px] text-violet-300">Highlighting matches</span>}
+                {messageSearchQuery.trim() && <>
+                  <span className="text-[10px] text-violet-300">{searchMatchCount} matches in loaded messages</span>
+                  <button type="button" onClick={() => void loadOlderMessages()} disabled={!activeChatId || !hasOlderMessages[activeChatId] || isLoadingOlderMessages} className="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[10px] font-semibold text-zinc-200 disabled:opacity-40">{isLoadingOlderMessages ? 'Loading…' : hasOlderMessages[activeChatId || ''] ? 'Search older' : 'End of history'}</button>
+                </>}
                 <button type="button" onClick={() => { setShowMessageSearch(false); setMessageSearchQuery(''); }} aria-label="Close message search" className="rounded-lg p-1 text-zinc-400 hover:bg-white/10"><X className="h-4 w-4" /></button>
               </div>
             )}
