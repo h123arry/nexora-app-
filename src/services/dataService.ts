@@ -6,6 +6,7 @@ import {
   setDoc,
   updateDoc,
   runTransaction,
+  FieldPath,
   deleteDoc,
   collection, orderBy, limit, 
   getDocs, 
@@ -1063,10 +1064,11 @@ export async function updateMessageReadReceipt(
         ? (receipts as Record<string, { status?: unknown }>)[uid as string]?.status
         : undefined;
       if (!shouldAdvanceMessageReceipt(current, status)) return;
-      transaction.update(messageRef, {
-        [`recipientReceipts.${uid}.status`]: status,
-        [`recipientReceipts.${uid}.updatedAt`]: serverTimestamp(),
-      });
+      transaction.update(
+        messageRef,
+        new FieldPath('recipientReceipts', uid as string, 'status'), status,
+        new FieldPath('recipientReceipts', uid as string, 'updatedAt'), serverTimestamp(),
+      );
       return;
     }
     if (!shouldAdvanceMessageReceipt(snapshot.get('status'), status)) return;
