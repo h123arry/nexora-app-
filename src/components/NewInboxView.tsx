@@ -4,7 +4,7 @@ import {
   Search, Plus, Users, Check, CheckCheck, Send, MessageSquare, 
   ArrowLeft, ShieldCheck, User as UserIcon, X, Sparkles,
   Paperclip, Image as ImageIcon, Video, Mic, Smile, MoreVertical,
-  Phone, Archive, Pin, Trash2, Globe, Quote, Eye, EyeOff, Volume2, Pause, Play, Download, Bell, BellOff, Star
+  Phone, Archive, Pin, Trash2, Quote, Eye, EyeOff, Volume2, Pause, Play, Download, Bell, BellOff, Star
 } from 'lucide-react';
 import { User, Chat, ExtendedMessage } from '../types';
 import { db } from '../lib/firebase';
