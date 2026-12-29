@@ -90,18 +90,18 @@ test('social media URLs are validated across feed, stories, search, activity, ci
   assert.match(inbox, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(chat\.partnerAvatar\)\)/);
   assert.match(inbox, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(activeChat\.partnerAvatar\)\)/);
   assert.match(inbox, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(user\.avatar\)\)/);
-  assert.match(explore, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(hit\\.image\\)\\)/);
-  assert.match(explore, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(video\\.videoUrl\\)\\)/);
-  assert.match(storiesView, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(story\\.avatar\\)\\)/);
-  assert.match(sidebar, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(currentUser\\.avatar\\)\\)/);
-  assert.match(saved, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(post\\.videoUrl\\)\\)/);
-  assert.match(share, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(chat\\.partnerAvatar/);
-  assert.match(rightSidebar, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(creator\\.avatar\\)\\)/);
-  assert.match(reactionDetails, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(voter\\.avatar\\)\\)/);
-  assert.match(weave, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(momentMediaSrc\\(moment\\)\\)\\)/);
-  assert.match(giftFriend, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(item\\.avatar\\)\\)/);
-  assert.match(callScreen, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(partnerAvatar\\)\\)/);
-  assert.match(immersive, /safeMediaDeliveryUrl\\(normalizeMediaDeliveryUrl\\(c\\.avatar\\)\\)/);
+  assert.match(explore, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(hit\.image\)\)/);
+  assert.match(explore, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(video\.videoUrl\)\)/);
+  assert.match(storiesView, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(story\.avatar\)\)/);
+  assert.match(sidebar, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(currentUser\.avatar\)\)/);
+  assert.match(saved, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.videoUrl\)\)/);
+  assert.match(share, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(chat\.partnerAvatar/);
+  assert.match(rightSidebar, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(creator\.avatar\)\)/);
+  assert.match(reactionDetails, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(voter\.avatar\)\)/);
+  assert.match(weave, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(momentMediaSrc\(moment\)\)\)/);
+  assert.match(giftFriend, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(item\.avatar\)\)/);
+  assert.match(callScreen, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(partnerAvatar\)\)/);
+  assert.match(immersive, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(c\.avatar\)\)/);
 });
 
 test('opening a profile tile still resolves the latest Spark-aware post projection', () => {
