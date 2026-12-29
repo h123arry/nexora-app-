@@ -34,3 +34,22 @@ test('raw browser video save controls are disabled and normal playback has no ou
   assert.doesNotMatch(player, /sonicAudioRef/);
   assert.match(player, /fetch\('\/sounds\/nexora-sonic-logo\.mp3'\)/);
 });
+
+test('video taps pause or resume, double-tap edges seek five seconds, and the centre sparks', () => {
+  const gestures = player.slice(
+    player.indexOf('// Native short-form video gestures:'),
+    player.indexOf('// Handle quick actions from sheet / menu')
+  );
+  assert.match(gestures, /togglePlayback\(\)/);
+  assert.match(gestures, /relativeX < 0\.34 \? -5 : 5/);
+  assert.match(gestures, /if \(!post\.isLikedByUser\) \{ onSpark\(\)/);
+  assert.match(gestures, /lastGestureAtRef\.current < 420/);
+  assert.doesNotMatch(gestures, /\? -10 : 10/);
+});
+
+test('cancelled touches are not misread as taps and download progress stays user-friendly', () => {
+  assert.match(player, /element\.addEventListener\('touchcancel', onTouchCancel/);
+  assert.doesNotMatch(player, /addEventListener\('touchcancel', onTouchEnd/);
+  assert.match(player, /beginVideoDownload\(post\.id, 'Downloading video…'\)/);
+  assert.doesNotMatch(player, /updateVideoDownload\([^\n]*'(?:Preparing your download|Finishing your download|Saving to your gallery)/);
+});
