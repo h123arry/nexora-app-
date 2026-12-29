@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { safeMediaDeliveryUrl } from '../src/lib/apiBaseUrl';
+import { safeMediaDeliveryUrl } from '../src/lib/apiBaseUrl.ts';
 
 function setTestWindow(origin: string) {
   Object.defineProperty(globalThis, 'window', {
