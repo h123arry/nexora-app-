@@ -505,6 +505,7 @@ test('voice notes support speed controls and only one voice note plays at a time
 
 test('direct chat search supports next and previous result navigation', async () => {
   const inbox = await readFile(new URL('../src/components/NewInboxView.tsx', import.meta.url), 'utf8');
+  const bubble = await readFile(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
   assert.match(inbox, /jumpToMessageSearchMatch/);
   assert.match(inbox, /Previous search result/);
   assert.match(inbox, /Next search result/);
