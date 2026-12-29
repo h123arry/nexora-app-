@@ -1267,8 +1267,12 @@ export default function NexoraVideoPlayer({
         context.fillStyle = glow;
         context.fillRect(0, 0, width, height);
         const shake = Math.sin(elapsedSeconds * 28) * Math.max(1.5, width * 0.004);
+        const introProgress = Math.min(1, Math.max(0, elapsedSeconds / 0.6));
+        const introEase = 1 - Math.pow(1 - introProgress, 3);
         context.translate(width / 2 + shake, height / 2);
         context.rotate(Math.sin(elapsedSeconds * 24) * 0.035);
+        context.scale(0.82 + introEase * 0.18, 0.82 + introEase * 0.18);
+        context.globalAlpha = introEase;
         const logoSize = Math.min(width * 0.22, height * 0.14, 120);
         context.drawImage(logoImage, -logoSize / 2, -logoSize * 1.05, logoSize, logoSize);
         context.textAlign = 'center';
