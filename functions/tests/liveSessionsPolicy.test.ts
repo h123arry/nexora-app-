@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIVE_CHAT_MESSAGE_MAX, LIVE_CHAT_WINDOW_MAX_MESSAGES, LIVE_WATCH_DURATION_MAX_MS, calculateLiveWatchDurationMs, validateLiveChatMessage, validateLiveSessionId, validateLiveSessionTitle, validateLiveConnectionId, nextLiveChatRateState, validateLiveSessionSettings, validateLiveGuestDecision, validateLiveGuestId } from '../src/liveSessionsPolicy.ts';
+import { LIVE_CHAT_MESSAGE_MAX, LIVE_CHAT_WINDOW_MAX_MESSAGES, LIVE_WATCH_DURATION_MAX_MS, calculateLiveWatchDurationMs, addLiveConnection, LIVE_SESSION_MAX_CONNECTIONS_PER_VIEWER, validateLiveChatMessage, validateLiveSessionId, validateLiveSessionTitle, validateLiveConnectionId, nextLiveChatRateState, validateLiveSessionSettings, validateLiveGuestDecision, validateLiveGuestId } from '../src/liveSessionsPolicy.ts';
 
 test('live room titles and IDs are normalized and bounded', () => {
   assert.equal(validateLiveSessionTitle('  Creator Q&A  '), 'Creator Q&A');
@@ -63,4 +63,26 @@ test('live watch-time accounting accepts Firestore timestamps and clamps corrupt
   assert.equal(calculateLiveWatchDurationMs(200_000, 100_000), 0);
   assert.equal(calculateLiveWatchDurationMs(1_000, 1_000 + LIVE_WATCH_DURATION_MAX_MS * 4), LIVE_WATCH_DURATION_MAX_MS);
   assert.equal(calculateLiveWatchDurationMs(1_000, Number.NaN), 0);
+});
+
+test('live room titles normalize Unicode and remove control-character spoofing', () => {
+  assert.equal(validateLiveSessionTitle('  Ｃｒｅａｔｏｒ   Q&A  '), 'Creator Q&A');
+  assert.equal(validateLiveSessionTitle('Live\\u0000 room'), 'Live room');
+  assert.throws(() => validateLiveSessionTitle('  '));
+  assert.throws(() => validateLiveSessionTitle('x'.repeat(81)));
+});
+
+test('live chat normalizes Unicode, whitespace and control characters before length checks', () => {
+  assert.equal(validateLiveChatMessage('  Ｈｅｌｌｏ\\n\\t live  '), 'Hello live');
+  assert.equal(validateLiveChatMessage('Hi\\u0000there'), 'Hi there');
+  assert.throws(() => validateLiveChatMessage('x'.repeat(501)));
+  assert.throws(() => validateLiveChatMessage('\\u0000\\n'));
+});
+
+test('live viewer connections are unique and bounded per account', () => {
+  const initial = ['connection_01', 'connection_02'];
+  assert.deepEqual(addLiveConnection(initial, 'connection_02'), initial);
+  const full = Array.from({ length: LIVE_SESSION_MAX_CONNECTIONS_PER_VIEWER }, (_, i) => 'connection_' + String(i).padStart(2, '0'));
+  assert.throws(() => addLiveConnection(full, 'connection_new'));
+  assert.equal(addLiveConnection(full.slice(0, 2), 'connection_new').length, 3);
 });
