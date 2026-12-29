@@ -131,10 +131,12 @@ test('conversation mute preferences sync across devices and suppress matching pu
   const preferences = await readFile(new URL('../src/services/firebase/inboxPreferencesService.ts', import.meta.url), 'utf8');
   assert.match(preferences, /muted: boolean/);
   assert.match(preferences, /muted: item\.data\(\)\.muted === true/);
-  assert.match(preferences, /item\.pinned \|\| item\.archived \|\| item\.muted/);
+  assert.match(preferences, /item\.pinned \|\| item\.archived \|\| item\.muted \|\| item\.favorite/);
   assert.match(preferences, /muted: typeof patch\.muted === 'boolean'/);
+  assert.match(preferences, /favorite: typeof patch\.favorite === 'boolean'/);
+  assert.match(preferences, /favorite: item\.data\(\)\.favorite === true/);
   const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
-  assert.match(rules, /'chatId', 'pinned', 'archived', 'muted', 'updatedAt'/);
+  assert.match(rules, /'chatId', 'pinned', 'archived', 'muted', 'favorite', 'updatedAt'/);
   assert.match(rules, /request\.resource\.data\.muted is bool/);
   const push = await readFile(new URL('../functions/src/pushDelivery.ts', import.meta.url), 'utf8');
   assert.match(push, /collection\('inboxPreferences'\)\.doc\(targetId\)/);
