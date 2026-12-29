@@ -1264,12 +1264,8 @@ export default function NewInboxView({
                       searchQuery={messageSearchQuery}
                       onToggleContextMenu={(messageId) => setActiveContextMessageId(messageId)}
                       activeContextMessageId={activeContextMessageId}
-                      onTogglePlayVoice={() => {}}
                       onResolveVoiceMedia={resolvePrivateChatMedia}
                       onLongPress={(messageId) => setActiveContextMessageId(messageId)}
-                      playingVoiceId={null}
-                      voiceProgress={0}
-                      voicePlaybackSpeed={1}
                       currentUserId={currentUser.id}
                       isPinned={Boolean((msg as ExtendedMessage & { isPinned?: boolean }).isPinned)}
                       onStar={handleStarMessage}
