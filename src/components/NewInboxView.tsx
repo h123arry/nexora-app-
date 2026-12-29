@@ -1184,7 +1184,7 @@ export default function NewInboxView({
                   autoFocus
                   value={messageSearchQuery}
                   onChange={event => setMessageSearchQuery(event.target.value)}
-                  onKeyDown={event => { if (event.key === 'Escape') { setShowMessageSearch(false); setMessageSearchQuery(''); } }}
+                  onKeyDown={event => { if (event.key === 'Escape') { setShowMessageSearch(false); setMessageSearchQuery(''); } else if (event.key === 'Enter') { event.preventDefault(); jumpToMessageSearchMatch(activeSearchMatchIndex + (event.shiftKey ? -1 : 1)); } }}
                   placeholder="Search messages in this chat..."
                   aria-label="Search messages in this chat"
                   className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-zinc-500"
