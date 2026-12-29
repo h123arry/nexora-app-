@@ -1190,7 +1190,7 @@ export default function NewInboxView({
                   className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-zinc-500"
                 />
                 {messageSearchQuery.trim() && <>
-                  <span className="shrink-0 text-[10px] text-violet-300">{searchMatchCount} matches</span>
+                  <span className="shrink-0 text-[10px] text-violet-300">{searchMatchCount} matches in loaded history</span>
                   {searchMatchCount > 0 && <span className="shrink-0 text-[10px] tabular-nums text-zinc-400">{activeSearchMatchIndex + 1}/{searchMatchCount}</span>}
                   <button type="button" onClick={() => jumpToMessageSearchMatch(activeSearchMatchIndex - 1)} disabled={!searchMatchCount} aria-label="Previous search result" className="shrink-0 rounded-lg border border-white/10 p-1.5 text-zinc-200 disabled:opacity-30"><ChevronUp className="h-3.5 w-3.5" /></button>
                   <button type="button" onClick={() => jumpToMessageSearchMatch(activeSearchMatchIndex + 1)} disabled={!searchMatchCount} aria-label="Next search result" className="shrink-0 rounded-lg border border-white/10 p-1.5 text-zinc-200 disabled:opacity-30"><ChevronDown className="h-3.5 w-3.5" /></button>
