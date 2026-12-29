@@ -1452,7 +1452,7 @@ export default function NexoraVideoPlayer({
       window.dispatchEvent(new CustomEvent('toast', { detail: 'Video saved to Movies/NEXORA.' }));
     } catch (error) {
       console.error('[NEXORA] Branded video export failed:', error);
-      const message = error instanceof Error ? error.message : 'The video could not be saved. Please try again.';
+      const message = "Couldn't download this video. Please try again.";
       window.dispatchEvent(new CustomEvent('toast', { detail: message }));
       finishVideoDownload(false, message);
     } finally {
