@@ -15,3 +15,12 @@ test('unknown and missing receipt states can advance to delivered or read', () =
   assert.equal(shouldAdvanceMessageReceipt(undefined, 'delivered'), true);
   assert.equal(shouldAdvanceMessageReceipt('queued', 'read'), true);
 });
+
+test('Firestore rules prevent direct and group receipt regression', async () => {
+  const rules = await (await import('node:fs/promises')).readFile(
+    new URL('../firestore.rules', import.meta.url),
+    'utf8',
+  );
+  assert.match(rules, /resource\.data\.get\('status', ''\) != 'read' \|\| request\.resource\.data\.status == 'read'/);
+  assert.match(rules, /previousReceipt\.get\('status', ''\) != 'read' \|\| nextReceipt\.status == 'read'/);
+});
