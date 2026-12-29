@@ -5,6 +5,12 @@ const ID_LIMIT = 150;
 const NAME_LIMIT = 120;
 const DESCRIPTION_LIMIT = 1200;
 
+function cleanText(value: unknown): string {
+  return typeof value === 'string' ? value.normalize('NFKC')
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(/\s+/g, ' ').trim() : '';
+}
+
 function validId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= ID_LIMIT && !value.includes('/');
 }
@@ -15,11 +21,11 @@ export async function publishBusinessService(
   pageId: string,
   input: { name: string; description: string; durationMinutes: number; priceMinor?: number; currency?: string },
 ): Promise<{ serviceId: string }> {
-  const name = typeof input?.name === 'string' ? input.name.trim() : '';
-  const description = typeof input?.description === 'string' ? input.description.trim() : '';
+  const name = cleanText(input?.name);
+  const description = cleanText(input?.description);
   const duration = input?.durationMinutes;
   const price = input?.priceMinor;
-  const currency = typeof input?.currency === 'string' ? input.currency.toUpperCase() : 'NGN';
+  const currency = typeof input?.currency === 'string' ? input.currency.trim().toUpperCase() : 'NGN';
   if (!ownerUid || !validId(pageId) || !name || name.length > NAME_LIMIT
     || description.length > DESCRIPTION_LIMIT || !Number.isInteger(duration) || duration < 5 || duration > 1440
     || (price !== undefined && (!Number.isSafeInteger(price) || price < 0 || price > 100000000))
