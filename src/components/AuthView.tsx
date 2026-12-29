@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -786,7 +787,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                     </button>
                   </div>
                   <div className="h-24 w-full overflow-hidden rounded-xl border border-white/10 bg-gradient-to-r from-[#21134b] to-[#090714]">
-                    {selectedCover ? <img src={selectedCover} alt="Cover photo preview" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-[10px] text-zinc-500">NEXORA cover preview</div>}
+                    {selectedCover ? <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(selectedCover))} alt="Cover photo preview" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-[10px] text-zinc-500">NEXORA cover preview</div>}
                   </div>
                   <input ref={coverFileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={handleCustomCoverUpload} className="hidden" />
                 </div>
@@ -796,7 +797,7 @@ export default function AuthView({ onLoginSuccess, promptReason, initialMode }: 
                   <div className="relative group">
                     {selectedAvatar ? (
                       <img
-                        src={selectedAvatar}
+                        src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(selectedAvatar))}
                         alt="Avatar preview"
                         className="w-24 h-24 rounded-full object-cover border-2 border-violet-500 shadow-[0_0_25px_rgba(139,92,246,0.4)]"
                       />
