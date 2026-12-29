@@ -287,7 +287,7 @@ export default function MessageBubble({
       }}
       onTouchMove={() => { clearLongPress(); lastTapAtRef.current = 0; }}
       onTouchCancel={() => { clearLongPress(); lastTapAtRef.current = 0; }}
-      onDoubleClick={(event) => { event.preventDefault(); setShowReactionPicker(true); }}
+      onDoubleClick={(event) => { event.preventDefault(); if (!isSelectionMode) setShowReactionPicker(true); }}
       onContextMenu={(e) => {
         e.preventDefault();
         if (isSelectionMode) return;
