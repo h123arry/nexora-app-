@@ -3331,7 +3331,8 @@ body {
    a stable offset below the app's top chrome. No filled active-tab treatment. */
 .nx-feed-category-row {
   position: sticky !important;
-  top: 56px !important;
+  /* The feed itself is the scroll container; its top already sits below app chrome. */
+  top: 0 !important;
   z-index: 60 !important;
   min-height: 48px !important;
   background: transparent !important;
