@@ -40,7 +40,7 @@ after(async () => {
       item.ref.delete(),
     ]);
   }));
-  await Promise.all(['customer-1', 'customer-2', 'customer-3', 'customer-rate-test', 'customer-service-scope', 'customer-booking-conflict-1', 'customer-booking-conflict-2', 'customer-booking-clear', 'customer-booking-cancel', 'customer-booking-cancel-owner', 'customer-booking-declined'].map(id => db.collection('pageBookingRateLimits').doc(id).delete()));
+  await Promise.all(['customer-1', 'customer-2', 'customer-3', 'customer-note-clean', 'customer-rate-test', 'customer-service-scope', 'customer-booking-conflict-1', 'customer-booking-conflict-2', 'customer-booking-clear', 'customer-booking-cancel', 'customer-booking-cancel-owner', 'customer-booking-declined'].map(id => db.collection('pageBookingRateLimits').doc(id).delete()));
   await deleteApp(app);
 });
 
@@ -58,6 +58,15 @@ describe('trusted business booking requests', () => {
     assert.equal(ownerNotification.exists, true);
     assert.equal(ownerNotification.get('targetId'), first.bookingId);
     assert.equal(ownerNotification.get('isRead'), false);
+  });
+
+  it('normalizes booking notes before storing customer input', async () => {
+    const created = await createPageBookingRequest(
+      db, 'customer-note-clean', 'booking-test-page', 'consultation',
+      new Date(Date.now() + 4 * 86400000).toISOString(), '  Ｐｌｅａｓｅ\n call\u0000 me  ', 'note-clean-key-000001',
+    );
+    const booking = await db.collection('pageBookings').doc(created.bookingId).get();
+    assert.equal(booking.get('note'), 'Please call me');
   });
 
   it('scopes idempotency keys to the selected service', async () => {
