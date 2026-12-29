@@ -1,3 +1,4 @@
+import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect } from 'react';
 import { User as UserIcon, Shield, Search, Ban, CheckCircle, RotateCcw, Trash2, AlertTriangle, BarChart2, Activity, Globe, Users, FileText, Sparkles, Zap, RefreshCw, TrendingUp, Award, UserPlus, Copy } from 'lucide-react';
 import { User, Post, Report, CrashLog } from '../types';
@@ -626,7 +627,7 @@ export default function AdminDashboardView({
                   {filteredUsers.map((user) => (
                     <tr key={user.id} className="hover:bg-white/2 transition-colors">
                       <td className="p-4 flex items-center gap-3">
-                        <img src={user.avatar} className="w-9 h-9 rounded-xl object-cover ring-1 ring-white/10" />
+                        <img src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(user.avatar))} className="w-9 h-9 rounded-xl object-cover ring-1 ring-white/10" />
                         <div>
                           <div className="flex items-center gap-1.5">
                             <span className="font-bold text-white block">{user.name}</span>
