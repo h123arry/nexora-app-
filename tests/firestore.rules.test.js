@@ -823,7 +823,7 @@ const publicProfile = (uid) => ({
         content: 'Hello', status: 'sent', timestamp: new Date().toISOString()
       });
       await setDoc(doc(db, 'chats', 'group-receipt-chat'), {
-        id: 'group-receipt-chat', participants: ['alice', 'bob'], isGroup: true,
+        id: 'group-receipt-chat', participants: ['alice', 'bob', 'charlie'], isGroup: true,
         ownerId: 'alice', admins: []
       });
       await setDoc(doc(db, 'chats', 'group-receipt-chat', 'messages', 'group-message'), {
@@ -839,6 +839,11 @@ const publicProfile = (uid) => ({
 
     const groupMessage = doc(dbFor('bob'), 'chats', 'group-receipt-chat', 'messages', 'group-message');
     await assertSucceeds(updateDoc(groupMessage, {
+      'recipientReceipts.bob.status': 'read',
+      'recipientReceipts.bob.updatedAt': serverTimestamp()
+    }));
+    const charlieGroupMessage = doc(dbFor('charlie'), 'chats', 'group-receipt-chat', 'messages', 'group-message');
+    await assertFails(updateDoc(charlieGroupMessage, {
       'recipientReceipts.bob.status': 'read',
       'recipientReceipts.bob.updatedAt': serverTimestamp()
     }));
