@@ -1245,7 +1245,6 @@ export default function NewInboxView({
                       onDelete={handleDeleteMessage}
                       onEdit={handleEditMessage}
                       onPin={handlePinMessage}
-                      onTranslate={() => {}}
                       searchQuery={messageSearchQuery}
                       onToggleContextMenu={(messageId) => setActiveContextMessageId(messageId)}
                       activeContextMessageId={activeContextMessageId}
