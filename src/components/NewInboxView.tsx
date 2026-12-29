@@ -4,7 +4,7 @@ import {
   Search, Plus, Users, Check, CheckCheck, Send, MessageSquare, 
   ArrowLeft, ShieldCheck, User as UserIcon, X, Sparkles,
   Paperclip, Image as ImageIcon, Video, Mic, Smile, MoreVertical,
-  Phone, Archive, Pin, Trash2, Globe, Quote, Eye, EyeOff, Volume2, Pause, Play, Download, Bell, BellOff
+  Phone, Archive, Pin, Trash2, Globe, Quote, Eye, EyeOff, Volume2, Pause, Play, Download, Bell, BellOff, Star
 } from 'lucide-react';
 import { User, Chat, ExtendedMessage } from '../types';
 import { db } from '../lib/firebase';
@@ -107,7 +107,7 @@ export default function NewInboxView({
     window.addEventListener('nexora-open-chat', handlePushOpenChat as EventListener);
     return () => window.removeEventListener('nexora-open-chat', handlePushOpenChat as EventListener);
   }, []);
-  const [inboxTab, setInboxTab] = useState<'chats' | 'groups' | 'circles' | 'requests' | 'archived' | 'unread'>('chats');
+  const [inboxTab, setInboxTab] = useState<'chats' | 'groups' | 'circles' | 'requests' | 'archived' | 'unread' | 'favorites'>('chats');
   const [searchQuery, setSearchQuery] = useState('');
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageSearchQuery, setMessageSearchQuery] = useState('');
@@ -165,6 +165,7 @@ export default function NewInboxView({
   const [pinnedChats, setPinnedChats] = useState<string[]>(() => readChatIdList(currentUser.id, 'pinned_chats'));
   const [archivedChats, setArchivedChats] = useState<string[]>(() => readChatIdList(currentUser.id, 'archived_chats'));
   const [mutedChats, setMutedChats] = useState<string[]>([]);
+  const [favoriteChats, setFavoriteChats] = useState<string[]>([]);
   const [messageRequests, setMessageRequests] = useState<Chat[]>([]);
   const [resolvingRequestId, setResolvingRequestId] = useState<string | null>(null);
   const [partnerTyping, setPartnerTyping] = useState(false);
@@ -213,6 +214,7 @@ export default function NewInboxView({
       setPinnedChats(preferences.filter(item => item.pinned).map(item => item.chatId).slice(0, 500));
       setArchivedChats(preferences.filter(item => item.archived).map(item => item.chatId).slice(0, 500));
       setMutedChats(preferences.filter(item => item.muted).map(item => item.chatId).slice(0, 500));
+      setFavoriteChats(preferences.filter(item => item.favorite).map(item => item.chatId).slice(0, 500));
     }, error => console.warn('[NEXORA inbox] Chat settings could not be loaded:', error));
   }, [currentUser.id]);
 
@@ -332,8 +334,9 @@ export default function NewInboxView({
     return source.filter(chat => {
       const isArchived = archivedChats.includes(chat.id);
       if (inboxTab === 'archived' && !isArchived) return false;
-      if ((inboxTab === 'chats' || inboxTab === 'groups' || inboxTab === 'unread') && isArchived) return false;
+      if ((inboxTab === 'chats' || inboxTab === 'groups' || inboxTab === 'unread' || inboxTab === 'favorites') && isArchived) return false;
       if (inboxTab === 'unread' && (chat.unreadCount <= 0 || chat.requestStatus === 'pending')) return false;
+      if (inboxTab === 'favorites' && (!favoriteChats.includes(chat.id) || chat.requestStatus === 'pending')) return false;
       if (inboxTab === 'chats' && (chat.isGroup || chat.requestStatus === 'pending')) return false;
       if (inboxTab === 'groups' && !chat.isGroup) return false;
       if (inboxTab === 'requests' && chat.requestStatus !== 'pending') return false;
@@ -355,7 +358,7 @@ export default function NewInboxView({
       const bTime = b.lastTimestamp ? new Date(b.lastTimestamp).getTime() : 0;
       return bTime - aTime;
     });
-  }, [chats, searchQuery, inboxTab, archivedChats, pinnedChats, messageRequests]);
+  }, [chats, searchQuery, inboxTab, archivedChats, pinnedChats, favoriteChats, messageRequests]);
 
   const tabCounts = useMemo(() => ({
     chats: chats.filter(chat => !chat.isGroup && !archivedChats.includes(chat.id)).length,
@@ -363,7 +366,8 @@ export default function NewInboxView({
     requests: messageRequests.length,
     archived: chats.filter(chat => archivedChats.includes(chat.id)).length,
     unread: chats.filter(chat => !archivedChats.includes(chat.id) && chat.requestStatus !== 'pending' && chat.unreadCount > 0).length,
-  }), [chats, archivedChats, messageRequests]);
+    favorites: chats.filter(chat => !archivedChats.includes(chat.id) && chat.requestStatus !== 'pending' && favoriteChats.includes(chat.id)).length,
+  }), [chats, archivedChats, favoriteChats, messageRequests]);
 
   const availableUsers = useMemo(() => {
     const q = userSearchQuery.toLowerCase();
@@ -932,6 +936,7 @@ export default function NewInboxView({
               { id: 'chats', label: copy.inboxChats, count: tabCounts.chats },
               { id: 'groups', label: 'Groups', count: tabCounts.groups },
               { id: 'unread', label: 'Unread', count: tabCounts.unread },
+              { id: 'favorites', label: 'Favorites', count: tabCounts.favorites },
               { id: 'circles', label: 'Circles' },
               { id: 'requests', label: copy.inboxRequests, count: tabCounts.requests },
               { id: 'archived', label: copy.inboxArchived, count: tabCounts.archived },
@@ -1103,6 +1108,7 @@ export default function NewInboxView({
               <div className="flex min-w-0 items-center justify-between gap-2">
               {/* Conversation organisation controls; saved per account on this device. */}
               <div className="flex shrink-0 items-center gap-1">
+                <button type="button" aria-pressed={favoriteChats.includes(activeChat.id)} onClick={() => { const favorite = !favoriteChats.includes(activeChat.id); setFavoriteChats(previous => favorite ? [activeChat.id, ...previous].slice(0, 500) : previous.filter(id => id !== activeChat.id)); void setInboxChatPreference(currentUser.id, activeChat.id, { favorite }).catch(error => console.warn('[NEXORA inbox] Could not sync favorite:', error)); }} className={`p-2 rounded-xl border border-white/10 bg-white/5 ${favoriteChats.includes(activeChat.id) ? 'text-amber-300' : 'text-zinc-300'} hover:text-amber-200`} aria-label={favoriteChats.includes(activeChat.id) ? 'Remove from favorites' : 'Add to favorites'} title={favoriteChats.includes(activeChat.id) ? 'Remove from favorites' : 'Add to favorites'}><Star className="w-4 h-4" fill={favoriteChats.includes(activeChat.id) ? 'currentColor' : 'none'} /></button>
                 <button type="button" aria-pressed={pinnedChats.includes(activeChat.id)} onClick={() => { const pinned = !pinnedChats.includes(activeChat.id); setPinnedChats(previous => pinned ? [activeChat.id, ...previous].slice(0, 500) : previous.filter(id => id !== activeChat.id)); void setInboxChatPreference(currentUser.id, activeChat.id, { pinned }).catch(error => console.warn('[NEXORA inbox] Could not sync pin:', error)); }} className="p-2 rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:text-violet-200" aria-label={pinnedChats.includes(activeChat.id) ? 'Unpin conversation' : 'Pin conversation'} title={pinnedChats.includes(activeChat.id) ? 'Unpin conversation' : 'Pin conversation'}><Pin className="w-4 h-4" /></button>
                 <button type="button" aria-pressed={mutedChats.includes(activeChat.id)} onClick={() => { const muted = !mutedChats.includes(activeChat.id); setMutedChats(previous => muted ? [activeChat.id, ...previous].slice(0, 500) : previous.filter(id => id !== activeChat.id)); void setInboxChatPreference(currentUser.id, activeChat.id, { muted }).catch(error => console.warn('[NEXORA inbox] Could not sync mute:', error)); }} className="p-2 rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:text-violet-200" aria-label={mutedChats.includes(activeChat.id) ? 'Unmute conversation notifications' : 'Mute conversation notifications'} title={mutedChats.includes(activeChat.id) ? 'Unmute notifications' : 'Mute notifications'}>{mutedChats.includes(activeChat.id) ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}</button>
                 <button type="button" aria-pressed={archivedChats.includes(activeChat.id)} onClick={() => { const isArchived = archivedChats.includes(activeChat.id); setArchivedChats(previous => isArchived ? previous.filter(id => id !== activeChat.id) : [...previous, activeChat.id].slice(-500)); void setInboxChatPreference(currentUser.id, activeChat.id, { archived: !isArchived }).catch(error => console.warn('[NEXORA inbox] Could not sync archive:', error)); if (!isArchived) setActiveChatId(null); }} className="p-2 rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:text-violet-200" aria-label={archivedChats.includes(activeChat.id) ? 'Restore conversation' : 'Archive conversation'} title={archivedChats.includes(activeChat.id) ? 'Restore conversation' : 'Archive conversation'}><Archive className="w-4 h-4" /></button>
