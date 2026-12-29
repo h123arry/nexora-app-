@@ -38,7 +38,7 @@ test('profile video tiles render still posters, never inline-playing video eleme
 
 test('social media URLs are validated across feed, stories, search, activity, circles and shared media', async () => {
   const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
-  const [feedPost, stories, circles, gallery, search, activity, notifications, activityRow, circlesView, messages, createGroup, newGroup, circleMembers, circleGovernance, inbox, explore, storiesView, sidebar, saved, share, rightSidebar, reactionDetails, weave, giftFriend, callScreen, immersive, admin, creatorDashboard, liveView, voh, storageCenter] = await Promise.all([
+  const [feedPost, stories, circles, gallery, search, activity, notifications, activityRow, circlesView, messages, createGroup, newGroup, circleMembers, circleGovernance, inbox, explore, storiesView, sidebar, saved, share, rightSidebar, reactionDetails, weave, giftFriend, callScreen, immersive, admin, creatorDashboard, liveView, voh, storageCenter, communitiesHub] = await Promise.all([
     read('../src/components/FeedPostCard.tsx'),
     read('../src/components/StoryRail.tsx'),
     read('../src/components/CircleFeedPanel.tsx'),
@@ -70,6 +70,7 @@ test('social media URLs are validated across feed, stories, search, activity, ci
     read('../src/components/LiveView.tsx'),
     read('../src/components/VohAiView.tsx'),
     read('../src/components/StorageDataCenterModal.tsx'),
+    read('../src/components/CommunitiesHubView.tsx'),
   ]);
   assert.match(feedPost, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.avatar\)\)/);
   assert.match(feedPost, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.videoUrl\)\)/);
@@ -111,6 +112,9 @@ test('social media URLs are validated across feed, stories, search, activity, ci
   assert.match(liveView, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(replayUrl\)\)/);
   assert.match(voh, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(u\.avatar\)\)/);
   assert.match(storageCenter, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(item\.url\)\)/);
+  assert.match(communitiesHub, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(selectedCircle\.bannerImage \|\| ''\)\)/);
+  assert.match(communitiesHub, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(pg\.avatar \|\| ''\)\)/);
+  assert.match(communitiesHub, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(post\.image\)\)/);
 });
 
 test('opening a profile tile still resolves the latest Spark-aware post projection', () => {
