@@ -2349,7 +2349,7 @@ body {
   }
   .nx-profile-stats {
     grid-template-columns: repeat(3,minmax(0,1fr));
-    gap: 6px;
+    gap: 0;
   }
   .nx-profile-stats > div {
     min-height: 54px;
