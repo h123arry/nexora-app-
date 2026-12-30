@@ -836,14 +836,20 @@ export default function NexoraVideoPlayer({
       setIsPlaying(false);
       setShowPlayStateIndicator('pause');
     } else {
-      if (showPostRoll || videoRef.current.ended || videoRef.current.currentTime >= duration - 0.05) {
-        videoRef.current.currentTime = 0;
+      // Only restart after a genuinely completed playback. React's duration
+      // state can briefly be zero/stale while native metadata is settling;
+      // comparing currentTime against that state incorrectly rewound paused
+      // videos to the beginning on the next tap.
+      const mediaDuration = video.duration;
+      const hasReachedEnd = video.ended
+        || (Number.isFinite(mediaDuration) && mediaDuration > 0 && video.currentTime >= mediaDuration - 0.05);
+      if (showPostRoll || hasReachedEnd) {
+        video.currentTime = 0;
         setCurrentTime(0);
         setShowPostRoll(false);
       }
-      // Keep the existing media element and its currentTime when resuming.
-      // The playback manager now restores saved progress only for a fresh element.
-      globalVideoPlaybackManager.play(playerId, videoRef.current, finalVideoUrl)
+      // Preserve the media element's exact position when resuming.
+      globalVideoPlaybackManager.play(playerId, video, finalVideoUrl)
         .then((played) => {
           if (played) {
             setIsPlaying(true);
@@ -1750,8 +1756,20 @@ export default function NexoraVideoPlayer({
                  className="flex items-center gap-2 text-xs font-mono text-white/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] mt-1 cursor-pointer hover:text-violet-300 transition-colors pointer-events-auto" 
                  onClick={(e) => { e.stopPropagation(); onViewSound?.(post.id); }}
                >
-                 <div className="w-5 h-5 rounded-full bg-black/40 border border-white/20 flex items-center justify-center shrink-0">
-                   <Music className="w-3 h-3 text-violet-400 animate-spin-slow" />
+                 <div className="w-6 h-6 rounded-full overflow-hidden border border-white/45 bg-black/60 shrink-0 animate-spin-slow shadow-md">
+                   <img
+                     src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(
+                       (post as any).soundCreatorAvatar
+                       || (post as any).originalSoundCreatorAvatar
+                       || (post as any).soundOwnerAvatar
+                       || post.avatar
+                     ))}
+                     alt=""
+                     className="h-full w-full object-cover"
+                     loading="lazy"
+                     decoding="async"
+                     onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                   />
                  </div>
                  <span className="truncate max-w-[200px]">
                    {post.soundTitle || `Original Sound - ${post.name}`}
@@ -1981,6 +1999,16 @@ export default function NexoraVideoPlayer({
 
       {/* Floating Bottom custom simplified controls block */}
       <div className="absolute top-4 right-4 flex items-center gap-2 z-10">
+        {/* More actions stay one tap away; the existing action sheet owns download/save/report actions. */}
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setIsQuickActionsOpen(true); }}
+          className="p-2 bg-black/60 hover:bg-black/85 border border-white/10 backdrop-blur-md rounded-full text-white transition-all cursor-pointer active:scale-90 shadow-md"
+          title="More video actions"
+          aria-label="More video actions"
+        >
+          <MoreVertical className="w-4 h-4" />
+        </button>
         {/* Maximize / Fullscreen Button */}
         <button
           onClick={(e) => {
