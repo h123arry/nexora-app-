@@ -58,3 +58,11 @@ test('production deployment includes critical live messaging, account lifecycle 
     assert.ok(workflow.includes(name), `missing post-deploy verification for ${name}`);
   }
 });
+
+test('production deployment never auto-enables Google Cloud APIs or changes billing', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/deploy-production-founding-members.yml', import.meta.url), 'utf8');
+  assert.ok(workflow.includes('google-github-actions/setup-gcloud@v2'), 'production API preflight must use the authenticated gcloud CLI');
+  assert.ok(workflow.includes('gcloud services list --enabled'), 'production deployment must inspect enabled APIs before invoking Firebase deploy');
+  assert.ok(workflow.includes('No APIs were enabled and billing was not changed.'), 'skipped deployments must explicitly preserve project APIs and billing');
+  assert.ok(!workflow.includes('gcloud services enable'), 'production deployment must never enable Google Cloud APIs');
+});
