@@ -31,8 +31,10 @@ test('profile video tiles prefer saved still posters and fall back to a decoded 
   assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(quote\.image/);
   assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(spark\.avatar/);
   assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(thumbnail\)\)/);
-  assert.doesNotMatch(grid, /<video[\s\S]*?onLoadedMetadata/);
-  assert.match(grid, /onError=\{handleProfileGridThumbnailError\}/);
+  assert.match(grid, /<video[\s\S]*?onLoadedMetadata/);
+  assert.match(grid, /failedVideoPosterIds\.has\(post\.id\)/);
+  assert.match(grid, /failedVideoIds\.has\(post\.id\)/);
+  assert.match(grid, /onError=\{\(\) => setFailedVideoIds/);
   assert.match(profile, /function handleProfileGridThumbnailError\(/);
 });
 
