@@ -836,14 +836,20 @@ export default function NexoraVideoPlayer({
       setIsPlaying(false);
       setShowPlayStateIndicator('pause');
     } else {
-      if (showPostRoll || videoRef.current.ended || videoRef.current.currentTime >= duration - 0.05) {
-        videoRef.current.currentTime = 0;
+      // Only restart after a genuinely completed playback. React's duration
+      // state can briefly be zero/stale while native metadata is settling;
+      // comparing currentTime against that state incorrectly rewound paused
+      // videos to the beginning on the next tap.
+      const mediaDuration = video.duration;
+      const hasReachedEnd = video.ended
+        || (Number.isFinite(mediaDuration) && mediaDuration > 0 && video.currentTime >= mediaDuration - 0.05);
+      if (showPostRoll || hasReachedEnd) {
+        video.currentTime = 0;
         setCurrentTime(0);
         setShowPostRoll(false);
       }
-      // Keep the existing media element and its currentTime when resuming.
-      // The playback manager now restores saved progress only for a fresh element.
-      globalVideoPlaybackManager.play(playerId, videoRef.current, finalVideoUrl)
+      // Preserve the media element's exact position when resuming.
+      globalVideoPlaybackManager.play(playerId, video, finalVideoUrl)
         .then((played) => {
           if (played) {
             setIsPlaying(true);
