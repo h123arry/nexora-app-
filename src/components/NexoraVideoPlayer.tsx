@@ -826,8 +826,12 @@ export default function NexoraVideoPlayer({
   }, [currentTime]);
 
   const togglePlayback = () => {
-    if (!videoRef.current) return;
-    if (isPlaying) {
+    const video = videoRef.current;
+    if (!video) return;
+
+    // Read the media element's actual state rather than React state, which can
+    // lag behind native WebView playback events after a tap.
+    if (!video.paused && !video.ended) {
       globalVideoPlaybackManager.pause(playerId);
       setIsPlaying(false);
       setShowPlayStateIndicator('pause');
@@ -1586,6 +1590,13 @@ export default function NexoraVideoPlayer({
               playsInline
               preload={isReleased ? "none" : (preloadMode || ((isNearby || shouldPreload) ? "auto" : "none"))}
               muted={isMuted}
+              // Prevent the browser/WebView's native video-click action from
+              // independently toggling playback (which can restart at 0).
+              // All taps are handled by the gesture controller on the frame.
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
               onLoadStart={() => { setIsReady(false); setIsBuffering(true); }}
               onLoadedMetadata={handleLoadedMetadata}
               onLoadedData={markVideoReady}
