@@ -20,7 +20,7 @@ test('profile grid is a clean three-column portrait gallery with views as its on
   assert.match(styles, /aspect-ratio: 3 \/ 4 !important/);
 });
 
-test('profile video tiles render still posters, never inline-playing video elements', () => {
+test('profile video tiles prefer saved still posters and fall back to a decoded video frame', () => {
   const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
   assert.match(grid, /data-profile-video-poster-fallback/);
   assert.match(grid, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(thumbnail\)\)/);
@@ -34,6 +34,13 @@ test('profile video tiles render still posters, never inline-playing video eleme
   assert.doesNotMatch(grid, /<video[\s\S]*?onLoadedMetadata/);
   assert.match(grid, /onError=\{handleProfileGridThumbnailError\}/);
   assert.match(profile, /function handleProfileGridThumbnailError\(/);
+});
+
+
+test('profile statistics rows have no full-width divider or artificial row gap', () => {
+  const stats = profile.slice(profile.indexOf('nx-profile-stats mx-auto'), profile.indexOf('</div>', profile.indexOf('nx-profile-stats mx-auto')) + 6);
+  assert.doesNotMatch(stats, /col-span-3 h-px/);
+  assert.match(styles, /\.nx-profile-stats \{[\s\S]*?gap: 0;/);
 });
 
 test('social media URLs are validated across feed, stories, search, activity, circles and shared media', async () => {
