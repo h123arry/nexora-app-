@@ -2228,7 +2228,7 @@ body {
   background: rgba(113,56,255,.15);
 }
 .nx-profile-stats {
-  gap: 8px;
+  gap: 0;
   margin-top: 4px;
 }
 .nx-profile-stats > div {
