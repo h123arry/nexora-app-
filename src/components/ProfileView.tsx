@@ -247,6 +247,8 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
   const attemptedPosterRepairs = useRef(new Set<string>());
   const temporaryPosterUrls = useRef<string[]>([]);
   const [repairedPosters, setRepairedPosters] = useState<Record<string, string>>({});
+  const [failedVideoPosterIds, setFailedVideoPosterIds] = useState<Set<string>>(() => new Set());
+  const [failedVideoIds, setFailedVideoIds] = useState<Set<string>>(() => new Set());
   const posterRepairSignature = gridPosts.map(post => `${post.id}:${post.videoUrl || ''}:${post.media || ''}:${(post as any).mediaType || (post as any).type || ''}:${(post as any).videoThumbnailUrl || ''}:${(post as any).posterUrl || ''}`).join('|');
 
   // Keep temporary frame URLs alive for the whole mounted gallery. Effect
@@ -354,6 +356,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
       {gridPosts.map(post => {
         const isVoice = post.isVoice || !!post.voiceAudioUrl || !!(post as any).audioUrl || post.content.includes('🎙') || post.voiceDuration;
         const mediaUrl = typeof post.media === 'string' ? post.media : '';
+        const videoSource = post.videoUrl || mediaUrl;
         const mediaType = String((post as any).mediaType || (post as any).type || '').toLowerCase();
         const isVideo = !!post.videoUrl || (mediaType === 'video' && !!mediaUrl) || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(mediaUrl);
         // Resolve actual uploaded media and saved posters across legacy and current post schemas.
@@ -421,7 +424,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
             <div className="absolute inset-0 w-full h-full z-0">
               {isVideo ? (
                 <div className="relative h-full w-full overflow-hidden bg-[#080d17]">
-                  {thumbnail ? (
+                  {thumbnail && !failedVideoPosterIds.has(post.id) ? (
                     <img
                       data-profile-video-poster-fallback
                       src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(thumbnail))}
@@ -430,7 +433,26 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
                       decoding="async"
                       aria-hidden="true"
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                      onError={handleProfileGridThumbnailError}
+                      onError={(event) => {
+                        setFailedVideoPosterIds(current => new Set(current).add(post.id));
+                        handleProfileGridThumbnailError(event);
+                      }}
+                    />
+                  ) : videoSource && !failedVideoIds.has(post.id) ? (
+                    <video
+                      src={safeMediaDeliveryUrl(normalizeMediaDeliveryUrl(videoSource))}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      aria-hidden="true"
+                      className="absolute inset-0 h-full w-full object-cover"
+                      onLoadedMetadata={(event) => {
+                        const video = event.currentTarget;
+                        if (Number.isFinite(video.duration) && video.duration > 0) {
+                          try { video.currentTime = Math.min(0.12, video.duration / 2); } catch { /* Frame extraction is best effort. */ }
+                        }
+                      }}
+                      onError={() => setFailedVideoIds(current => new Set(current).add(post.id))}
                     />
                   ) : (
                     <div className="absolute inset-0 bg-gradient-to-br from-[#101b2c] via-[#080d17] to-[#050914]" aria-hidden="true" />
@@ -2001,7 +2023,6 @@ export default function ProfileView({
                   {index < 2 && <span aria-hidden="true" className="pointer-events-none absolute right-0 top-1/2 h-4 w-px -translate-y-1/2 bg-white/10" />}
                 </button>
               ))}
-              <div aria-hidden="true" className="col-span-3 h-px bg-white/10" />
               {[
                 { label: 'Sparks', value: getSecondaryMetric('sparks') },
                 { label: 'Reputation', value: getSecondaryMetric('reputation') },
@@ -2064,14 +2085,13 @@ export default function ProfileView({
                     aria-label={tab.label}
                     aria-pressed={isActive}
                     title={tab.label}
-                    className={`relative min-h-10 min-w-[82px] shrink-0 flex justify-center items-center gap-1.5 rounded-lg border px-2.5 py-2 transition-all cursor-pointer focus-visible:outline-violet-300 ${
+                    className={`relative min-h-12 min-w-12 shrink-0 flex justify-center items-center rounded-xl border p-2.5 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-violet-300 ${
                       isActive
                         ? 'border-violet-300/45 bg-violet-500/15 text-white shadow-[inset_0_0_0_1px_rgba(167,139,250,0.12)] after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:rounded-full after:bg-violet-300'
                         : 'border-white/[0.06] bg-white/[0.025] text-zinc-300 hover:border-violet-300/25 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
-                    <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-violet-200' : 'text-zinc-400'}`} aria-hidden="true" />
-                    <span className="text-[11px] sm:text-xs font-semibold tracking-normal">{tab.label}</span>
+                    <Icon className={`h-7 w-7 shrink-0 ${isActive ? 'text-violet-200' : 'text-zinc-400'}`} aria-hidden="true" />
                   </button>
                 );
               })}

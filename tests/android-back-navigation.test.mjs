@@ -106,7 +106,9 @@ test('profile grid keeps the Midnight Luxury identity and shows only views over 
   assert.doesNotMatch(grid, /\{post\.content\}|\{post\.voiceTranscript/, 'captions and transcripts must never be rendered as profile-grid thumbnail fallbacks');
   assert.doesNotMatch(grid, /pink-|fuchsia-|rose-|bg-pink|to-pink/i, 'avoid childish pink and fuchsia grid treatments');
   assert.ok(grid.includes('nx-profile-grid-views'), 'only the total views count should overlay the thumbnail');
-  assert.doesNotMatch(grid, /ProfileMediaStats|Pinned Post|videoDuration \|\| 'Video'|<video/, 'no engagement rows, video badges, or inline playback in profile tiles');
+  assert.doesNotMatch(grid, /ProfileMediaStats|Pinned Post|videoDuration \|\| 'Video'/, 'no engagement rows or video badges in profile tiles');
+  assert.match(grid, /<video[\s\S]*?muted[\s\S]*?playsInline[\s\S]*?preload="metadata"/, 'video fallback must stay muted and metadata-only');
+  assert.doesNotMatch(grid, /<video[^>]*autoplay|<video[^>]*controls/, 'video-frame fallback must not autoplay or expose playback controls');
   assert.match(styles, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(styles, /\.nx-profile-grid-views/);
   assert.doesNotMatch(styles, /\.nx-profile-media-stats/);

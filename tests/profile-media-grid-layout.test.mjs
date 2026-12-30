@@ -20,7 +20,7 @@ test('profile grid is a clean three-column portrait gallery with views as its on
   assert.match(styles, /aspect-ratio: 3 \/ 4 !important/);
 });
 
-test('profile video tiles render still posters, never inline-playing video elements', () => {
+test('profile video tiles prefer saved still posters and fall back to a decoded video frame', () => {
   const grid = profile.slice(profile.indexOf('const MediaGrid ='), profile.indexOf('interface ProfileViewProps'));
   assert.match(grid, /data-profile-video-poster-fallback/);
   assert.match(grid, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(thumbnail\)\)/);
@@ -31,9 +31,28 @@ test('profile video tiles render still posters, never inline-playing video eleme
   assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(quote\.image/);
   assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(spark\.avatar/);
   assert.match(profile, /safeMediaDeliveryUrl\(normalizeMediaDeliveryUrl\(thumbnail\)\)/);
-  assert.doesNotMatch(grid, /<video[\s\S]*?onLoadedMetadata/);
-  assert.match(grid, /onError=\{handleProfileGridThumbnailError\}/);
+  assert.match(grid, /<video[\s\S]*?onLoadedMetadata/);
+  assert.match(grid, /failedVideoPosterIds\.has\(post\.id\)/);
+  assert.match(grid, /failedVideoIds\.has\(post\.id\)/);
+  assert.match(grid, /onError=\{\(\) => setFailedVideoIds/);
   assert.match(profile, /function handleProfileGridThumbnailError\(/);
+});
+
+
+test('profile content navigation uses larger icon-only tabs with accessible names', () => {
+  const start = profile.indexOf('nx-profile-tabs-track');
+  const end = profile.indexOf('/* Profile Tab Content Area */', start);
+  const tabs = profile.slice(start, end);
+  assert.match(tabs, /min-w-12/);
+  assert.match(tabs, /h-7 w-7/);
+  assert.match(tabs, /aria-label=\{tab\.label\}/);
+  assert.doesNotMatch(tabs, /<span/);
+});
+
+test('profile statistics rows have no full-width divider or artificial row gap', () => {
+  const stats = profile.slice(profile.indexOf('nx-profile-stats mx-auto'), profile.indexOf('</div>', profile.indexOf('nx-profile-stats mx-auto')) + 6);
+  assert.doesNotMatch(stats, /col-span-3 h-px/);
+  assert.match(styles, /\.nx-profile-stats \{[\s\S]*?gap: 0;/);
 });
 
 test('social media URLs are validated across feed, stories, search, activity, circles and shared media', async () => {
