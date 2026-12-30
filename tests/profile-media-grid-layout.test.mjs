@@ -39,6 +39,16 @@ test('profile video tiles prefer saved still posters and fall back to a decoded 
 });
 
 
+test('profile content navigation uses larger icon-only tabs with accessible names', () => {
+  const start = profile.indexOf('nx-profile-tabs-track');
+  const end = profile.indexOf('/* Profile Tab Content Area */', start);
+  const tabs = profile.slice(start, end);
+  assert.match(tabs, /min-w-12/);
+  assert.match(tabs, /h-7 w-7/);
+  assert.match(tabs, /aria-label=\{tab\.label\}/);
+  assert.doesNotMatch(tabs, /<span[^>]*>\{tab\.label\}<\\/span>/);
+});
+
 test('profile statistics rows have no full-width divider or artificial row gap', () => {
   const stats = profile.slice(profile.indexOf('nx-profile-stats mx-auto'), profile.indexOf('</div>', profile.indexOf('nx-profile-stats mx-auto')) + 6);
   assert.doesNotMatch(stats, /col-span-3 h-px/);
