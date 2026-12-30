@@ -2085,14 +2085,13 @@ export default function ProfileView({
                     aria-label={tab.label}
                     aria-pressed={isActive}
                     title={tab.label}
-                    className={`relative min-h-10 min-w-[82px] shrink-0 flex justify-center items-center gap-1.5 rounded-lg border px-2.5 py-2 transition-all cursor-pointer focus-visible:outline-violet-300 ${
+                    className={`relative min-h-12 min-w-12 shrink-0 flex justify-center items-center rounded-xl border p-2.5 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-violet-300 ${
                       isActive
                         ? 'border-violet-300/45 bg-violet-500/15 text-white shadow-[inset_0_0_0_1px_rgba(167,139,250,0.12)] after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:rounded-full after:bg-violet-300'
                         : 'border-white/[0.06] bg-white/[0.025] text-zinc-300 hover:border-violet-300/25 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
-                    <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-violet-200' : 'text-zinc-400'}`} aria-hidden="true" />
-                    <span className="text-[11px] sm:text-xs font-semibold tracking-normal">{tab.label}</span>
+                    <Icon className={`h-7 w-7 shrink-0 ${isActive ? 'text-violet-200' : 'text-zinc-400'}`} aria-hidden="true" />
                   </button>
                 );
               })}
