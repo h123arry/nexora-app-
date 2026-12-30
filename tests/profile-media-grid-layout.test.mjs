@@ -46,7 +46,7 @@ test('profile content navigation uses larger icon-only tabs with accessible name
   assert.match(tabs, /min-w-12/);
   assert.match(tabs, /h-7 w-7/);
   assert.match(tabs, /aria-label=\{tab\.label\}/);
-  assert.doesNotMatch(tabs, /<span[^>]*>\{tab\.label\}<\\/span>/);
+  assert.doesNotMatch(tabs, /<span/);
 });
 
 test('profile statistics rows have no full-width divider or artificial row gap', () => {
