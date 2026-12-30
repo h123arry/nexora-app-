@@ -356,6 +356,7 @@ const MediaGrid = React.memo(({ gridPosts, pinnedPostIds, onSelectPost, repairVi
       {gridPosts.map(post => {
         const isVoice = post.isVoice || !!post.voiceAudioUrl || !!(post as any).audioUrl || post.content.includes('🎙') || post.voiceDuration;
         const mediaUrl = typeof post.media === 'string' ? post.media : '';
+        const videoSource = post.videoUrl || mediaUrl;
         const mediaType = String((post as any).mediaType || (post as any).type || '').toLowerCase();
         const isVideo = !!post.videoUrl || (mediaType === 'video' && !!mediaUrl) || /\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(mediaUrl);
         // Resolve actual uploaded media and saved posters across legacy and current post schemas.
