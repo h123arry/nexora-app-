@@ -519,7 +519,7 @@ export default function ImmersiveVideoViewer({
                     }}
                   />
                   {isCurrent && !isCommentsOpen && (
-                    <div className="nx-profile-video-actions absolute right-3 z-30 flex flex-col items-center gap-3" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 112px)' }} aria-label="Video actions">
+                    <div className="nx-profile-video-actions absolute right-3 z-30 flex flex-col items-center gap-3" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)' }} aria-label="Video actions">
                       <button type="button" onClick={event => { event.stopPropagation(); void handleLike(post.id); }} disabled={isProcessing} aria-label={isPostSparked ? 'Un-spark video' : 'Spark video'} className={`flex min-w-11 flex-col items-center gap-1 text-white drop-shadow-lg ${isPostSparked ? 'text-violet-300' : ''}`}>
                         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm"><Zap className={`h-6 w-6 ${isPostSparked ? 'fill-current text-violet-300' : ''}`} /></span><span className="text-[10px] font-semibold tabular-nums">{post.likes || 0}</span>
                       </button>
