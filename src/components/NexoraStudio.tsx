@@ -220,7 +220,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
       return { clip, start, end: cursor, duration };
     });
   }, [clips]);
-  const snapshot = useMemo<StudioSnapshot>(() => ({ clips, selectedId, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, visualFilter, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition }), [clips, selectedId, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, visualFilter, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition]);
+  const snapshot = useMemo<StudioSnapshot>(() => ({ clips, coverFrame, coverFrameTime, selectedId, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, visualFilter, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition }), [clips, coverFrame, coverFrameTime, selectedId, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, visualFilter, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition]);
   const visibleEditTemplates = useMemo(() => searchStudioEditTemplates(templateSearch, templateCategory), [templateSearch, templateCategory]);
   const estimatedExportSizeMb = useMemo(() => estimateStudioExportSizeBytes(totalDuration, exportResolution, exportQuality) / (1024 * 1024), [totalDuration, exportResolution, exportQuality]);
 
@@ -492,6 +492,8 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
 
   const applySnapshot = useCallback((value: StudioSnapshot) => {
     setClips(value.clips);
+    setCoverFrame(value.coverFrame);
+    setCoverFrameTime(value.coverFrameTime);
     setSelectedId(value.selectedId);
     setSoundtrack(value.soundtrack);
     setVoiceover(value.voiceover);
