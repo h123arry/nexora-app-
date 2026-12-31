@@ -2166,7 +2166,7 @@ const publicProfile = (uid) => ({
       ...post, id: 'unlinked-cover', mediaAssetIds: ['video-asset-1']
     }));
     await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'partial-cover'), {
-      ...post, id: 'partial-cover', videoThumbnailMediaAssetId: undefined
+      ...post, id: 'partial-cover', videoThumbnailMediaAssetId: null
     }));
   });
 
