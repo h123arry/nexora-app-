@@ -4,19 +4,21 @@ import { readFile } from 'node:fs/promises';
 
 const read = (path: string) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('reusable sound publishing validates owner, supported audio, size, duration and creator rights', async () => {
+test('reusable sound publishing validates ownership, audio type, size, duration and creator rights', async () => {
   const source = await read('src/services/firebase/soundLibraryService.ts');
-  for (const token of ['requireOwner(input.uid)', 'validateSound(input.file, input.durationSeconds)', 'rightsConfirmed !== true', 'MAX_SOUND_BYTES = 50 * 1024 * 1024', 'MAX_SOUND_SECONDS = 30 * 60', "status: 'draft'", "status: 'published'", 'creatorUsername', 'creatorAvatar']) {
+  for (const token of ['requireOwner(input.uid)', 'validateSound(input.file, input.durationSeconds)', 'rightsConfirmed !== true', 'MAX_SOUND_BYTES = 50 * 1024 * 1024', 'MAX_SOUND_SECONDS = 30 * 60', "status: 'draft'", "status: 'published'", "metadata: { purpose: 'sound' }", 'creatorUsername', 'creatorAvatar']) {
     assert.ok(source.includes(token), token);
   }
 });
 
-test('sound storage stays private during draft and permits signed-in playback after publication', async () => {
-  const rules = await read('storage.rules');
-  assert.match(rules, /match \/sounds\/\{userId\}\/\{soundId\}\/original/);
-  assert.match(rules, /request\.auth\.uid == userId \|\| soundIsPublished\(\)/);
-  assert.match(rules, /data\.get\('status', ''\) == 'published'/);
-  assert.match(rules, /request\.resource\.metadata\.soundId == soundId/);
+test('published sound audio is served through authenticated, owner-bound R2 delivery', async () => {
+  const server = await read('server.ts');
+  assert.ok(server.includes("metadata.purpose)"));
+  assert.ok(server.includes("'group-photo', 'sound'"));
+  assert.ok(server.includes("soundMediaRouter.get('/:soundId/audio'"));
+  assert.ok(server.includes("asset?.purpose !== 'sound'"));
+  assert.ok(server.includes("asset?.storageProvider !== 'r2'"));
+  assert.ok(server.includes("asset.storagePath !== `users/${sound.ownerId}/media/${sound.audioMediaId}`"));
 });
 
 test('sound catalogue Firestore rules preserve immutable creator ownership and public-only discovery', async () => {
@@ -24,7 +26,8 @@ test('sound catalogue Firestore rules preserve immutable creator ownership and p
   assert.match(rules, /match \/sounds\/\{soundId\}/);
   assert.match(rules, /resource\.data\.status == 'published' \|\| resource\.data\.ownerId == request\.auth\.uid/);
   assert.match(rules, /request\.resource\.data\.ownerId == resource\.data\.ownerId/);
-  assert.match(rules, /hasOnly\(\['audioPath', 'status', 'updatedAt'\]\)/);
+  assert.match(rules, /hasOnly\(\['audioPath', 'audioMediaId', 'status', 'updatedAt'\]\)/);
+  assert.match(rules, /request\.resource\.data\.rightsConfirmedAt == request\.time/);
 });
 
 test('Studio imports, browses and applies community sounds with source attribution on published posts', async () => {
