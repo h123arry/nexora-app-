@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, startAfter, updateDoc, type DocumentData, type QueryDocumentSnapshot, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, limit, query, serverTimestamp, startAfter, updateDoc, type DocumentData, type QueryDocumentSnapshot, where } from 'firebase/firestore';
 import { auth, db } from './config';
 import { uploadMediaFile } from './storageService';
 import { apiRequestUrl } from '../../lib/apiBaseUrl';
@@ -123,16 +123,16 @@ export interface NexoraSoundPage {
 
 /**
  * Read one bounded page of the public catalogue. Ordering uses the existing
- * single-field createdAt index only; publication status and text search are
- * filtered client-side to avoid introducing a composite-index dependency.
+ * status equality index only; the snapshot cursor uses Firestore's implicit
+ * document-ID ordering, avoiding a composite-index dependency.
  */
 export async function listNexoraSoundsPage(cursor: NexoraSoundCursor = null, maxItems = 40): Promise<NexoraSoundPage> {
   const safeLimit = Math.min(60, Math.max(1, Math.floor(maxItems)));
-  const constraints = [orderBy('createdAt', 'desc'), ...(cursor ? [startAfter(cursor)] : []), limit(safeLimit)];
+  const constraints = [where('status', '==', 'published'), ...(cursor ? [startAfter(cursor)] : []), limit(safeLimit)];
   const snapshot = await getDocs(query(collection(db, 'sounds'), ...constraints));
   const sounds = snapshot.docs
     .map(item => ({ id: item.id, ...item.data() } as NexoraSound))
-    .filter(sound => sound.status === 'published');
+    .sort((a, b) => soundCreatedAtMillis(b.createdAt) - soundCreatedAtMillis(a.createdAt));
   return {
     sounds,
     nextCursor: snapshot.docs[snapshot.docs.length - 1] || null,
