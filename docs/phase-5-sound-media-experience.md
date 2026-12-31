@@ -29,3 +29,25 @@ The sound layer is browser-local. It does not request microphone permission, cap
 ## Remaining owner-controlled acceptance gates
 
 Source changes cannot prove Cloud Run, Eventarc, CDN signing, private-origin permissions or real staging playback are configured. Those require the staging deployment procedure in the Phase 3 video intelligence runbook. Do not mark those external gates as passed from repository CI alone.
+
+## Reusable creator sound library
+
+The reusable sound flow is implemented as a public catalogue backed by Firestore metadata and the existing R2 media pipeline (not Firebase Storage):
+
+- Creators can import an audio file in Studio before adding video clips, preview it, and publish it independently as a reusable sound.
+- Supported formats follow the R2 audio allowlist; uploads are capped at 50 MiB and 30 minutes.
+- Publishing requires an explicit declaration that the creator owns the audio or has permission to share it.
+- Public catalogue entries retain immutable creator identity and source metadata. Draft entries are owner-only.
+- Sound audio is uploaded as an R2 media asset with purpose=sound. Firestore publication is bound to the exact verified owner, media ID, R2 storage path, content type and size.
+- Playback is authenticated and streamed through the Nexora API from a short-lived R2-signed request. It supports byte-range requests for seeking and does not expose a permanent public object URL.
+- Studio can search and use a community sound. The resulting video post stores the sound ID, title and original creator identity.
+- Video sound attribution opens the corresponding sound detail surface, where the sound can be previewed and reused.
+- A creator cannot republish a selected community sound as their own from the Studio sound library.
+- Removed catalogue entries are no longer discoverable or playable. Their R2 source object remains inaccessible through the sound endpoint and is eligible for later cleanup.
+
+## Sound catalogue operational boundaries
+
+- The R2 media service must be configured in the target environment. The client does not silently fall back to Firebase Storage for this feature.
+- The Firestore composite index for sounds.status and sounds.createdAt is included in firestore.indexes.json; it must be deployed with the normal index release.
+- Firestore and R2 security rules are enforced independently. Sound publication is denied unless the referenced R2 media asset is verified and owner-bound.
+- Rights confirmation is a creator declaration, not automated copyright detection or a guarantee that every upload is lawful. A full moderation/takedown workflow and automated rights matching are separate future work.
