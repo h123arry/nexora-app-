@@ -2365,7 +2365,7 @@ r2MediaRouter.post('/upload-intent', async (req, res) => {
     return res.status(400).json({ error: 'A valid media asset ID is required.' });
   }
   const purpose = metadata && typeof metadata.purpose === 'string'
-    && ['post', 'story', 'studio-export', 'profile-avatar', 'profile-cover', 'group-photo', 'sound'].includes(metadata.purpose)
+    && ['post', 'story', 'studio-export', 'studio-cover', 'profile-avatar', 'profile-cover', 'group-photo', 'sound'].includes(metadata.purpose)
     ? metadata.purpose : 'post';
   const objectKey = createR2ObjectKey(uid, mediaId);
   try {
