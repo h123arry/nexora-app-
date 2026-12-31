@@ -2952,6 +2952,7 @@ export default function FeedView({
                                     type="button"
                                     onClick={() => { setActiveReplyFieldId(c.id); void handleAddReplySubmit(post.id, c.id); }}
                                     disabled={Boolean(submittingReplies[c.id]) || !replyInputs[c.id]?.trim()}
+                                    aria-busy={Boolean(submittingReplies[c.id])}
                                     className="min-h-8 rounded-lg border border-violet-400/30 px-2.5 text-[10px] font-semibold text-violet-200 hover:bg-violet-500/10 disabled:opacity-45"
                                   >
                                     {submittingReplies[c.id] ? 'Sending…' : 'Try again'}
