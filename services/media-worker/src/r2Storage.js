@@ -99,10 +99,13 @@ async function createR2WorkerSignedUrl(config, method, objectKey, expiresSeconds
     });
     if (!response.ok) throw new Error(`NEXORA R2 signing broker rejected the request (${response.status})`);
     const signed = await response.json();
-    if (typeof signed?.url !== 'string' || !signed.url.startsWith('https://')) {
-      throw new Error('NEXORA R2 signing broker returned an invalid URL.');
+    let signedUrl;
+    try { signedUrl = new URL(signed?.url); } catch { throw new Error('NEXORA R2 signing broker returned an invalid URL.'); }
+    if (signedUrl.protocol !== 'https:' || signedUrl.hostname !== `${config.accountId}.r2.cloudflarestorage.com`
+      || !signedUrl.pathname.startsWith(`/${config.bucket}/`) || signedUrl.username || signedUrl.password) {
+      throw new Error('NEXORA R2 signing broker returned a URL outside the configured bucket.');
     }
-    return signed.url;
+    return signedUrl.toString();
   }
   return createR2WorkerUrl(config, method, objectKey, expiresSeconds);
 }
