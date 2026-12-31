@@ -60,7 +60,7 @@ NEXORA Studio is an in-app editing workspace inside the existing Create experien
 ### Phase 4 · Audio and captions
 - Clip-aligned waveform scrubbing and multi-region voiceover editing.
 - [x] Live mix preview with timeline-synchronized soundtrack and voiceover playback; device-level audio/video sync acceptance remains required.
-- Rights-cleared NEXORA soundtrack library; no unlicensed commercial tracks.
+- [x] Rights-cleared NEXORA soundtrack library with creator-owned original sound imports, creator rights confirmation, cross-creator reuse, preview, immutable attribution and authenticated playback (merged in `56942da76c`; live in production). No unlicensed commercial tracks.
 - [x] Caption/subtitle tracks with timed segments, editable text and accessible defaults.
 - Audio/video sync checks and export loudness safeguards.
 
