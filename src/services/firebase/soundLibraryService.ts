@@ -86,9 +86,9 @@ export async function getNexoraSound(soundId: string): Promise<NexoraSound | nul
   if (!snapshot.exists() || snapshot.get('status') !== 'published') return null;
   return { id: snapshot.id, ...snapshot.data() } as NexoraSound;
 }
-export async function getNexoraSoundUrl(sound: Pick<NexoraSound, 'audioPath'>): Promise<string> {
+export async function getNexoraSoundUrl(sound: Pick<NexoraSound, 'id' | 'audioPath'>): Promise<string> {
   if (!sound.audioPath || !sound.audioPath.startsWith('sounds/')) throw new Error('This sound is not available.');
-  const soundId = (sound as { id?: string }).id;
+  const soundId = sound.id;
   if (!soundId || !auth.currentUser) throw new Error('Sign in to play this sound.');
   const token = await auth.currentUser.getIdToken();
   const response = await fetch(apiRequestUrl(`/api/sounds/${encodeURIComponent(soundId)}/audio`), {
