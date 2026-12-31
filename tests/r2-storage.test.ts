@@ -220,3 +220,39 @@ test('R2 worker signer allows only owner-scoped user source reads and processed 
   assert.equal(isAllowedR2WorkerObject('PUT', 'users/user_1/media/asset_1', 'video/mp4'), false);
   assert.equal(isAllowedR2WorkerObject('PUT', 'processed/user_1/asset_1/123/../../private.mp4', 'video/mp4'), false);
 });
+
+
+
+test('GitHub Actions OIDC verifier refreshes JWKS once after a signing-key rotation', async () => {
+  const nowMs = Date.now();
+  const nowSeconds = Math.floor(nowMs / 1000);
+  const oldPair = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const newPair = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const oldJwk = { ...oldPair.publicKey.export({ format: 'jwk' }), kid: 'old-key', use: 'sig' };
+  const newJwk = { ...newPair.publicKey.export({ format: 'jwk' }), kid: 'rotated-key', use: 'sig' };
+  let fetchCount = 0;
+  const fetchImpl: typeof fetch = async () => {
+    fetchCount += 1;
+    return Response.json({ keys: fetchCount === 1 ? [oldJwk] : [newJwk] });
+  };
+  const claims = {
+    iss: 'https://token.actions.githubusercontent.com',
+    aud: 'nexora-r2-media-worker',
+    sub: 'repo:h123arry/nexora-app-:environment:nexora-production',
+    repository: 'h123arry/nexora-app-',
+    ref: 'refs/heads/main',
+    workflow_ref: 'h123arry/nexora-app-/.github/workflows/restore-r2-videos-no-cloud-run.yml@refs/heads/main',
+    environment: 'nexora-production',
+    event_name: 'schedule',
+    iat: nowSeconds,
+    exp: nowSeconds + 300,
+  };
+  const header = Buffer.from(JSON.stringify({ alg: 'RS256', kid: 'rotated-key' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const signingInput = `${header}.${payload}`;
+  const signature = sign('RSA-SHA256', Buffer.from(signingInput), newPair.privateKey).toString('base64url');
+  resetGitHubActionsOidcJwksCacheForTests();
+  const result = await verifyGitHubActionsOidcToken(`${signingInput}.${signature}`, { fetchImpl, nowMs });
+  assert.equal(result.event_name, 'schedule');
+  assert.equal(fetchCount, 2);
+});
