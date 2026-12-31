@@ -2156,6 +2156,7 @@ const publicProfile = (uid) => ({
     await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'forged-cover-owner'), {
       ...post, id: 'forged-cover-owner',
       mediaAssetIds: ['video-asset-1', 'studio-cover-bob'],
+      image: '/api/media/studio-cover-bob',
       videoThumbnailUrl: '/api/media/studio-cover-bob',
       videoThumbnailMediaAssetId: 'studio-cover-bob'
     }));
