@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createR2WorkerUrl, resolveR2WorkerConfig, uploadR2Object } from '../src/r2Storage.js';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { createR2WorkerUrl, downloadR2Object, resolveR2WorkerConfig, uploadR2Object } from '../src/r2Storage.js';
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -61,5 +61,107 @@ test('R2 rendition uploads include the exact content length for streamed PUT bod
   } finally {
     globalThis.fetch = originalFetch;
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('R2 worker accepts the production OIDC signing broker without long-lived R2 keys', () => {
+  const config = resolveR2WorkerConfig({
+    R2_ACCOUNT_ID: 'a'.repeat(32),
+    R2_BUCKET_NAME: 'nexora-media',
+    R2_ACCESS_KEY_ID: 'legacy-access-key-must-be-ignored',
+    R2_SECRET_ACCESS_KEY: 'legacy-secret-must-be-ignored',
+    R2_SIGNING_API_URL: 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign',
+  });
+  assert.equal(config.signingEndpoint, 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign');
+  assert.equal(config.accessKeyId, undefined);
+  assert.equal(config.secretAccessKey, undefined);
+  assert.throws(() => resolveR2WorkerConfig({
+    R2_ACCOUNT_ID: 'a'.repeat(32),
+    R2_BUCKET_NAME: 'nexora-media',
+    R2_SIGNING_API_URL: 'https://attacker.example/sign',
+  }), /NEXORA production HTTPS endpoint/);
+});
+
+test('R2 worker exchanges a short-lived GitHub identity for a scoped source URL', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'nexora-r2-oidc-'));
+  const destination = path.join(directory, 'source.mp4');
+  const config = resolveR2WorkerConfig({
+    R2_ACCOUNT_ID: 'a'.repeat(32),
+    R2_BUCKET_NAME: 'nexora-media',
+    R2_SIGNING_API_URL: 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign',
+  });
+  const originalFetch = globalThis.fetch;
+  const originalRequestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+  const originalRequestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+  process.env.ACTIONS_ID_TOKEN_REQUEST_URL = 'https://token.actions.githubusercontent.com/oidc?existing=1';
+  process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN = 'github-request-token';
+  const requests = [];
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url: String(url), options });
+    if (String(url).startsWith('https://token.actions.githubusercontent.com/oidc?')) {
+      return Response.json({ value: 'short-lived-github-identity' });
+    }
+    if (String(url) === 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign') {
+      return Response.json({ url: 'https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com/nexora-media/users/user_1/media/asset_1?signature=test' });
+    }
+    if (String(url).startsWith('https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com/nexora-media/users/user_1/media/asset_1?')) {
+      return new Response(Buffer.from('nexora-source-bytes'));
+    }
+    throw new Error('Unexpected fetch target');
+  };
+  try {
+    await downloadR2Object(config, 'users/user_1/media/asset_1', destination);
+    assert.equal(requests.length, 3);
+    const identityUrl = new URL(requests[0].url);
+    assert.equal(identityUrl.searchParams.get('audience'), 'nexora-r2-media-worker');
+    assert.equal(requests[0].options.headers.authorization, 'Bearer github-request-token');
+    assert.equal(requests[0].options.redirect, 'error');
+    assert.equal(requests[1].options.redirect, 'error');
+    assert.equal(requests[1].options.headers.authorization, 'Bearer short-lived-github-identity');
+    assert.equal(requests[2].options.redirect, 'error');
+    assert.deepEqual(JSON.parse(requests[1].options.body), {
+      method: 'GET',
+      objectKey: 'users/user_1/media/asset_1',
+      expiresSeconds: 900,
+    });
+    assert.equal(await readFile(destination, 'utf8'), 'nexora-source-bytes');
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalRequestUrl === undefined) delete process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+    else process.env.ACTIONS_ID_TOKEN_REQUEST_URL = originalRequestUrl;
+    if (originalRequestToken === undefined) delete process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+    else process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN = originalRequestToken;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('R2 worker rejects broker URLs outside the configured bucket', async () => {
+  const config = resolveR2WorkerConfig({
+    R2_ACCOUNT_ID: 'a'.repeat(32),
+    R2_BUCKET_NAME: 'nexora-media',
+    R2_SIGNING_API_URL: 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign',
+  });
+  const originalFetch = globalThis.fetch;
+  const originalRequestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+  const originalRequestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+  process.env.ACTIONS_ID_TOKEN_REQUEST_URL = 'https://token.actions.githubusercontent.com/oidc';
+  process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN = 'github-request-token';
+  globalThis.fetch = async url => {
+    if (String(url).startsWith('https://token.actions.githubusercontent.com/oidc?')) return Response.json({ value: 'short-lived-token' });
+    if (String(url) === 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign') {
+      return Response.json({ url: 'https://attacker.example/steal' });
+    }
+    throw new Error('The worker must reject the URL before requesting it.');
+  };
+  try {
+    await assert.rejects(downloadR2Object(config, 'users/user_1/media/asset_1', '/tmp/unused-r2-file'), /outside the configured bucket/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalRequestUrl === undefined) delete process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+    else process.env.ACTIONS_ID_TOKEN_REQUEST_URL = originalRequestUrl;
+    if (originalRequestToken === undefined) delete process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+    else process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN = originalRequestToken;
   }
 });
