@@ -71,6 +71,35 @@ service firebase.storage {
       allow read, write: if false;
     }
 
+
+    // Reusable sounds are private while draft and readable by signed-in Nexora
+    // members only after the matching catalogue record is published.
+    match /sounds/{userId}/{soundId}/original {
+      function soundRecordExists() {
+        return firestore.exists(/databases/(default)/documents/sounds/$(soundId));
+      }
+      function soundIsPublished() {
+        return soundRecordExists()
+          && firestore.get(/databases/(default)/documents/sounds/$(soundId)).data.get('status', '') == 'published'
+          && firestore.get(/databases/(default)/documents/sounds/$(soundId)).data.get('ownerId', '') == userId
+          && firestore.get(/databases/(default)/documents/sounds/$(soundId)).data.get('audioPath', '') == 'sounds/' + userId + '/' + soundId + '/original';
+      }
+      allow read: if signedIn() && (request.auth.uid == userId || soundIsPublished());
+      allow create: if isOwner(userId)
+        && request.resource.size > 0
+        && request.resource.size <= 104857600
+        && request.resource.contentType in [
+          'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/x-wav',
+          'audio/ogg', 'audio/webm', 'audio/opus', 'audio/flac'
+        ]
+        && soundRecordExists()
+        && firestore.get(/databases/(default)/documents/sounds/$(soundId)).data.get('ownerId', '') == userId
+        && firestore.get(/databases/(default)/documents/sounds/$(soundId)).data.get('status', '') == 'draft'
+        && request.resource.metadata.ownerId == userId
+        && request.resource.metadata.soundId == soundId;
+      allow update: if false;
+      allow delete: if isOwner(userId);
+    }
     match /{allPaths=**} {
       allow read, write: if false;
     }
