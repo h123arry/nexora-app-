@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createR2WorkerUrl, downloadR2Object, resolveR2WorkerConfig, uploadR2Object } from '../src/r2Storage.js';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -121,7 +121,7 @@ test('R2 worker exchanges a short-lived GitHub identity for a scoped source URL'
       expiresSeconds: 900,
       contentType: undefined,
     });
-    assert.equal((await import('node:fs/promises')).readFile ? await (await import('node:fs/promises')).readFile(destination, 'utf8') : '', 'nexora-source-bytes');
+    assert.equal(await readFile(destination, 'utf8'), 'nexora-source-bytes');
   } finally {
     globalThis.fetch = originalFetch;
     if (originalRequestUrl === undefined) delete process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
