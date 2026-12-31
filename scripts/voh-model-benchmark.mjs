@@ -37,8 +37,16 @@ if (args.has('--validate-only')) {
 const baseUrl = process.env.VOH_BENCHMARK_BASE_URL;
 const apiKey = process.env.VOH_BENCHMARK_API_KEY;
 const models = (process.env.VOH_BENCHMARK_MODELS || '').split(',').map(x => x.trim()).filter(Boolean);
-const repetitions = Math.max(1, Math.min(5, Number(process.env.VOH_BENCHMARK_REPETITIONS || 3)));
-const timeoutMs = Math.max(5000, Math.min(120000, Number(process.env.VOH_BENCHMARK_TIMEOUT_MS || 60000)));
+const repetitions = Number(process.env.VOH_BENCHMARK_REPETITIONS || 3);
+const timeoutMs = Number(process.env.VOH_BENCHMARK_TIMEOUT_MS || 60000);
+if (!Number.isInteger(repetitions) || repetitions < 1 || repetitions > 5) {
+  fail('VOH_BENCHMARK_REPETITIONS must be an integer from 1 to 5.');
+  process.exit(1);
+}
+if (!Number.isInteger(timeoutMs) || timeoutMs < 5000 || timeoutMs > 120000) {
+  fail('VOH_BENCHMARK_TIMEOUT_MS must be an integer from 5000 to 120000.');
+  process.exit(1);
+}
 if (!baseUrl || !apiKey || !models.length) {
   console.log(JSON.stringify({...summary, execution:'not-run', reason:'Set VOH_BENCHMARK_BASE_URL, VOH_BENCHMARK_API_KEY and VOH_BENCHMARK_MODELS to run against an approved private OpenAI-compatible endpoint.', repetitions}, null, 2));
   process.exit(0);
