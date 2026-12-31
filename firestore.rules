@@ -684,6 +684,7 @@ service cloud.firestore {
             && request.resource.data.videoThumbnailMediaAssetId.size() > 0
             && request.resource.data.videoThumbnailMediaAssetId.size() <= 128
             && request.resource.data.videoThumbnailUrl == '/api/media/' + request.resource.data.videoThumbnailMediaAssetId
+            && (!request.resource.data.keys().hasAny(['image']) || request.resource.data.image == request.resource.data.videoThumbnailUrl)
             && request.resource.data.mediaAssetIds is list
             && request.resource.data.mediaAssetIds.hasAny([request.resource.data.videoThumbnailMediaAssetId])
             && exists(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId))
