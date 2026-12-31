@@ -3090,7 +3090,7 @@ export default function App() {
               currentUser={currentUser}
               initialMedia={studioInitialMedia}
               initialSound={studioInitialSound}
-              onClose={() => { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); if (studioReturnToCreateMenu) { setStudioReturnToCreateMenu(false); setIsCreateMenuOpen(true); } }}
+              onClose={() => { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); setStudioInitialSound(null); if (studioReturnToCreateMenu) { setStudioReturnToCreateMenu(false); setIsCreateMenuOpen(true); } }}
               onPublish={async (video, caption, onProgress, signal, remixPolicy: OriginRemixPolicy = 'closed', sound) => {
                 const file = new File([video], `nexora-studio-${Date.now()}.webm`, { type: video.type || 'video/webm' });
                 const uploaded = await uploadMediaFile({
