@@ -56,6 +56,11 @@ interface Post {
   location?: string;
   commentsDisabled?: boolean;
   soundTitle?: string;
+  soundId?: string;
+  soundCreatorId?: string;
+  soundCreatorUsername?: string;
+  soundCreatorName?: string;
+  soundCreatorAvatar?: string;
 }
 
 interface NexoraVideoPlayerProps {
@@ -76,7 +81,6 @@ interface NexoraVideoPlayerProps {
   onHidePost?: () => void;
   onReportPost?: () => void;
   onViewProfile?: (userId: string) => void;
-  onViewSound?: (soundId: string) => void;
   hideTopRightSoundControl?: boolean;
 }
 
@@ -98,7 +102,6 @@ export default function NexoraVideoPlayer({
   onHidePost,
   onReportPost,
   onViewProfile,
-  onViewSound,
   hideTopRightSoundControl = false
 }: NexoraVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
