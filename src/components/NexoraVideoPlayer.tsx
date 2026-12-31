@@ -1754,7 +1754,7 @@ export default function NexoraVideoPlayer({
                {/* Bottom Music Info Indicator */}
                <div 
                  className="flex items-center gap-2 text-xs font-mono text-white/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] mt-1 cursor-pointer hover:text-violet-300 transition-colors pointer-events-auto" 
-                 onClick={(e) => { e.stopPropagation(); onViewSound?.(post.id); }}
+                 onClick={(e) => { e.stopPropagation(); if (post.soundId) window.dispatchEvent(new CustomEvent('nexora:open-sound', { detail: { soundId: post.soundId } })); }}
                >
                  <div className="w-6 h-6 rounded-full overflow-hidden border border-white/45 bg-black/60 shrink-0 animate-spin-slow shadow-md">
                    <img
@@ -1772,7 +1772,7 @@ export default function NexoraVideoPlayer({
                    />
                  </div>
                  <span className="truncate max-w-[200px]">
-                   {post.soundTitle || `Original Sound - ${post.name}`}
+                   {post.soundTitle || `Original Sound - ${post.name}`} {post.soundCreatorUsername ? `· @${post.soundCreatorUsername}` : ''}
                  </span>
                </div>
              </div>
