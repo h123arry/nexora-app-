@@ -1,0 +1,38 @@
+name: Refresh production dependency lock
+
+on:
+  push:
+    branches: [feat/reusable-sound-library]
+    paths:
+      - '.github/workflows/refresh-production-lock.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate lockfile from patched production overrides
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Verify production audit threshold
+        run: npm audit --omit=dev --audit-level=high
+      - name: Commit regenerated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "Lockfile is already current."
+          else
+            git commit -m "fix: regenerate patched production dependency lock"
+            git push
+          fi
