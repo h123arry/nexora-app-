@@ -1765,14 +1765,14 @@ service cloud.firestore {
       }
       allow get, list: if signedIn()
         && (resource.data.status == 'published' || resource.data.ownerId == request.auth.uid);
-      allow create: if signedIn()
+      allow create: if accountMayPost()
         && validSoundDocument()
         && request.resource.data.status == 'draft'
         && request.resource.data.audioPath == ''
         && request.resource.data.audioMediaId == ''
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
-      allow update: if signedIn()
+      allow update: if accountMayPost()
         && resource.data.ownerId == request.auth.uid
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.creatorUsername == resource.data.creatorUsername
