@@ -30,3 +30,15 @@ test('waveform builder returns normalized peaks with bounded bar count', () => {
   assert.equal(buildWaveformPeaks([0, 0, 0], 4).length, 4);
   assert.equal(buildWaveformPeaks([1], 999).length, 512);
 });
+
+test('Studio export peak limiter uses a fast bounded compressor configuration', async () => {
+  const { configureStudioExportLimiter, STUDIO_EXPORT_LIMITER_SETTINGS } = await import('../src/utils/studioAudioPolicy');
+  const node = { threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 } };
+  configureStudioExportLimiter(node);
+  assert.equal(node.threshold.value, -1.5);
+  assert.equal(node.knee.value, 0);
+  assert.equal(node.ratio.value, 20);
+  assert.equal(node.attack.value, 0.003);
+  assert.equal(node.release.value, 0.25);
+  assert.equal(STUDIO_EXPORT_LIMITER_SETTINGS.thresholdDb, -1.5);
+});
