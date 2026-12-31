@@ -53,42 +53,6 @@ const publicProfile = (uid) => ({
   followers: 0, following: 0, sparks: 0, coverImage: '', joinedDate: 'Joined 2026',
   reputationPoints: 0, reputationBreakdown: { contributions: 0, helpfulness: 0, missionsCompleted: 0, skillsVerified: 0 },
   skills: []
-  it('allows only verified creator-owned R2 sound records to become public', async () => {
-    await seed(async adminDb => {
-      await setDoc(doc(adminDb, 'mediaAssets', 'sound-media-1'), {
-        id: 'sound-media-1', ownerId: 'alice', storageProvider: 'r2',
-        purpose: 'sound', storagePath: 'users/alice/media/sound-media-1',
-        contentType: 'audio/webm', size: 4096, status: 'uploaded'
-      });
-    });
-    const alice = dbFor('alice');
-    const bob = dbFor('bob');
-    const draft = {
-      ownerId: 'alice', creatorUsername: 'alice', creatorName: 'Alice', creatorAvatar: '',
-      title: 'Original loop', audioPath: '', audioMediaId: '',
-      contentType: 'audio/webm', size: 4096, durationSeconds: 12,
-      tags: ['original'], status: 'draft', rightsConfirmedAt: serverTimestamp(),
-      createdAt: serverTimestamp(), updatedAt: serverTimestamp()
-    };
-    await assertSucceeds(setDoc(doc(alice, 'sounds', 'sound-1'), draft));
-    await assertFails(getDoc(doc(bob, 'sounds', 'sound-1')));
-    await assertFails(setDoc(doc(bob, 'sounds', 'forged'), { ...draft, ownerId: 'alice' }));
-    await assertSucceeds(updateDoc(doc(alice, 'sounds', 'sound-1'), {
-      audioPath: 'users/alice/media/sound-media-1',
-      audioMediaId: 'sound-media-1',
-      status: 'published',
-      updatedAt: serverTimestamp()
-    }));
-    await assertSucceeds(getDoc(doc(bob, 'sounds', 'sound-1')));
-    await assertFails(updateDoc(doc(bob, 'sounds', 'sound-1'), { status: 'removed', updatedAt: serverTimestamp() }));
-    await assertFails(updateDoc(doc(alice, 'sounds', 'sound-1'), {
-      audioPath: 'users/bob/media/sound-media-1', updatedAt: serverTimestamp()
-    }));
-    await assertFails(updateDoc(doc(alice, 'sounds', 'sound-1'), {
-      creatorUsername: 'bob', updatedAt: serverTimestamp()
-    }));
-  });
-
 });
 
  describe('Firestore authorization regression tests', () => {
@@ -2126,6 +2090,42 @@ const publicProfile = (uid) => ({
     await assertFails(deleteDoc(doc(dbFor('alice'), 'mediaOrigins', 'alice-origin')));
     await assertFails(setDoc(doc(dbFor('alice'), 'mediaOrigins', 'alice-origin', 'events', 'forged'), {
       eventType: 'original_creator'
+    }));
+  });
+
+  it('allows only verified creator-owned R2 sound records to become public', async () => {
+    await seed(async adminDb => {
+      await setDoc(doc(adminDb, 'mediaAssets', 'sound-media-1'), {
+        id: 'sound-media-1', ownerId: 'alice', storageProvider: 'r2',
+        purpose: 'sound', storagePath: 'users/alice/media/sound-media-1',
+        contentType: 'audio/webm', size: 4096, status: 'uploaded'
+      });
+    });
+    const alice = dbFor('alice');
+    const bob = dbFor('bob');
+    const draft = {
+      ownerId: 'alice', creatorUsername: 'alice', creatorName: 'Alice', creatorAvatar: '',
+      title: 'Original loop', audioPath: '', audioMediaId: '',
+      contentType: 'audio/webm', size: 4096, durationSeconds: 12,
+      tags: ['original'], status: 'draft', rightsConfirmedAt: serverTimestamp(),
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+    };
+    await assertSucceeds(setDoc(doc(alice, 'sounds', 'sound-1'), draft));
+    await assertFails(getDoc(doc(bob, 'sounds', 'sound-1')));
+    await assertFails(setDoc(doc(bob, 'sounds', 'forged'), { ...draft, ownerId: 'alice' }));
+    await assertSucceeds(updateDoc(doc(alice, 'sounds', 'sound-1'), {
+      audioPath: 'users/alice/media/sound-media-1',
+      audioMediaId: 'sound-media-1',
+      status: 'published',
+      updatedAt: serverTimestamp()
+    }));
+    await assertSucceeds(getDoc(doc(bob, 'sounds', 'sound-1')));
+    await assertFails(updateDoc(doc(bob, 'sounds', 'sound-1'), { status: 'removed', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(alice, 'sounds', 'sound-1'), {
+      audioPath: 'users/bob/media/sound-media-1', updatedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(alice, 'sounds', 'sound-1'), {
+      creatorUsername: 'bob', updatedAt: serverTimestamp()
     }));
   });
 
