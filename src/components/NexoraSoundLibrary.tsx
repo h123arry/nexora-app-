@@ -76,6 +76,7 @@ export default function NexoraSoundLibrary(props: Props) {
   const visibleSounds = term
     ? sounds.filter(sound => sound.title.toLowerCase().includes(term)
       || sound.creatorUsername.toLowerCase().includes(term)
+      || sound.creatorName.toLowerCase().includes(term)
       || sound.tags.some(tag => tag.includes(term)))
     : sounds;
   useEffect(() => () => { if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
