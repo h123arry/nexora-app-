@@ -1936,7 +1936,7 @@ export default function App() {
     scheduledTime?: string,
     isBroadcastPost?: boolean,
     communityName?: string,
-    postDetails?: { location?: string; taggedUsernames?: string[]; imageAltText?: string; commentsAllowed?: boolean; mediaAssetId?: string; mediaAssetIds?: string[]; publicationId?: string; signal?: AbortSignal }
+    postDetails?: { location?: string; taggedUsernames?: string[]; imageAltText?: string; commentsAllowed?: boolean; mediaAssetId?: string; mediaAssetIds?: string[]; publicationId?: string; signal?: AbortSignal; soundId?: string; soundTitle?: string; soundCreatorId?: string; soundCreatorName?: string; soundCreatorUsername?: string; soundCreatorAvatar?: string }
   ): string => {
     if (!isLoggedIn || !firebaseUser || currentUser.id !== firebaseUser.uid) {
       requireAuth(() => handleAddPost(content, imageUrl, tagsString, images, videoUrl, voiceTranscript, voiceAudioUrl, audience, isVoice, voiceDuration, interactivePoll, opportunityType, pulseRegion, imageFilter, imageFilters, scheduledTime, isBroadcastPost, communityName, postDetails), 'Complete your NEXORA profile to publish content.');
@@ -1961,6 +1961,12 @@ export default function App() {
       images,
       imageFilters,
       videoUrl,
+      soundId: postDetails?.soundId,
+      soundTitle: postDetails?.soundTitle,
+      soundCreatorId: postDetails?.soundCreatorId,
+      soundCreatorName: postDetails?.soundCreatorName,
+      soundCreatorUsername: postDetails?.soundCreatorUsername,
+      soundCreatorAvatar: postDetails?.soundCreatorAvatar,
       mediaAssetId: normalizeMediaAssetId(postDetails?.mediaAssetId || postDetails?.mediaAssetIds?.[0]),
       mediaAssetIds: [...new Set((postDetails?.mediaAssetIds || [postDetails?.mediaAssetId]).map(normalizeMediaAssetId).filter((id): id is string => Boolean(id)))].slice(0, 10),
       voiceTranscript,
@@ -3070,7 +3076,7 @@ export default function App() {
               currentUser={currentUser}
               initialMedia={studioInitialMedia}
               onClose={() => { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); if (studioReturnToCreateMenu) { setStudioReturnToCreateMenu(false); setIsCreateMenuOpen(true); } }}
-              onPublish={async (video, caption, onProgress, signal, remixPolicy: OriginRemixPolicy = 'closed') => {
+              onPublish={async (video, caption, onProgress, signal, remixPolicy: OriginRemixPolicy = 'closed', sound) => {
                 const file = new File([video], `nexora-studio-${Date.now()}.webm`, { type: video.type || 'video/webm' });
                 const uploaded = await uploadMediaFile({
                   file,
@@ -3082,7 +3088,7 @@ export default function App() {
                 if (remixPolicy === 'allow_with_attribution') {
                   await setOriginRemixPolicy(uploaded.mediaId, currentUser.id, remixPolicy, signal);
                 }
-                const postId = handleAddPost(caption || 'Created with NEXORA Studio', undefined, undefined, undefined, uploaded.downloadUrl, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { mediaAssetId: uploaded.mediaId });
+                const postId = handleAddPost(caption || 'Created with NEXORA Studio', undefined, undefined, undefined, uploaded.downloadUrl, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { mediaAssetId: uploaded.mediaId, soundId: sound?.id, soundTitle: sound?.title, soundCreatorId: sound?.creatorId, soundCreatorName: sound?.creatorName, soundCreatorUsername: sound?.creatorUsername, soundCreatorAvatar: sound?.creatorAvatar });
                 if (!postId) throw new Error('The video uploaded, but the post could not be created. Your Studio draft is still saved.');
                 setIsNexoraStudioOpen(false);
                 setIsCreatePostModalOpen(false);
