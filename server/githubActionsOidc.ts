@@ -82,8 +82,9 @@ export async function verifyGitHubActionsOidcToken(
     || !['push', 'schedule', 'workflow_dispatch'].includes(String(claims.event_name))
     || typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= nowSeconds
     || typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) || claims.iat < nowSeconds - 600
-    || Number(claims.iat) > nowSeconds + 60
-    || (claims.nbf !== undefined && Number(claims.nbf) > nowSeconds + 30)) {
+    || claims.exp <= claims.iat || claims.exp - claims.iat > 600
+    || claims.iat > nowSeconds + 60
+    || (claims.nbf !== undefined && (typeof claims.nbf !== 'number' || !Number.isFinite(claims.nbf) || claims.nbf > nowSeconds + 30))) {
     throw new Error('GitHub Actions identity is not authorized for NEXORA production R2 processing.');
   }
   return claims;
