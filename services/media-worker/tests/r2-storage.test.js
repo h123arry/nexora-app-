@@ -101,9 +101,9 @@ test('R2 worker exchanges a short-lived GitHub identity for a scoped source URL'
       return Response.json({ value: 'short-lived-github-identity' });
     }
     if (String(url) === 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign') {
-      return Response.json({ url: 'https://r2.example/signed-source' });
+      return Response.json({ url: 'https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com/nexora-media/users/user_1/media/asset_1?signature=test' });
     }
-    if (String(url) === 'https://r2.example/signed-source') {
+    if (String(url).startsWith('https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com/nexora-media/users/user_1/media/asset_1?')) {
       return new Response(Buffer.from('nexora-source-bytes'));
     }
     throw new Error('Unexpected fetch target');
