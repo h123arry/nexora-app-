@@ -7,6 +7,7 @@ import {
   resolveR2Config,
   validateR2Upload,
   isCurrentPublicProfileMedia,
+  isPublishedSoundMedia,
   r2MediaGatewayUrl,
   selectR2VideoPlaybackPath,
   selectR2MediaDeliveryPath,
@@ -86,6 +87,21 @@ test('R2 completion produces the same verified Origin record shape as Firebase i
   }), /immutable media generation/);
 });
 
+
+test('public sound playback requires an exact published owner and storage-path binding', () => {
+  const sound = {
+    id: 'sound-123',
+    creatorId: 'creator-1',
+    storagePath: 'users/creator-1/media/sound-123',
+  };
+  assert.equal(isPublishedSoundMedia(sound, 'creator-1', 'sound-123', sound.storagePath), true);
+  assert.equal(isPublishedSoundMedia({ ...sound, status: 'published' }, 'creator-1', 'sound-123', sound.storagePath), true);
+  assert.equal(isPublishedSoundMedia({ ...sound, status: 'removed' }, 'creator-1', 'sound-123', sound.storagePath), false);
+  assert.equal(isPublishedSoundMedia(sound, 'other-creator', 'sound-123', sound.storagePath), false);
+  assert.equal(isPublishedSoundMedia(sound, 'creator-1', 'other-sound', sound.storagePath), false);
+  assert.equal(isPublishedSoundMedia({ ...sound, storagePath: 'users/other/media/sound-123' }, 'creator-1', 'sound-123', sound.storagePath), false);
+  assert.equal(isPublishedSoundMedia(null, 'creator-1', 'sound-123', sound.storagePath), false);
+});
 
 test('public profile media is delivered only while the profile points to the exact current asset', () => {
   const avatarUrl = r2MediaGatewayUrl('avatar-123');
