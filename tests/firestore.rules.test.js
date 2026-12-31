@@ -2129,6 +2129,47 @@ const publicProfile = (uid) => ({
     }));
   });
 
+  it('allows Studio video covers only when linked to the creator-owned R2 cover asset', async () => {
+    await seed(async adminDb => {
+      await setDoc(doc(adminDb, 'mediaAssets', 'studio-cover-1'), {
+        id: 'studio-cover-1', ownerId: 'alice', storageProvider: 'r2',
+        purpose: 'studio-cover', kind: 'image', contentType: 'image/jpeg',
+        storagePath: 'users/alice/media/studio-cover-1', size: 4096, status: 'uploaded'
+      });
+      await setDoc(doc(adminDb, 'mediaAssets', 'studio-cover-bob'), {
+        id: 'studio-cover-bob', ownerId: 'bob', storageProvider: 'r2',
+        purpose: 'studio-cover', kind: 'image', contentType: 'image/jpeg',
+        storagePath: 'users/bob/media/studio-cover-bob', size: 4096, status: 'uploaded'
+      });
+    });
+    const post = {
+      id: 'video-with-cover', userId: 'alice', authorId: 'alice',
+      audience: 'public', content: 'A Studio video with a selected cover',
+      image: '/api/media/studio-cover-1',
+      videoUrl: '/api/media/video-asset-1',
+      mediaAssetId: 'video-asset-1',
+      mediaAssetIds: ['video-asset-1', 'studio-cover-1'],
+      videoThumbnailUrl: '/api/media/studio-cover-1',
+      videoThumbnailMediaAssetId: 'studio-cover-1'
+    };
+    await assertSucceeds(setDoc(doc(dbFor('alice'), 'posts', post.id), post));
+    await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'forged-cover-owner'), {
+      ...post, id: 'forged-cover-owner',
+      mediaAssetIds: ['video-asset-1', 'studio-cover-bob'],
+      videoThumbnailUrl: '/api/media/studio-cover-bob',
+      videoThumbnailMediaAssetId: 'studio-cover-bob'
+    }));
+    await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'forged-cover-url'), {
+      ...post, id: 'forged-cover-url', videoThumbnailUrl: 'https://attacker.example/cover.jpg'
+    }));
+    await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'unlinked-cover'), {
+      ...post, id: 'unlinked-cover', mediaAssetIds: ['video-asset-1']
+    }));
+    await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'partial-cover'), {
+      ...post, id: 'partial-cover', videoThumbnailMediaAssetId: undefined
+    }));
+  });
+
   it('binds published video sound attribution to the exact public sound record', async () => {
     await seed(async adminDb => {
       await setDoc(doc(adminDb, 'sounds', 'sound-1'), {
