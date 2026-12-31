@@ -26,7 +26,8 @@ export default function NexoraSoundDetailModal({ soundId, onClose, onUse }: {
       } finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [soundId]);\n  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  }, [soundId]);
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
   const useSound = async () => {
     if (!sound || !audioUrl) return;
     setUsing(true); setError('');
