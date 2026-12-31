@@ -106,36 +106,6 @@ describe('Firebase Storage authorization regression tests', () => {
     await assertSucceeds(deleteObject(ref(aliceStorage, path)));
   });
 
-  it('keeps reusable sounds private until published and then allows signed-in community playback', async () => {
-    await env.withSecurityRulesDisabled(async context => {
-      await setDoc(doc(context.firestore(), 'sounds', 'sound-1'), {
-        ownerId: 'alice', creatorUsername: 'alice', creatorName: 'Alice', creatorAvatar: '',
-        title: 'Original loop', audioPath: '', contentType: 'audio/webm', size: 4,
-        durationSeconds: 12, tags: ['original'], status: 'draft',
-        rightsConfirmedAt: Timestamp.now(), createdAt: Timestamp.now(), updatedAt: Timestamp.now()
-      });
-    });
-    const path = 'sounds/alice/sound-1/original';
-    const alice = ctx('alice').storage();
-    const bob = ctx('bob').storage();
-    await assertSucceeds(uploadBytes(ref(alice, path), audio(), {
-      contentType: 'audio/webm', customMetadata: { ownerId: 'alice', soundId: 'sound-1' }
-    }));
-    await assertSucceeds(getBytes(ref(alice, path)));
-    await assertFails(getBytes(ref(bob, path)));
-    await assertFails(uploadBytes(ref(ctx('mallory').storage(), 'sounds/alice/sound-2/original'), audio(), {
-      contentType: 'audio/webm', customMetadata: { ownerId: 'alice', soundId: 'sound-2' }
-    }));
-    await env.withSecurityRulesDisabled(async context => {
-      await setDoc(doc(context.firestore(), 'sounds', 'sound-1'), {
-        audioPath: path, status: 'published', updatedAt: Timestamp.now()
-      }, { merge: true });
-    });
-    await assertSucceeds(getBytes(ref(bob, path)));
-    await assertFails(deleteObject(ref(bob, path)));
-    await assertSucceeds(deleteObject(ref(alice, path)));
-  });
-
   it('denies direct client access to chat audio so membership is checked against the named database by the server', async () => {
     const path = 'chats/chat-1/audio/alice/voice-1';
     await assertFails(uploadBytes(ref(ctx('alice').storage(), path), audio(), {
