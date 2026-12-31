@@ -658,7 +658,6 @@ service cloud.firestore {
     match /posts/{postId} {
       function validPostSoundAttribution() {
         let hasSound = request.resource.data.keys().hasAny(['soundId']);
-        let soundPath = /databases/$(database)/documents/sounds/$(request.resource.data.soundId);
         return !hasSound
           ? !request.resource.data.keys().hasAny([
               'soundTitle', 'soundCreatorId', 'soundCreatorUsername', 'soundCreatorName', 'soundCreatorAvatar'
@@ -668,13 +667,13 @@ service cloud.firestore {
             ])
             && request.resource.data.soundId is string
             && request.resource.data.soundId.matches('^[A-Za-z0-9_-]{1,150}$')
-            && exists(soundPath)
-            && get(soundPath).data.status == 'published'
-            && request.resource.data.soundTitle == get(soundPath).data.title
-            && request.resource.data.soundCreatorId == get(soundPath).data.ownerId
-            && request.resource.data.soundCreatorUsername == get(soundPath).data.creatorUsername
-            && request.resource.data.soundCreatorName == get(soundPath).data.creatorName
-            && request.resource.data.soundCreatorAvatar == get(soundPath).data.creatorAvatar;
+            && exists(/databases/$(database)/documents/sounds/$(request.resource.data.soundId))
+            && get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.status == 'published'
+            && request.resource.data.soundTitle == get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.title
+            && request.resource.data.soundCreatorId == get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.ownerId
+            && request.resource.data.soundCreatorUsername == get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.creatorUsername
+            && request.resource.data.soundCreatorName == get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.creatorName
+            && request.resource.data.soundCreatorAvatar == get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.creatorAvatar;
       }
       allow get, list: if publicPost(resource.data);
       allow create: if accountMayPost()
