@@ -2675,6 +2675,8 @@ soundMediaRouter.get('/:soundId/audio', async (req, res) => {
       || typeof asset.storagePath !== 'string'
       || asset.storagePath !== `users/${sound.ownerId}/media/${sound.audioMediaId}`
       || typeof asset.contentType !== 'string' || !asset.contentType.startsWith('audio/')
+      || asset.contentType !== sound.contentType || asset.size !== sound.size
+      || asset.storagePath !== sound.audioPath
       || !['uploaded', 'processing', 'ready', 'failed'].includes(String(asset.status))) {
       return res.status(404).end();
     }
