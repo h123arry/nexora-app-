@@ -103,7 +103,7 @@ jobs:
         shell: bash
         env:
           PORT: '8080'
-          R2_ACCOUNT_ID: a169d97ea553f4ff19622a3e3932d0d7
+          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_R2_ACCOUNT_ID || vars.R2_ACCOUNT_ID || secrets.CLOUDFLARE_R2_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
           R2_BUCKET_NAME: nexora-media
           R2_SIGNING_API_URL: https://nexora-o3od.onrender.com/api/internal/r2-worker/sign
           R2_WORKER_RECONCILE_VIDEOS_ONLY: 'true'
