@@ -2612,7 +2612,7 @@ app.get('/api/media/:mediaId', async (req, res) => {
       && soundData?.id === mediaId
       && soundData?.creatorId === ownerId
       && soundData?.storagePath === asset.storagePath
-      && soundData?.status !== 'removed';
+      && (!Object.prototype.hasOwnProperty.call(soundData || {}, 'status') || soundData?.status === 'published');
     const storyIsPublic = story.exists && storyData?.userId === ownerId && storyData?.mediaId === mediaId
       && storyData?.privacy === 'everyone' && storyExpiryIsActive(storyData?.expiresAt);
     const posts = [...byArray.docs, ...bySingle.docs].map(item => item.data());
