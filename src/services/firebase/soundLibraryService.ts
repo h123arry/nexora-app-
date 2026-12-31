@@ -1,6 +1,7 @@
 import { deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, collection, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { auth, db } from './config';
 import { deleteMediaFile, uploadMediaFile } from './storageService';
+import { getPublicSoundDurationError, getPublicSoundFileError } from '../../utils/soundLibraryPolicy';
 
 export interface NexoraSound {
   id: string;
@@ -15,18 +16,6 @@ export interface NexoraSound {
   size: number;
   duration: number;
   createdAt?: unknown;
-}
-
-export const MAX_PUBLIC_SOUND_BYTES = 50 * 1024 * 1024;
-export const MAX_PUBLIC_SOUND_DURATION_SECONDS = 10 * 60;
-const AUDIO_TYPES = new Set(['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/webm', 'audio/ogg', 'audio/aac']);
-
-function validateSoundFile(file: File): string | null {
-  const type = file.type.split(';')[0].trim().toLowerCase();
-  if (!AUDIO_TYPES.has(type)) return 'Choose an MP3, M4A, WAV, WebM, OGG or AAC audio file.';
-  if (!Number.isFinite(file.size) || file.size <= 0) return 'This audio file is empty or unreadable.';
-  if (file.size > MAX_PUBLIC_SOUND_BYTES) return 'Sounds must be 50 MB or smaller.';
-  return null;
 }
 
 async function readDuration(file: File): Promise<number> {
@@ -59,11 +48,11 @@ export async function publishOriginalSound(input: {
   if (!user) throw new Error('Sign in to publish a sound.');
   const title = input.title.trim();
   if (!title || title.length > 80) throw new Error('Give your sound a title of 1 to 80 characters.');
-  const fileError = validateSoundFile(input.file);
+  const fileError = getPublicSoundFileError(input.file);
   if (fileError) throw new Error(fileError);
   const duration = await readDuration(input.file);
-  if (!Number.isFinite(duration) || duration <= 0) throw new Error('This audio file has no readable duration.');
-  if (duration > MAX_PUBLIC_SOUND_DURATION_SECONDS) throw new Error('Sounds must be 10 minutes or shorter.');
+  const durationError = getPublicSoundDurationError(duration);
+  if (durationError) throw new Error(durationError);
 
   const uploaded = await uploadMediaFile({
     file: input.file,
