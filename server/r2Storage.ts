@@ -265,6 +265,20 @@ export function selectR2MediaDeliveryPath(asset: Record<string, unknown>, ownerI
     || variants[0]?.path || original;
 }
 
+/** Public sound playback requires an exact creator-owned media asset binding. */
+export function isPublishedSoundMedia(
+  sound: Record<string, unknown> | null | undefined,
+  ownerId: string,
+  mediaId: string,
+  storagePath: string,
+): boolean {
+  return Boolean(sound
+    && sound.id === mediaId
+    && sound.creatorId === ownerId
+    && sound.storagePath === storagePath
+    && (sound.status === undefined || sound.status === 'published'));
+}
+
 export function r2MediaGatewayUrl(mediaId: string): string {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(mediaId)) throw new Error('Invalid media asset identifier.');
   return `/api/media/${encodeURIComponent(mediaId)}`;
