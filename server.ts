@@ -2593,7 +2593,7 @@ app.get('/api/media/:mediaId', async (req, res) => {
       || typeof asset.ownerId !== 'string' || typeof asset.storagePath !== 'string') return res.status(404).end();
     const ownerId = asset.ownerId;
     const groupPhotoUrl = r2MediaGatewayUrl(mediaId);
-    const [story, byArray, bySingle, ownerProfile, ownerSettings, ownerStatus, publicProfileSnapshot] = await Promise.all([
+    const [story, byArray, bySingle, ownerProfile, ownerSettings, ownerStatus, publicProfileSnapshot, soundSnapshot] = await Promise.all([
       serverDb.collection('stories').doc(mediaId).get(),
       serverDb.collection('posts').where('mediaAssetIds', 'array-contains', mediaId).limit(5).get(),
       serverDb.collection('posts').where('mediaAssetId', '==', mediaId).limit(5).get(),
@@ -2601,11 +2601,18 @@ app.get('/api/media/:mediaId', async (req, res) => {
       serverDb.collection('users').doc(ownerId).collection('settings').doc('preferences').get(),
       serverDb.collection('accountStatus').doc(ownerId).get(),
       serverDb.collection('publicProfiles').doc(ownerId).get(),
+      serverDb.collection('sounds').doc(mediaId).get(),
     ]);
     const groupPhotoChats = asset.purpose === 'group-photo'
       ? await serverDb.collection('chats').where('groupPhotoUrl', '==', groupPhotoUrl).limit(1).get()
       : null;
     const storyData = story.data();
+    const soundData = soundSnapshot.data();
+    const soundIsPublic = soundSnapshot.exists
+      && soundData?.id === mediaId
+      && soundData?.creatorId === ownerId
+      && soundData?.storagePath === asset.storagePath
+      && soundData?.status !== 'removed';
     const storyIsPublic = story.exists && storyData?.userId === ownerId && storyData?.mediaId === mediaId
       && storyData?.privacy === 'everyone' && storyExpiryIsActive(storyData?.expiresAt);
     const posts = [...byArray.docs, ...bySingle.docs].map(item => item.data());
@@ -2623,14 +2630,14 @@ app.get('/api/media/:mediaId', async (req, res) => {
     const isPrivateOwnerMedia = privacy.isPrivate === true || privacy.isPrivateAccount === true
       || profile.isSeedProfile === true || profile.isBanned === true || profile.isSuspended === true
       || status.banned === true || status.suspended === true;
-    if ((!storyIsPublic && !linkedPublicPost && !isCurrentProfileMedia && !linkedGroupPhoto)
+    if ((!storyIsPublic && !linkedPublicPost && !isCurrentProfileMedia && !linkedGroupPhoto && !soundIsPublic)
       || (!linkedGroupPhoto && isPrivateOwnerMedia)) return res.status(404).end();
     const playbackPath = selectR2MediaDeliveryPath(asset, ownerId, mediaId, qualityPreference);
     if (!playbackPath) return res.status(404).end();
 
     // Only assets proven public by the existing post/story/profile checks enter
     // the shared cache. Private group photos remain uncached and re-authorized.
-    if (!linkedGroupPhoto && (storyIsPublic || linkedPublicPost || isCurrentProfileMedia)) {
+    if (!linkedGroupPhoto && (storyIsPublic || linkedPublicPost || isCurrentProfileMedia || soundIsPublic)) {
       rememberPublicMediaResolution(cacheKey, playbackPath);
     }
     return redirectPublicMedia(res, playbackPath);
