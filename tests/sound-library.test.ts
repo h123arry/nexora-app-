@@ -6,6 +6,9 @@ const read = (path: string) => readFile(new URL(`../${path}`, import.meta.url), 
 
 test('reusable sound publishing validates ownership, audio type, size, duration and creator rights', async () => {
   const source = await read('src/services/firebase/soundLibraryService.ts');
+  assert.ok(source.includes("where('status', '==', 'published')"));
+  assert.ok(!source.includes("orderBy('createdAt', 'desc')"), 'sound discovery must not require a composite index');
+  assert.ok(source.includes('timestampMillis(b.createdAt) - timestampMillis(a.createdAt)'));
   const storage = await read('src/services/firebase/storageService.ts');
   assert.ok(storage.includes("options.metadata?.purpose !== 'sound'"), 'sound uploads must not fall back to Firebase Storage');
   for (const token of ['requireOwner(input.uid)', 'validateSound(input.file, input.durationSeconds)', 'rightsConfirmed !== true', 'MAX_SOUND_BYTES = 50 * 1024 * 1024', 'MAX_SOUND_SECONDS = 30 * 60', "status: 'draft'", "status: 'published'", "metadata: { purpose: 'sound' }", 'creatorUsername', 'creatorAvatar']) {
