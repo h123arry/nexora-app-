@@ -193,6 +193,13 @@ jobs:
                 return 0
               fi
             done
+            billing_enabled="$(gcloud billing projects describe "$NEXORA_PRODUCTION_PROJECT_ID" --format='value(billingEnabled)' 2>/dev/null || true)"
+            if [[ "$billing_enabled" != "True" ]]; then
+              echo "::notice::Skipping Firestore index deployment because project billing is disabled or cannot be verified. No billing or API settings were changed."
+              echo "deployed=false" >> "$GITHUB_OUTPUT"
+              echo "reason=billing_disabled_or_unverified" >> "$GITHUB_OUTPUT"
+              return 0
+            fi
             npx --yes firebase-tools@15.33.0 deploy \
               --only firestore:indexes \
               --config firebase.json \
