@@ -205,6 +205,10 @@ test('GitHub Actions OIDC signer accepts only the NEXORA production restoration 
     /not authorized/,
   );
   await assert.rejects(
+    verifyGitHubActionsOidcToken(makeToken({ ...claims, nbf: 'not-a-timestamp' }), { fetchImpl, nowMs }),
+    /not authorized/,
+  );
+  await assert.rejects(
     verifyGitHubActionsOidcToken(makeToken(claims, true), { fetchImpl, nowMs }),
     /signature is invalid/,
   );
@@ -217,6 +221,8 @@ test('R2 worker signer allows only owner-scoped user source reads and processed 
   assert.equal(isAllowedR2WorkerObject('PUT', 'processed/user_1/asset_1/123/720p/video.mp4', 'video/mp4'), true);
   assert.equal(isAllowedR2WorkerObject('PUT', 'processed/user_1/asset_1/123/720p/index.m3u8', 'application/vnd.apple.mpegurl'), true);
   assert.equal(isAllowedR2WorkerObject('PUT', 'processed/user_1/asset_1/123/720p/video.mp4', 'text/plain'), false);
+  assert.equal(isAllowedR2WorkerObject('PUT', 'processed/user_1/asset_1/123/720p/video.mp4', 'image/jpeg'), false);
+  assert.equal(isAllowedR2WorkerObject('PUT', 'processed/user_1/asset_1/123/720p/index.m3u8', 'video/mp4'), false);
   assert.equal(isAllowedR2WorkerObject('PUT', 'users/user_1/media/asset_1', 'video/mp4'), false);
   assert.equal(isAllowedR2WorkerObject('PUT', 'processed/user_1/asset_1/123/../../private.mp4', 'video/mp4'), false);
 });
