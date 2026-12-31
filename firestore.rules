@@ -1761,15 +1761,14 @@ service cloud.firestore {
         && request.resource.data.rightsConfirmedAt == request.time;
       }
       function validSoundAsset() {
-        let assetPath = /databases/$(database)/documents/mediaAssets/$(request.resource.data.audioMediaId);
-        return exists(assetPath)
-          && get(assetPath).data.ownerId == request.auth.uid
-          && get(assetPath).data.storageProvider == 'r2'
-          && get(assetPath).data.purpose == 'sound'
-          && get(assetPath).data.storagePath == request.resource.data.audioPath
-          && get(assetPath).data.contentType == request.resource.data.contentType
-          && get(assetPath).data.size == request.resource.data.size
-          && get(assetPath).data.status in ['uploaded', 'processing', 'ready'];
+        return exists(/databases/$(database)/documents/mediaAssets/$(request.resource.data.audioMediaId))
+          && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.audioMediaId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.audioMediaId)).data.storageProvider == 'r2'
+          && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.audioMediaId)).data.purpose == 'sound'
+          && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.audioMediaId)).data.storagePath == request.resource.data.audioPath
+          && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.audioMediaId)).data.contentType == request.resource.data.contentType
+          && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.audioMediaId)).data.size == request.resource.data.size
+          && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.audioMediaId)).data.status in ['uploaded', 'processing', 'ready', 'failed'];
       }
       allow get, list: if signedIn()
         && (resource.data.status == 'published' || resource.data.ownerId == request.auth.uid);
