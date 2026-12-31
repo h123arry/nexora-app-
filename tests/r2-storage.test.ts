@@ -205,6 +205,14 @@ test('GitHub Actions OIDC signer accepts only the NEXORA production restoration 
     /not authorized/,
   );
   await assert.rejects(
+    verifyGitHubActionsOidcToken(makeToken({ ...claims, exp: nowSeconds + 3600 }), { fetchImpl, nowMs }),
+    /not authorized/,
+  );
+  await assert.rejects(
+    verifyGitHubActionsOidcToken(makeToken({ ...claims, nbf: 'not-a-time' }), { fetchImpl, nowMs }),
+    /not authorized/,
+  );
+  await assert.rejects(
     verifyGitHubActionsOidcToken(makeToken(claims, true), { fetchImpl, nowMs }),
     /signature is invalid/,
   );
