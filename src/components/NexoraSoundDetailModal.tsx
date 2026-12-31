@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Music2, X, Play, Pause, Loader2, Plus } from 'lucide-react';
+import { Music2, X, Loader2, Plus } from 'lucide-react';
 import { getNexoraSound, getNexoraSoundUrl, type NexoraSound } from '../services/firebase/soundLibraryService';
 
 export default function NexoraSoundDetailModal({ soundId, onClose, onUse }: {
@@ -26,7 +26,7 @@ export default function NexoraSoundDetailModal({ soundId, onClose, onUse }: {
       } finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [soundId]);
+  }, [soundId]);\n  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
   const useSound = async () => {
     if (!sound || !audioUrl) return;
     setUsing(true); setError('');
@@ -46,7 +46,7 @@ export default function NexoraSoundDetailModal({ soundId, onClose, onUse }: {
       <div className="space-y-4 p-5">
         {loading ? <div className="py-10 text-center text-xs text-[#A39BBF]"><Loader2 size={22} className="mx-auto mb-2 animate-spin"/>Loading sound…</div> : error && !sound ? <p role="alert" className="py-8 text-center text-sm text-rose-300">{error}</p> : sound && <>
           <div className="flex items-center gap-4"><div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#211A36]">{sound.creatorAvatar ? <img src={sound.creatorAvatar} alt="" className="h-full w-full object-cover"/> : <Music2 size={25}/>}</div><div className="min-w-0"><h3 className="truncate text-base font-black">{sound.title}</h3><p className="mt-1 text-xs text-[#A39BBF]">Original sound by @{sound.creatorUsername}</p><p className="mt-1 text-[10px] text-[#8E88A7]">{Math.floor(sound.durationSeconds/60)}:{String(sound.durationSeconds%60).padStart(2,'0')} · {sound.tags.map(tag=>'#'+tag).join(' ')}</p></div></div>
-          <audio src={audioUrl} controls preload="metadata" onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} className="w-full"/>
+          <audio src={audioUrl} controls preload="metadata" className="w-full"/>
           <button type="button" onClick={()=>void useSound()} disabled={using} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{using ? <Loader2 size={16} className="animate-spin"/> : <Plus size={16}/>} Use this sound</button>
           <p className="text-center text-[10px] text-[#8E88A7]">The original creator will stay credited when you publish.</p>
           {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
