@@ -69,6 +69,8 @@ test('R2 worker accepts the production OIDC signing broker without long-lived R2
   const config = resolveR2WorkerConfig({
     R2_ACCOUNT_ID: 'a'.repeat(32),
     R2_BUCKET_NAME: 'nexora-media',
+    R2_ACCESS_KEY_ID: 'legacy-access-key-must-be-ignored',
+    R2_SECRET_ACCESS_KEY: 'legacy-secret-must-be-ignored',
     R2_SIGNING_API_URL: 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign',
   });
   assert.equal(config.signingEndpoint, 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign');
