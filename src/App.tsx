@@ -1082,8 +1082,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Media handed into Studio must never survive an account switch.
+    // Media and sound selections must never survive an account switch.
     setStudioInitialMedia([]);
+    setStudioInitialSound(null);
+    setIsSoundLibraryOpen(false);
+    setSoundLibraryTargetId(undefined);
   }, [currentUser.id]);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
   const [creationReturnToMenu, setCreationReturnToMenu] = useState(false);
