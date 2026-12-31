@@ -35,6 +35,7 @@ export default function NexoraSoundLibrary(props: Props) {
   useEffect(() => { void refresh(); }, [search]);
   useEffect(() => () => { if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
+  // Fetch audio only when a creator previews or selects a sound; keep catalogue browsing metadata-only.
   const previewSound = async (sound: NexoraSound) => {
     if (previewId === sound.id) {
       if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
