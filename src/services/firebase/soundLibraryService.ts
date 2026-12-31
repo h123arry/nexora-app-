@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDoc, getDocs, limit, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, limit, query, serverTimestamp, startAfter, updateDoc, type DocumentData, type QueryDocumentSnapshot, where } from 'firebase/firestore';
 import { auth, db } from './config';
 import { uploadMediaFile } from './storageService';
 import { apiRequestUrl } from '../../lib/apiBaseUrl';
@@ -113,6 +113,33 @@ export async function listNexoraSounds(search = '', maxItems = 60): Promise<Nexo
       || String(sound.creatorUsername || '').toLowerCase().includes(term)
       || (Array.isArray(sound.tags) && sound.tags.some(tag => tag.includes(term))));
 }
+
+export type NexoraSoundCursor = QueryDocumentSnapshot<DocumentData> | null;
+export interface NexoraSoundPage {
+  sounds: NexoraSound[];
+  nextCursor: NexoraSoundCursor;
+  hasMore: boolean;
+}
+
+/**
+ * Read one bounded page of the public catalogue. Ordering uses the existing
+ * status equality index only; the snapshot cursor uses Firestore's implicit
+ * document-ID ordering, avoiding a composite-index dependency.
+ */
+export async function listNexoraSoundsPage(cursor: NexoraSoundCursor = null, maxItems = 40): Promise<NexoraSoundPage> {
+  const safeLimit = Math.min(60, Math.max(1, Math.floor(maxItems)));
+  const constraints = [where('status', '==', 'published'), ...(cursor ? [startAfter(cursor)] : []), limit(safeLimit)];
+  const snapshot = await getDocs(query(collection(db, 'sounds'), ...constraints));
+  const sounds = snapshot.docs
+    .map(item => ({ id: item.id, ...item.data() } as NexoraSound))
+    .sort((a, b) => soundCreatedAtMillis(b.createdAt) - soundCreatedAtMillis(a.createdAt));
+  return {
+    sounds,
+    nextCursor: snapshot.docs[snapshot.docs.length - 1] || null,
+    hasMore: snapshot.docs.length === safeLimit,
+  };
+}
+
 export async function getNexoraSound(soundId: string): Promise<NexoraSound | null> {
   if (!soundId || soundId.length > 150 || soundId.includes('/')) return null;
   const snapshot = await getDoc(doc(db, 'sounds', soundId));
