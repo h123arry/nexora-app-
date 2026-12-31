@@ -115,6 +115,7 @@ test('R2 worker exchanges a short-lived GitHub identity for a scoped source URL'
     assert.equal(identityUrl.searchParams.get('audience'), 'nexora-r2-media-worker');
     assert.equal(requests[0].options.headers.authorization, 'Bearer github-request-token');
     assert.equal(requests[1].options.headers.authorization, 'Bearer short-lived-github-identity');
+    assert.equal(requests[2].options.redirect, 'error');
     assert.deepEqual(JSON.parse(requests[1].options.body), {
       method: 'GET',
       objectKey: 'users/user_1/media/asset_1',
