@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWaveformPeaks, getAudioEnvelopeGain, getDuckedMusicGain } from '../src/utils/studioAudioPolicy';
+import { buildWaveformPeaks, configureStudioExportLimiter, getAudioEnvelopeGain, getDuckedMusicGain, STUDIO_EXPORT_LIMITER_SETTINGS } from '../src/utils/studioAudioPolicy';
 
 test('audio envelope applies fade-in, fade-out and base volume', () => {
   const input = { volume: 0.8, elapsed: 0, totalDuration: 20, fadeIn: 4, fadeOut: 4 };
@@ -29,4 +29,15 @@ test('waveform builder returns normalized peaks with bounded bar count', () => {
   assert.deepEqual(buildWaveformPeaks([], 12), []);
   assert.equal(buildWaveformPeaks([0, 0, 0], 4).length, 4);
   assert.equal(buildWaveformPeaks([1], 999).length, 512);
+});
+
+test('Studio export peak limiter uses a fast bounded compressor configuration', () => {
+  const node = { threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 } };
+  configureStudioExportLimiter(node);
+  assert.equal(node.threshold.value, -1.5);
+  assert.equal(node.knee.value, 0);
+  assert.equal(node.ratio.value, 20);
+  assert.equal(node.attack.value, 0.003);
+  assert.equal(node.release.value, 0.25);
+  assert.equal(STUDIO_EXPORT_LIMITER_SETTINGS.thresholdDb, -1.5);
 });

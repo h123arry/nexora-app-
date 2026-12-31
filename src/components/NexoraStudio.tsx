@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeVideoFile } from '../services/media/videoFileExtension';
 import { AnimatePresence, motion } from 'motion/react';
-import { buildWaveformPeaks, getAudioEnvelopeGain, getDuckedMusicGain } from '../utils/studioAudioPolicy';
+import { buildWaveformPeaks, configureStudioExportLimiter, getAudioEnvelopeGain, getDuckedMusicGain } from '../utils/studioAudioPolicy';
 import { appendHistorySnapshot, reorderById } from '../utils/studioHistoryPolicy';
 import { getStudioTextLayerFrame, normalizeStudioTextLayer, type StudioTextLayer } from '../utils/studioTextLayerPolicy';
 import { canAddStudioImageLayer, getStudioImageLayerFrame, normalizeStudioImageLayer, type StudioImageLayer } from '../utils/studioImageLayerPolicy';
@@ -1076,14 +1076,17 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
       audioContext = new AudioContextClass();
       await audioContext.resume();
       const mixedAudio = audioContext.createMediaStreamDestination();
-      // Route source-video audio and optional soundtrack into the export stream, not the device speakers.
+      const exportLimiter = audioContext.createDynamicsCompressor();
+      configureStudioExportLimiter(exportLimiter);
+      exportLimiter.connect(mixedAudio);
+      // Route all export audio through a conservative peak limiter, not the device speakers.
       clipGain = audioContext.createGain();
       audioContext.createMediaElementSource(preview).connect(clipGain);
-      clipGain.connect(mixedAudio);
+      clipGain.connect(exportLimiter);
       transitionClipGain = audioContext.createGain();
       transitionClipGain.gain.value = 0;
       audioContext.createMediaElementSource(transitionPreview).connect(transitionClipGain);
-      transitionClipGain.connect(mixedAudio);
+      transitionClipGain.connect(exportLimiter);
       if (soundtrack) {
         audioElement = new Audio();
         audioElement.src = audioObjectUrl = URL.createObjectURL(soundtrack);
@@ -1092,7 +1095,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
         soundtrackGain = audioContext.createGain();
         soundtrackGain.gain.value = soundtrackVolume;
         source.connect(soundtrackGain);
-        soundtrackGain.connect(mixedAudio);
+        soundtrackGain.connect(exportLimiter);
       }
       if (voiceover) {
         voiceoverElement = new Audio();
@@ -1116,7 +1119,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
         voiceoverGain = audioContext.createGain();
         voiceoverGain.gain.value = voiceoverVolume;
         audioContext.createMediaElementSource(voiceoverElement).connect(voiceoverGain);
-        voiceoverGain.connect(mixedAudio);
+        voiceoverGain.connect(exportLimiter);
       }
       mixedAudio.stream.getAudioTracks().forEach(track => stream.addTrack(track));
     }

@@ -50,3 +50,28 @@ export function buildWaveformPeaks(samples: ArrayLike<number>, barCount = 96): n
     return Math.min(1, peak / maximum);
   });
 }
+
+export const STUDIO_EXPORT_LIMITER_SETTINGS = Object.freeze({
+  thresholdDb: -1.5,
+  kneeDb: 0,
+  ratio: 20,
+  attackSeconds: 0.003,
+  releaseSeconds: 0.25,
+});
+
+type AudioParamValue = { value: number };
+
+/** Configure a fast, conservative export-bus compressor to reduce clipped peaks. */
+export function configureStudioExportLimiter(node: {
+  threshold: AudioParamValue;
+  knee: AudioParamValue;
+  ratio: AudioParamValue;
+  attack: AudioParamValue;
+  release: AudioParamValue;
+}): void {
+  node.threshold.value = STUDIO_EXPORT_LIMITER_SETTINGS.thresholdDb;
+  node.knee.value = STUDIO_EXPORT_LIMITER_SETTINGS.kneeDb;
+  node.ratio.value = STUDIO_EXPORT_LIMITER_SETTINGS.ratio;
+  node.attack.value = STUDIO_EXPORT_LIMITER_SETTINGS.attackSeconds;
+  node.release.value = STUDIO_EXPORT_LIMITER_SETTINGS.releaseSeconds;
+}
