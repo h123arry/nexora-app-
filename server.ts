@@ -2652,7 +2652,8 @@ app.get('/api/media/:mediaId', async (req, res) => {
     if (!res.headersSent) return res.status(503).json({ code: 'media_resolution_unavailable', retryable: true });
   }
 });
-app.use('/api/media', r2MediaRouter);\n
+app.use('/api/media', r2MediaRouter);
+
 const soundMediaRouter = express.Router();
 soundMediaRouter.use(requireFirebaseUser);
 soundMediaRouter.use(rateLimitR2Media);
