@@ -23,7 +23,7 @@ export type NexoraSound = {
 
 const MAX_SOUND_BYTES = 50 * 1024 * 1024;
 const MAX_SOUND_SECONDS = 30 * 60;
-const ALLOWED_AUDIO = new Set(['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm', 'audio/opus', 'audio/flac']);
+const ALLOWED_AUDIO = new Set(['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/ogg', 'audio/webm', 'audio/opus', 'audio/flac', 'audio/x-flac', 'audio/x-m4a', 'audio/3gpp']);
 
 function requireOwner(uid: string): void {
   if (!uid || auth.currentUser?.uid !== uid) throw new Error('Sign in to manage sounds on this account.');
