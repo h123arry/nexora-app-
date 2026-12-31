@@ -85,9 +85,13 @@ async function createR2WorkerSignedUrl(config, method, objectKey, expiresSeconds
     const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
     if (!requestUrl || !requestToken) throw new Error('GitHub Actions OIDC token exchange is unavailable.');
     const oidcUrl = new URL(requestUrl);
+    if (oidcUrl.protocol !== 'https:' || oidcUrl.hostname !== 'token.actions.githubusercontent.com') {
+      throw new Error('GitHub Actions provided an unexpected OIDC token endpoint.');
+    }
     oidcUrl.searchParams.set('audience', 'nexora-r2-media-worker');
     const identityResponse = await fetch(oidcUrl, {
       headers: { authorization: `Bearer ${requestToken}` },
+      redirect: 'error',
     });
     if (!identityResponse.ok) throw new Error(`GitHub Actions OIDC token request failed (${identityResponse.status})`);
     const identity = await identityResponse.json();
@@ -96,6 +100,7 @@ async function createR2WorkerSignedUrl(config, method, objectKey, expiresSeconds
       method: 'POST',
       headers: { authorization: `Bearer ${identity.value}`, 'content-type': 'application/json' },
       body: JSON.stringify({ method, objectKey, expiresSeconds, contentType }),
+      redirect: 'error',
     });
     if (!response.ok) throw new Error(`NEXORA R2 signing broker rejected the request (${response.status})`);
     const signed = await response.json();
