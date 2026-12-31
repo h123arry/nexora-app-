@@ -12,6 +12,14 @@ type Props = {
   onUse: (sound: NexoraSound, audio: Blob) => void;
   onClose: () => void;
 };
+function soundTimestampMillis(value: unknown): number {
+  if (!value || typeof value !== 'object') return 0;
+  const timestamp = value as { toMillis?: () => number; seconds?: number; _seconds?: number };
+  if (typeof timestamp.toMillis === 'function') return timestamp.toMillis();
+  const seconds = typeof timestamp.seconds === 'number' ? timestamp.seconds : timestamp._seconds;
+  return typeof seconds === 'number' ? seconds * 1000 : 0;
+}
+
 export default function NexoraSoundLibrary(props: Props) {
   const [sounds, setSounds] = useState<NexoraSound[]>([]);
   const [search, setSearch] = useState('');
@@ -52,7 +60,8 @@ export default function NexoraSoundLibrary(props: Props) {
       const page = await listNexoraSoundsPage(cursor, 40);
       setSounds(previous => {
         const known = new Set(previous.map(sound => sound.id));
-        return [...previous, ...page.sounds.filter(sound => !known.has(sound.id))];
+        return [...previous, ...page.sounds.filter(sound => !known.has(sound.id))]
+          .sort((a, b) => soundTimestampMillis(b.createdAt) - soundTimestampMillis(a.createdAt));
       });
       setCursor(page.nextCursor);
       setHasMore(page.hasMore);
