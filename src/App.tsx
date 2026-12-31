@@ -1074,6 +1074,8 @@ export default function App() {
   useEffect(() => {
     // Media handed into Studio must never survive an account switch.
     setStudioInitialMedia([]);
+    setStudioInitialSound(null);
+    setActiveSoundId(null);
   }, [currentUser.id]);
   useEffect(() => {
     const openSound = (event: Event) => {
