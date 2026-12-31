@@ -69,7 +69,7 @@ import { createMediaStory, createTextStory } from './services/firebase/storyServ
 import { setOriginRemixPolicy, type OriginRemixPolicy } from './services/originRemixPolicyService';
 import { normalizeMediaAssetId } from './utils/mediaAssetReference';
 import { getNexoraActionErrorMessage } from './utils/nexoraActionError';
-import { joinGroupByInvite } from './services/firebase/groupChatService';
+import { joinGroupByInvite } from './services/firebase/groupChatService';\nimport type { NexoraSound } from './services/firebase/soundLibraryService';
 
 import Sidebar from './components/Sidebar';
 import RightSidebar from './components/RightSidebar';
@@ -89,7 +89,7 @@ const ActivityView = lazy(() => import('./components/ActivityView'));
 const OnboardingTour = lazy(() => import('./components/OnboardingTour'));
 const RetentionWelcomePanel = lazy(() => import('./components/RetentionWelcomePanel'));
 const MediaCreationEngine = lazy(() => import('./components/MediaCreationEngine'));
-const NexoraStudio = lazy(() => import('./components/NexoraStudio'));
+const NexoraStudio = lazy(() => import('./components/NexoraStudio'));\nconst NexoraSoundDetailModal = lazy(() => import('./components/NexoraSoundDetailModal'));
 const ExploreView = lazy(() => import('./components/ExploreView'));
 const NewInboxView = lazy(() => import('./components/NewInboxView'));
 const LiveView = lazy(() => import('./components/LiveView'));
@@ -1065,12 +1065,20 @@ export default function App() {
   // Dialog overlays
   const [isCreatePostModalOpen, setIsCreatePostModalOpen] = useState(false);
   const [isNexoraStudioOpen, setIsNexoraStudioOpen] = useState(false);
-  const [studioInitialMedia, setStudioInitialMedia] = useState<File[]>([]);
+  const [studioInitialMedia, setStudioInitialMedia] = useState<File[]>([]);\n  const [studioInitialSound, setStudioInitialSound] = useState<{ sound: NexoraSound; audio: Blob } | null>(null);\n  const [activeSoundId, setActiveSoundId] = useState<string | null>(null);
 
   useEffect(() => {
     // Media handed into Studio must never survive an account switch.
     setStudioInitialMedia([]);
   }, [currentUser.id]);
+  useEffect(() => {
+    const openSound = (event: Event) => {
+      const soundId = (event as CustomEvent<{ soundId?: string }>).detail?.soundId;
+      if (typeof soundId === 'string' && soundId.length > 0) setActiveSoundId(soundId);
+    };
+    window.addEventListener('nexora:open-sound', openSound);
+    return () => window.removeEventListener('nexora:open-sound', openSound);
+  }, []);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
   const [creationReturnToMenu, setCreationReturnToMenu] = useState(false);
   const [studioReturnToCreateMenu, setStudioReturnToCreateMenu] = useState(false);
@@ -1151,7 +1159,7 @@ export default function App() {
     }
     if (showAuthChoice) { setShowAuthChoice(false); setPendingAuthAction(null); return true; }
     if (isAiCommandCenterOpen) { setIsAiCommandCenterOpen(false); return true; }
-    if (isNexoraStudioOpen) { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); if (studioReturnToCreateMenu) { setStudioReturnToCreateMenu(false); setIsCreateMenuOpen(true); } return true; }
+    if (isNexoraStudioOpen) { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); setStudioInitialSound(null); if (studioReturnToCreateMenu) { setStudioReturnToCreateMenu(false); setIsCreateMenuOpen(true); } return true; }
     if (isCreatePostModalOpen) { setIsCreatePostModalOpen(false); if (creationReturnToMenu) { setCreationReturnToMenu(false); setIsCreateMenuOpen(true); } return true; }
     if (isCreateMenuOpen) { setIsCreateMenuOpen(false); return true; }
     if (isSystemHubOpen) { setIsSystemHubOpen(false); return true; }
@@ -3074,7 +3082,7 @@ export default function App() {
             <NexoraStudio
               key={currentUser.id}
               currentUser={currentUser}
-              initialMedia={studioInitialMedia}
+              initialMedia={studioInitialMedia}\n              initialSound={studioInitialSound}
               onClose={() => { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); if (studioReturnToCreateMenu) { setStudioReturnToCreateMenu(false); setIsCreateMenuOpen(true); } }}
               onPublish={async (video, caption, onProgress, signal, remixPolicy: OriginRemixPolicy = 'closed', sound) => {
                 const file = new File([video], `nexora-studio-${Date.now()}.webm`, { type: video.type || 'video/webm' });
@@ -3102,6 +3110,8 @@ export default function App() {
           </Suspense>
         )}
       </AnimatePresence>
+
+      {activeSoundId && currentUser && <Suspense fallback={null}><NexoraSoundDetailModal soundId={activeSoundId} onClose={() => setActiveSoundId(null)} onUse={(sound, audio) => { setStudioInitialSound({ sound, audio }); setStudioInitialMedia([]); setActiveSoundId(null); setIsNexoraStudioOpen(true); }}/></Suspense>}
 
       {/* Create Post Global Overlay Modal Dialog */}
       <AnimatePresence>
