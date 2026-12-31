@@ -1411,14 +1411,26 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
       return;
     }
     try {
-      const scale = Math.min(1, 1280 / video.videoWidth, 1280 / video.videoHeight);
+      const target = aspectRatio === 'portrait' ? { width: 720, height: 1280 }
+        : aspectRatio === 'square' ? { width: 1080, height: 1080 }
+        : { width: 1280, height: 720 };
+      const targetAspect = target.width / target.height;
+      const sourceAspect = video.videoWidth / video.videoHeight;
+      let sx = 0, sy = 0, sw = video.videoWidth, sh = video.videoHeight;
+      if (sourceAspect > targetAspect) {
+        sw = video.videoHeight * targetAspect;
+        sx = (video.videoWidth - sw) / 2;
+      } else {
+        sh = video.videoWidth / targetAspect;
+        sy = (video.videoHeight - sh) / 2;
+      }
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      canvas.width = target.width;
+      canvas.height = target.height;
       const context = canvas.getContext('2d');
       if (!context) throw new Error('The cover editor is unavailable in this browser.');
       context.filter = getStudioVisualFilterCss(visualFilter);
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      context.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
         value => value ? resolve(value) : reject(new Error('This video frame could not be saved as a cover.')),
         'image/jpeg',
@@ -1426,7 +1438,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
       ));
       if (!blob.size || blob.size > 12 * 1024 * 1024) throw new Error('The selected cover frame is too large to publish.');
       setCoverFrame(blob);
-      setCoverFrameTime(previewGlobalTime);
+      setCoverFrameTime(selectedClipGlobalOffset + Math.max(0, video.currentTime - selectedClip.start));
       setMessage('Custom video cover saved to your Studio draft.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'The cover frame could not be captured.');
@@ -1588,7 +1600,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
               <p className="text-[9px] text-[#827B9C]">Subtitles are part of your video. Your post caption is added separately.</p>
             </div>
             <div className="space-y-2 rounded-xl border border-[#34265E] bg-[#100C20] p-3">
-              <div className="flex items-center justify-between gap-2"><div><h2 className="text-xs font-bold">Video cover</h2><p className="mt-1 text-[9px] text-[#827B9C]">Choose a frame from your edited video for the feed and profile thumbnail.</p></div><button type="button" onClick={() => void captureCoverFrame()} disabled={!selectedClip || rendering || publishing} className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-violet-400/40 px-3 py-2 text-[10px] font-bold text-violet-100 disabled:opacity-40"><Camera size={13}/> Use current frame</button></div>
+              <div className="flex items-center justify-between gap-2"><div><h2 className="text-xs font-bold">Video cover</h2><p className="mt-1 text-[9px] text-[#827B9C]">Capture a frame with your active visual filter, cropped to your selected video format.</p></div><button type="button" onClick={() => void captureCoverFrame()} disabled={!selectedClip || rendering || publishing} className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-violet-400/40 px-3 py-2 text-[10px] font-bold text-violet-100 disabled:opacity-40"><Camera size={13}/> Use current frame</button></div>
               {coverFramePreviewUrl && <div className="flex items-center gap-3"><img src={coverFramePreviewUrl} alt="Selected video cover" className="h-20 w-14 rounded-lg border border-white/10 bg-black object-cover"/><div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-violet-100">Custom cover selected</p><p className="mt-1 text-[9px] text-[#827B9C]">Frame at {(coverFrameTime || 0).toFixed(1)}s · saved with this Studio draft</p></div><button type="button" onClick={() => { setCoverFrame(null); setCoverFrameTime(null); }} className="rounded-lg px-2 py-1 text-[10px] font-semibold text-rose-300">Remove</button></div>}
             </div>
             <div className="space-y-2 rounded-xl border border-[#34265E] bg-[#100C20] p-3"><div className="flex items-center justify-between gap-2"><div><h2 className="text-xs font-bold">MP4 download</h2><p className="mt-1 text-[9px] text-[#827B9C]">Your finished video will be saved as an MP4.</p></div><button type="button" onClick={handleMp4Export} disabled={!exportBlob || mp4Exporting || rendering || publishing} className="shrink-0 rounded-lg border border-violet-400/40 px-3 py-2 text-[10px] font-bold text-violet-100 disabled:opacity-40">{mp4Exporting ? 'Preparing · ' + mp4Progress + '%' : mp4Download && mp4Download.expiresAt > Date.now() ? 'Download MP4 · ' + mp4Download.renditionHeight + 'p' : 'Prepare MP4'}</button></div>{mp4Exporting && <div className="space-y-2"><div className="h-1.5 overflow-hidden rounded-full bg-[#211A36]"><div className="h-full rounded-full bg-violet-400 transition-[width]" style={{width: mp4Progress + '%'}}/></div><button type="button" onClick={() => mp4AbortRef.current?.abort()} className="text-[9px] font-semibold text-rose-300">Cancel MP4 preparation</button></div>}</div>
