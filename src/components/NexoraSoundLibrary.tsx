@@ -1,0 +1,98 @@
+import React, { useEffect, useState } from 'react';
+import { Music2, Search, X, Play, Check, Upload, Loader2 } from 'lucide-react';
+import { getNexoraSoundUrl, listNexoraSounds, publishNexoraSound, type NexoraSound } from '../services/firebase/soundLibraryService';
+
+type Props = {
+  uid: string;
+  creatorUsername: string;
+  creatorName: string;
+  creatorAvatar: string;
+  currentSoundtrack: Blob | null;
+  currentDurationSeconds: number;
+  onUse: (sound: NexoraSound, audio: Blob) => void;
+  onClose: () => void;
+};
+export default function NexoraSoundLibrary(props: Props) {
+  const [sounds, setSounds] = useState<NexoraSound[]>([]);
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState('');
+  const [title, setTitle] = useState('');
+  const [tags, setTags] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState('');
+  const [message, setMessage] = useState('');
+  const [publishing, setPublishing] = useState(false);
+
+  const refresh = async () => {
+    setLoading(true);
+    try {
+      const result = await listNexoraSounds(search);
+      setSounds(result);
+      const entries = await Promise.all(result.map(async sound => {
+        try { return [sound.id, await getNexoraSoundUrl(sound)] as const; }
+        catch { return [sound.id, ''] as const; }
+      }));
+      setUrls(Object.fromEntries(entries));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Sounds could not be loaded.');
+    } finally { setLoading(false); }
+  };
+  useEffect(() => { void refresh(); }, [search]);
+  const useSound = async (sound: NexoraSound) => {
+    setBusyId(sound.id); setMessage('');
+    try {
+      const url = urls[sound.id] || await getNexoraSoundUrl(sound);
+      if (!url) throw new Error('This sound is not available right now.');
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('This sound could not be loaded. Try again.');
+      const audio = await response.blob();
+      if (!audio.size) throw new Error('This sound file is empty.');
+      props.onUse(sound, audio);
+      props.onClose();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'This sound could not be used.');
+    } finally { setBusyId(''); }
+  };
+  const publish = async () => {
+    if (!props.currentSoundtrack) { setMessage('Import a sound first, then publish it here.'); return; }
+    const file = new File([props.currentSoundtrack], title.trim() || 'nexora-soundtrack', { type: props.currentSoundtrack.type || 'audio/mpeg' });
+    setPublishing(true); setMessage('');
+    try {
+      const sound = await publishNexoraSound({
+        uid: props.uid, file, durationSeconds: props.currentDurationSeconds,
+        title, creatorUsername: props.creatorUsername, creatorName: props.creatorName,
+        creatorAvatar: props.creatorAvatar, tags: tags.split(','),
+      });
+      setTitle(''); setTags('');
+      setMessage('Your sound is published and available to other creators.');
+      await refresh();
+      setSounds(previous => [sound, ...previous.filter(item => item.id !== sound.id)]);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Your sound could not be published.');
+    } finally { setPublishing(false); }
+  };
+
+  return <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="NEXORA sound library">
+    <section className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-[#34265E] bg-[#090714] shadow-2xl sm:rounded-3xl">
+      <header className="flex items-center justify-between gap-3 border-b border-[#292244] px-4 py-4 sm:px-6">
+        <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-violet-300">NEXORA SOUNDS</p><h2 className="text-lg font-black">Sound library</h2><p className="mt-1 text-[11px] text-[#A39BBF]">Discover sounds from creators and use them in your videos.</p></div>
+        <button type="button" onClick={props.onClose} aria-label="Close sound library" className="rounded-full border border-[#34265E] p-2 text-[#D7CCF7]"><X size={17}/></button>
+      </header>
+      <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
+        {props.currentSoundtrack && <section className="rounded-2xl border border-[#34265E] bg-[#100C20] p-4">
+          <div className="mb-3 flex items-center gap-2"><Upload size={15}/><h3 className="text-sm font-bold">Publish your imported sound</h3></div>
+          <input value={title} onChange={event => setTitle(event.target.value)} maxLength={80} placeholder="Sound title" aria-label="Sound title" className="mb-2 w-full rounded-xl border border-[#34265E] bg-[#090714] px-3 py-2.5 text-sm text-white outline-none focus:border-violet-400"/>
+          <input value={tags} onChange={event => setTags(event.target.value)} placeholder="Tags, separated by commas" aria-label="Sound tags" className="mb-3 w-full rounded-xl border border-[#34265E] bg-[#090714] px-3 py-2.5 text-sm text-white outline-none focus:border-violet-400"/>
+          <button type="button" onClick={() => void publish()} disabled={publishing || !title.trim()} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40">{publishing ? <Loader2 size={14} className="animate-spin"/> : <Upload size={14}/>} Publish sound for everyone</button>
+        </section>}
+        <label className="flex items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2.5"><Search size={16} className="text-[#A39BBF]"/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search sounds, creators or tags" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none"/></label>
+        {message && <p role="status" className="text-xs text-violet-200">{message}</p>}
+        {loading ? <div className="py-8 text-center text-xs text-[#A39BBF]">Loading sounds…</div> : sounds.length ? <div className="space-y-2">{sounds.map(sound => <article key={sound.id} className="flex items-center gap-3 rounded-2xl border border-[#292244] bg-[#100C20] p-3">
+          <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#211A36]">{sound.creatorAvatar ? <img src={sound.creatorAvatar} alt="" className="h-full w-full object-cover"/> : <Music2 size={18}/>}</div>
+          <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{sound.title}</p><p className="truncate text-[10px] text-[#A39BBF]">Original sound · @{sound.creatorUsername} · {Math.floor(sound.durationSeconds/60)}:{String(sound.durationSeconds%60).padStart(2,'0')}</p><p className="truncate text-[10px] text-[#8E88A7]">{sound.tags.map(tag => '#'+tag).join(' ')}</p></div>
+          <button type="button" onClick={() => void useSound(sound)} disabled={!!busyId} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-violet-400/40 bg-violet-500/15 px-3 py-2 text-[11px] font-bold text-violet-100 disabled:opacity-40">{busyId===sound.id ? <Loader2 size={13} className="animate-spin"/> : <Play size={13}/>} Use sound</button>
+        </article>)}</div> : <div className="py-8 text-center"><Music2 size={25} className="mx-auto mb-2 text-[#756A91]"/><p className="text-sm font-bold">No sounds found</p><p className="mt-1 text-xs text-[#A39BBF]">Be the first to publish a sound for the community.</p></div>}
+      </div>
+    </section>
+  </div>;
+}
