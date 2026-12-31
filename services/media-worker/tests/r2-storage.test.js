@@ -131,3 +131,33 @@ test('R2 worker exchanges a short-lived GitHub identity for a scoped source URL'
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test('R2 worker rejects broker URLs outside the configured bucket', async () => {
+  const config = resolveR2WorkerConfig({
+    R2_ACCOUNT_ID: 'a'.repeat(32),
+    R2_BUCKET_NAME: 'nexora-media',
+    R2_SIGNING_API_URL: 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign',
+  });
+  const originalFetch = globalThis.fetch;
+  const originalRequestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+  const originalRequestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+  process.env.ACTIONS_ID_TOKEN_REQUEST_URL = 'https://token.actions.githubusercontent.com/oidc';
+  process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN = 'github-request-token';
+  globalThis.fetch = async url => {
+    if (String(url).startsWith('https://token.actions.githubusercontent.com/oidc?')) return Response.json({ value: 'short-lived-token' });
+    if (String(url) === 'https://nexora-o3od.onrender.com/api/internal/r2-worker/sign') {
+      return Response.json({ url: 'https://attacker.example/steal' });
+    }
+    throw new Error('The worker must reject the URL before requesting it.');
+  };
+  try {
+    await assert.rejects(downloadR2Object(config, 'users/user_1/media/asset_1', '/tmp/unused-r2-file'), /outside the configured bucket/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalRequestUrl === undefined) delete process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+    else process.env.ACTIONS_ID_TOKEN_REQUEST_URL = originalRequestUrl;
+    if (originalRequestToken === undefined) delete process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+    else process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN = originalRequestToken;
+  }
+});
