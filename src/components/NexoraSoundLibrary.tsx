@@ -21,7 +21,7 @@ export default function NexoraSoundLibrary(props: Props) {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [message, setMessage] = useState('');
-  const [publishing, setPublishing] = useState(false);
+  const [publishing, setPublishing] = useState(false);\n  const [rightsConfirmed, setRightsConfirmed] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
@@ -59,11 +59,11 @@ export default function NexoraSoundLibrary(props: Props) {
     setPublishing(true); setMessage('');
     try {
       const sound = await publishNexoraSound({
-        uid: props.uid, file, durationSeconds: props.currentDurationSeconds,
+        uid: props.uid, file, durationSeconds: props.currentDurationSeconds, rightsConfirmed,
         title, creatorUsername: props.creatorUsername, creatorName: props.creatorName,
         creatorAvatar: props.creatorAvatar, tags: tags.split(','),
       });
-      setTitle(''); setTags('');
+      setTitle(''); setTags(''); setRightsConfirmed(false);
       setMessage('Your sound is published and available to other creators.');
       await refresh();
       setSounds(previous => [sound, ...previous.filter(item => item.id !== sound.id)]);
@@ -83,7 +83,8 @@ export default function NexoraSoundLibrary(props: Props) {
           <div className="mb-3 flex items-center gap-2"><Upload size={15}/><h3 className="text-sm font-bold">Publish your imported sound</h3></div>
           <input value={title} onChange={event => setTitle(event.target.value)} maxLength={80} placeholder="Sound title" aria-label="Sound title" className="mb-2 w-full rounded-xl border border-[#34265E] bg-[#090714] px-3 py-2.5 text-sm text-white outline-none focus:border-violet-400"/>
           <input value={tags} onChange={event => setTags(event.target.value)} placeholder="Tags, separated by commas" aria-label="Sound tags" className="mb-3 w-full rounded-xl border border-[#34265E] bg-[#090714] px-3 py-2.5 text-sm text-white outline-none focus:border-violet-400"/>
-          <button type="button" onClick={() => void publish()} disabled={publishing || !title.trim()} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40">{publishing ? <Loader2 size={14} className="animate-spin"/> : <Upload size={14}/>} Publish sound for everyone</button>
+          <label className="mb-3 flex items-start gap-2 text-[11px] leading-relaxed text-[#B9B1CC]"><input type="checkbox" checked={rightsConfirmed} onChange={event => setRightsConfirmed(event.target.checked)} className="mt-0.5 accent-violet-500"/> I own this audio or have permission to publish it and let other creators use it.</label>
+          <button type="button" onClick={() => void publish()} disabled={publishing || !title.trim() || !rightsConfirmed} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40">{publishing ? <Loader2 size={14} className="animate-spin"/> : <Upload size={14}/>} Publish sound for everyone</button>
         </section>}
         <label className="flex items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2.5"><Search size={16} className="text-[#A39BBF]"/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search sounds, creators or tags" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none"/></label>
         {message && <p role="status" className="text-xs text-violet-200">{message}</p>}
