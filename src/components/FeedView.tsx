@@ -2945,7 +2945,19 @@ export default function FeedView({
 
                             {/* Reply compose activator */}
                             <div className="pl-9">
-                              {replyErrors[c.id] && <p role="status" aria-live="polite" className="mt-1 text-[10px] leading-relaxed text-amber-200/90">{replyErrors[c.id]}</p>}
+                              {replyErrors[c.id] && (
+                                <div className="mt-1 flex flex-wrap items-center gap-2">
+                                  <p role="status" aria-live="polite" className="min-w-0 flex-1 text-[10px] leading-relaxed text-amber-200/90">{replyErrors[c.id]}</p>
+                                  <button
+                                    type="button"
+                                    onClick={() => { setActiveReplyFieldId(c.id); void handleAddReplySubmit(post.id, c.id); }}
+                                    disabled={Boolean(submittingReplies[c.id]) || !replyInputs[c.id]?.trim()}
+                                    className="min-h-8 rounded-lg border border-violet-400/30 px-2.5 text-[10px] font-semibold text-violet-200 hover:bg-violet-500/10 disabled:opacity-45"
+                                  >
+                                    {submittingReplies[c.id] ? 'Sending…' : 'Try again'}
+                                  </button>
+                                </div>
+                              )}
                               {activeReplyFieldId === c.id ? (
                                 <div className="flex gap-2 mt-2">
                                   <input 
@@ -2965,7 +2977,8 @@ export default function FeedView({
                                     onClick={() => { void handleAddReplySubmit(post.id, c.id); }}
                                     aria-label={`Send reply to ${c.username}'s comment`}
                                     disabled={Boolean(submittingReplies[c.id]) || !replyInputs[c.id]?.trim()}
-                                    className="bg-violet-600 hover:bg-violet-550 p-1.5 rounded-xl text-white cursor-pointer"
+                                    aria-busy={Boolean(submittingReplies[c.id])}
+                                    className="bg-violet-600 hover:bg-violet-550 p-1.5 rounded-xl text-white cursor-pointer disabled:opacity-45"
                                   >
                                     <Send className="w-3.5 h-3.5" />
                                   </button>
