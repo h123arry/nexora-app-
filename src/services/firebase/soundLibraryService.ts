@@ -68,7 +68,8 @@ export async function publishNexoraSound(input: {
       file: input.file,
       userId: input.uid,
       fileName: input.file.name,
-      metadata: { purpose: 'sound' },\n      onProgress: input.onProgress,
+      metadata: { purpose: 'sound' },
+      onProgress: input.onProgress,
     });
     await updateDoc(soundRef, {
       audioPath: uploaded.storagePath,
