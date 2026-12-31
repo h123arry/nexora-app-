@@ -70,6 +70,7 @@ import { setOriginRemixPolicy, type OriginRemixPolicy } from './services/originR
 import { normalizeMediaAssetId } from './utils/mediaAssetReference';
 import { getNexoraActionErrorMessage } from './utils/nexoraActionError';
 import { joinGroupByInvite } from './services/firebase/groupChatService';
+import type { NexoraSound } from './services/firebase/soundLibraryService';
 
 import Sidebar from './components/Sidebar';
 import RightSidebar from './components/RightSidebar';
@@ -90,6 +91,7 @@ const OnboardingTour = lazy(() => import('./components/OnboardingTour'));
 const RetentionWelcomePanel = lazy(() => import('./components/RetentionWelcomePanel'));
 const MediaCreationEngine = lazy(() => import('./components/MediaCreationEngine'));
 const NexoraStudio = lazy(() => import('./components/NexoraStudio'));
+const SoundLibraryModal = lazy(() => import('./components/SoundLibraryModal'));
 const ExploreView = lazy(() => import('./components/ExploreView'));
 const NewInboxView = lazy(() => import('./components/NewInboxView'));
 const LiveView = lazy(() => import('./components/LiveView'));
@@ -1066,6 +1068,18 @@ export default function App() {
   const [isCreatePostModalOpen, setIsCreatePostModalOpen] = useState(false);
   const [isNexoraStudioOpen, setIsNexoraStudioOpen] = useState(false);
   const [studioInitialMedia, setStudioInitialMedia] = useState<File[]>([]);
+  const [studioInitialSound, setStudioInitialSound] = useState<NexoraSound | null>(null);
+  const [isSoundLibraryOpen, setIsSoundLibraryOpen] = useState(false);
+  const [soundLibraryTargetId, setSoundLibraryTargetId] = useState<string | undefined>();
+  useEffect(() => {
+    const openSound = (event: Event) => {
+      const detail = (event as CustomEvent<{ soundId?: string }>).detail;
+      setSoundLibraryTargetId(detail?.soundId);
+      setIsSoundLibraryOpen(true);
+    };
+    window.addEventListener('nexora-view-sound', openSound);
+    return () => window.removeEventListener('nexora-view-sound', openSound);
+  }, []);
 
   useEffect(() => {
     // Media handed into Studio must never survive an account switch.
@@ -3075,7 +3089,8 @@ export default function App() {
               key={currentUser.id}
               currentUser={currentUser}
               initialMedia={studioInitialMedia}
-              onClose={() => { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); if (studioReturnToCreateMenu) { setStudioReturnToCreateMenu(false); setIsCreateMenuOpen(true); } }}
+              initialSound={studioInitialSound}
+              onClose={() => { setIsNexoraStudioOpen(false); setStudioInitialMedia([]); setStudioInitialSound(null); if (studioReturnToCreateMenu) { setStudioReturnToCreateMenu(false); setIsCreateMenuOpen(true); } }}
               onPublish={async (video, caption, onProgress, signal, remixPolicy: OriginRemixPolicy = 'closed', sound) => {
                 const file = new File([video], `nexora-studio-${Date.now()}.webm`, { type: video.type || 'video/webm' });
                 const uploaded = await uploadMediaFile({
@@ -3096,6 +3111,7 @@ export default function App() {
                 setCreationReturnToMenu(false);
                 setStudioReturnToCreateMenu(false);
                 setStudioInitialMedia([]);
+                setStudioInitialSound(null);
                 window.dispatchEvent(new CustomEvent('toast', { detail: 'Your Studio video is now on NEXORA.' }));
               }}
             />
@@ -4042,6 +4058,22 @@ export default function App() {
             Retry sync
           </button>
         </div>
+      )}
+
+      {isSoundLibraryOpen && isLoggedIn && (
+        <Suspense fallback={null}>
+          <SoundLibraryModal
+            currentUser={currentUser}
+            initialSoundId={soundLibraryTargetId}
+            onClose={() => setIsSoundLibraryOpen(false)}
+            onUseSound={sound => {
+              setStudioInitialSound(sound);
+              setStudioInitialMedia([]);
+              setIsSoundLibraryOpen(false);
+              setIsNexoraStudioOpen(true);
+            }}
+          />
+        </Suspense>
       )}
 
       {securityReminderStep > 0 && firebaseUser && (
