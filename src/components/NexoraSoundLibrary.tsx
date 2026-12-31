@@ -21,7 +21,8 @@ export default function NexoraSoundLibrary(props: Props) {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [message, setMessage] = useState('');
-  const [publishing, setPublishing] = useState(false);\n  const [rightsConfirmed, setRightsConfirmed] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [rightsConfirmed, setRightsConfirmed] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
@@ -37,7 +38,8 @@ export default function NexoraSoundLibrary(props: Props) {
       setMessage(error instanceof Error ? error.message : 'Sounds could not be loaded.');
     } finally { setLoading(false); }
   };
-  useEffect(() => { void refresh(); }, [search]);\n  useEffect(() => () => { Object.values(urls).forEach(url => { if (url.startsWith('blob:')) URL.revokeObjectURL(url); }); }, [urls]);
+  useEffect(() => { void refresh(); }, [search]);
+  useEffect(() => () => { Object.values(urls).forEach(url => { if (url.startsWith('blob:')) URL.revokeObjectURL(url); }); }, [urls]);
   const useSound = async (sound: NexoraSound) => {
     setBusyId(sound.id); setMessage('');
     try {
