@@ -1971,8 +1971,10 @@ export default function App() {
       isVerified: currentUser.isVerified || false,
       content,
       image: imageUrl,
-      videoThumbnailUrl: postDetails?.videoThumbnailUrl,
-      videoThumbnailMediaAssetId: postDetails?.videoThumbnailMediaAssetId,
+      ...(postDetails?.videoThumbnailUrl && postDetails?.videoThumbnailMediaAssetId ? {
+        videoThumbnailUrl: postDetails.videoThumbnailUrl,
+        videoThumbnailMediaAssetId: postDetails.videoThumbnailMediaAssetId,
+      } : {}),
       imageFilter,
       images,
       imageFilters,
