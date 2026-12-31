@@ -119,7 +119,6 @@ test('R2 worker exchanges a short-lived GitHub identity for a scoped source URL'
       method: 'GET',
       objectKey: 'users/user_1/media/asset_1',
       expiresSeconds: 900,
-      contentType: undefined,
     });
     assert.equal(await readFile(destination, 'utf8'), 'nexora-source-bytes');
   } finally {
