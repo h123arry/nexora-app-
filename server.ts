@@ -2681,8 +2681,19 @@ soundMediaRouter.get('/:soundId/audio', async (req, res) => {
       return res.status(404).end();
     }
     const playbackUrl = createR2PresignedUrl(r2Config, 'GET', asset.storagePath, 300);
+    const upstream = await fetch(playbackUrl, {
+      headers: typeof req.headers.range === 'string' ? { Range: req.headers.range } : undefined,
+    });
+    if (!upstream.ok && upstream.status !== 206) return res.status(502).end();
+    res.status(upstream.status);
+    res.setHeader('Content-Type', asset.contentType);
+    res.setHeader('Content-Length', upstream.headers.get('content-length') || String(asset.size));
+    res.setHeader('Accept-Ranges', 'bytes');
+    const contentRange = upstream.headers.get('content-range');
+    if (contentRange) res.setHeader('Content-Range', contentRange);
     res.setHeader('Cache-Control', 'private, no-store');
-    return res.redirect(302, playbackUrl);
+    if (!upstream.body) return res.status(502).end();
+    return Readable.fromWeb(upstream.body as any).pipe(res);
   } catch (error) {
     console.error('[SoundMedia] Sound delivery failed.', error instanceof Error ? error.name : 'unknown');
     return res.status(503).json({ error: 'Sound playback is temporarily unavailable.' });
