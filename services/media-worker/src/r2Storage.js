@@ -111,7 +111,7 @@ async function createR2WorkerSignedUrl(config, method, objectKey, expiresSeconds
 }
 
 export async function downloadR2Object(config, objectKey, destination) {
-  const response = await fetch(await createR2WorkerSignedUrl(config, 'GET', objectKey));
+  const response = await fetch(await createR2WorkerSignedUrl(config, 'GET', objectKey), { redirect: 'error' });
   if (!response.ok || !response.body) throw new Error(`R2 source download failed (${response.status})`);
   await pipeline(Readable.fromWeb(response.body), (await import('node:fs')).createWriteStream(destination));
 }
@@ -120,6 +120,7 @@ export async function uploadR2Object(config, sourcePath, objectKey, contentType,
   // Without Content-Length, R2 rejects Node's chunked stream with HTTP 411.
   const fileStats = await stat(sourcePath);
   const response = await fetch(await createR2WorkerSignedUrl(config, 'PUT', objectKey, 900, contentType), {
+    redirect: 'error',
     method: 'PUT',
     headers: {
       'content-type': contentType,
