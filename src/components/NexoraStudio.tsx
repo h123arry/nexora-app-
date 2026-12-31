@@ -29,7 +29,7 @@ type StudioClip = StudioVideoLayer & { name: string; blob: Blob; duration: numbe
 type StudioSubtitleSegment = { id: string; text: string; start: number; end: number };
 type StudioProject = { clips: StudioClip[]; soundtrack: Blob | null; voiceover: Blob | null; caption: string; overlay: string; overlayColor: string; textLayers: StudioTextLayer[]; selectedTextLayerId: string | null; imageLayers: StudioImageLayer[]; selectedImageLayerId: string | null; subtitleSegments: StudioSubtitleSegment[]; selectedSubtitleSegmentId: string | null; aspectRatio: 'portrait' | 'square' | 'landscape'; visualFilter: StudioVisualFilter; transition: 'cut' | 'fade' | 'cross-dissolve'; soundtrackVolume: number; soundtrackFadeIn: number; soundtrackFadeOut: number; duckMusicUnderVoiceover: boolean; musicDuckingLevel: number; voiceoverVolume: number; voiceoverFadeIn: number; voiceoverFadeOut: number; voiceoverStart: number; overlayStart: number; overlayEnd: number; overlayPosition: 'top' | 'center' | 'bottom'; updatedAt: number };
 type StudioSnapshot = Omit<StudioProject, 'updatedAt'> & { selectedId: string | null };
-type Props = { currentUser: { id: string; name?: string; username?: string }; onClose: () => void; onPublish: (video: Blob, caption: string, onProgress?: (progress: number) => void, signal?: AbortSignal, remixPolicy?: OriginRemixPolicy, sound?: Pick<NexoraSound, 'id' | 'title' | 'creatorId' | 'creatorName' | 'creatorUsername' | 'creatorAvatar'>) => Promise<void>; initialMedia?: File[] };
+type Props = { currentUser: { id: string; name?: string; username?: string; avatar?: string }; initialSound?: NexoraSound | null; onClose: () => void; onPublish: (video: Blob, caption: string, onProgress?: (progress: number) => void, signal?: AbortSignal, remixPolicy?: OriginRemixPolicy, sound?: Pick<NexoraSound, 'id' | 'title' | 'creatorId' | 'creatorName' | 'creatorUsername' | 'creatorAvatar'>) => Promise<void>; initialMedia?: File[] };
 
 const DB_NAME = 'nexora-studio-projects';
 const STORE_NAME = 'projects';
@@ -103,12 +103,28 @@ function makeId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `clip-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export default function NexoraStudio({ currentUser, onClose, onPublish, initialMedia = [] }: Props) {
+export default function NexoraStudio({ currentUser, initialSound, onClose, onPublish, initialMedia = [] }: Props) {
   const [clips, setClips] = useState<StudioClip[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [soundtrack, setSoundtrack] = useState<Blob | null>(null);
   const [selectedSound, setSelectedSound] = useState<NexoraSound | null>(null);
   const [showSoundLibrary, setShowSoundLibrary] = useState(false);
+  useEffect(() => {
+    if (!initialSound) return;
+    let active = true;
+    void fetch(initialSound.audioUrl).then(response => {
+      if (!response.ok) throw new Error('This sound could not be loaded. Try again from the sound library.');
+      return response.blob();
+    }).then(blob => {
+      if (!active) return;
+      setSoundtrack(blob);
+      setSelectedSound(initialSound);
+      setMessage(`Using “${initialSound.title}” by @${initialSound.creatorUsername}.`);
+    }).catch(error => {
+      if (active) setMessage(error instanceof Error ? error.message : 'This sound could not be loaded.');
+    });
+    return () => { active = false; };
+  }, [initialSound?.id]);
   const [voiceover, setVoiceover] = useState<Blob | null>(null);
   const [voiceoverVolume, setVoiceoverVolume] = useState(1);
   const [voiceoverStart, setVoiceoverStart] = useState(0);
