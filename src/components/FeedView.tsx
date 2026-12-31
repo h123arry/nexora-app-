@@ -2945,7 +2945,20 @@ export default function FeedView({
 
                             {/* Reply compose activator */}
                             <div className="pl-9">
-                              {replyErrors[c.id] && <p role="status" aria-live="polite" className="mt-1 text-[10px] leading-relaxed text-amber-200/90">{replyErrors[c.id]}</p>}
+                              {replyErrors[c.id] && (
+                                <div className="mt-1 flex flex-wrap items-center gap-2">
+                                  <p role="status" aria-live="polite" className="min-w-0 flex-1 text-[10px] leading-relaxed text-amber-200/90">{replyErrors[c.id]}</p>
+                                  <button
+                                    type="button"
+                                    onClick={() => { setActiveReplyFieldId(c.id); void handleAddReplySubmit(post.id, c.id); }}
+                                    disabled={Boolean(submittingReplies[c.id]) || !replyInputs[c.id]?.trim()}
+                                    aria-busy={Boolean(submittingReplies[c.id])}
+                                    className="min-h-8 rounded-lg border border-violet-400/30 px-2.5 text-[10px] font-semibold text-violet-200 hover:bg-violet-500/10 disabled:opacity-45"
+                                  >
+                                    {submittingReplies[c.id] ? 'Sending…' : 'Try again'}
+                                  </button>
+                                </div>
+                              )}
                               {activeReplyFieldId === c.id ? (
                                 <div className="flex gap-2 mt-2">
                                   <input 
