@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, limit, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from './config';
 import { uploadMediaFile } from './storageService';
 import { apiRequestUrl } from '../../lib/apiBaseUrl';
@@ -91,12 +91,21 @@ export async function publishNexoraSound(input: {
     throw error;
   }
 }
+function timestampMillis(value: unknown): number {
+  if (value instanceof Date) return value.getTime();
+  if (value && typeof value === 'object' && 'toMillis' in value) {
+    const toMillis = (value as { toMillis?: () => number }).toMillis;
+    if (typeof toMillis === 'function') return toMillis.call(value);
+  }
+  return 0;
+}
+
 export async function listNexoraSounds(search = '', maxItems = 40): Promise<NexoraSound[]> {
   const safeLimit = Math.min(60, Math.max(1, Math.floor(maxItems)));
+  // Use Firestore's built-in single-field status index; do not require billing-dependent composites.
   const snapshot = await getDocs(query(
     collection(db, 'sounds'),
     where('status', '==', 'published'),
-    orderBy('createdAt', 'desc'),
     limit(safeLimit),
   ));
   const term = search.trim().toLowerCase();
@@ -104,7 +113,8 @@ export async function listNexoraSounds(search = '', maxItems = 40): Promise<Nexo
     .filter(sound => !term
       || String(sound.title || '').toLowerCase().includes(term)
       || String(sound.creatorUsername || '').toLowerCase().includes(term)
-      || (Array.isArray(sound.tags) && sound.tags.some(tag => tag.includes(term))));
+      || (Array.isArray(sound.tags) && sound.tags.some(tag => tag.includes(term))))
+    .sort((a, b) => timestampMillis(b.createdAt) - timestampMillis(a.createdAt));
 }
 export async function getNexoraSound(soundId: string): Promise<NexoraSound | null> {
   if (!soundId || soundId.length > 150 || soundId.includes('/')) return null;
