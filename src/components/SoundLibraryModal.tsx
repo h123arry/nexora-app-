@@ -25,8 +25,10 @@ export default function SoundLibraryModal({ currentUser, onClose, onUseSound, in
     void getPublicSounds(100).then(items => { if (live) { setSounds(items); const target = items.find(item => item.id === initialSoundId); if (target) setSearch(target.title); } })
       .catch(() => { if (live) setError('Sounds could not be loaded. Check your connection and try again.'); })
       .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; audio?.pause(); };
+    return () => { live = false; };
   }, []);
+
+  useEffect(() => () => { audio?.pause(); }, [audio]);
 
   const visibleSounds = useMemo(() => {
     const term = search.trim().toLowerCase();
