@@ -1701,5 +1701,61 @@ service cloud.firestore {
         && request.resource.data.lastActive == request.time;
       allow delete: if owner(userId);
     }
+    // Public reusable creator sounds. Audio ownership and attribution are immutable;
+    // clients can publish/remove only their own sound records.
+    match /sounds/{soundId} {
+      function validSoundDocument() {
+        return request.resource.data.keys().hasOnly([
+          'ownerId', 'creatorUsername', 'creatorName', 'creatorAvatar', 'title',
+          'audioPath', 'contentType', 'size', 'durationSeconds', 'tags',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.creatorUsername is string
+        && request.resource.data.creatorUsername.size() <= 40
+        && request.resource.data.creatorName is string
+        && request.resource.data.creatorName.size() <= 80
+        && request.resource.data.creatorAvatar is string
+        && request.resource.data.creatorAvatar.size() <= 1000
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.audioPath is string
+        && request.resource.data.audioPath.size() <= 300
+        && request.resource.data.contentType in [
+          'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/x-wav',
+          'audio/ogg', 'audio/webm', 'audio/opus', 'audio/flac'
+        ]
+        && request.resource.data.size is int
+        && request.resource.data.size > 0
+        && request.resource.data.size <= 104857600
+        && request.resource.data.durationSeconds is int
+        && request.resource.data.durationSeconds > 0
+        && request.resource.data.durationSeconds <= 1800
+        && request.resource.data.tags is list
+        && request.resource.data.tags.size() <= 12
+        && request.resource.data.status in ['draft', 'published', 'removed'];
+      }
+      allow get, list: if signedIn()
+        && (resource.data.status == 'published' || resource.data.ownerId == request.auth.uid);
+      allow create: if signedIn()
+        && validSoundDocument()
+        && request.resource.data.status == 'draft'
+        && request.resource.data.audioPath == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.creatorUsername == resource.data.creatorUsername
+        && request.resource.data.creatorName == resource.data.creatorName
+        && request.resource.data.creatorAvatar == resource.data.creatorAvatar
+        && request.resource.data.audioPath == 'sounds/' + request.auth.uid + '/' + soundId + '/original'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['audioPath', 'status', 'updatedAt'])
+        && request.resource.data.status in ['published', 'removed']
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
   }
 }
