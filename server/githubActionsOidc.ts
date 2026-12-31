@@ -60,7 +60,7 @@ export async function verifyGitHubActionsOidcToken(
     jwk = keys.find(key => key.kid === header.kid && key.kty === 'RSA' && (!key.use || key.use === 'sig'));
   }
   if (!jwk) throw new Error('GitHub Actions token signing key is unknown.');
-  const publicKey = createPublicKey({ key: jwk, format: 'jwk' });
+  const publicKey = createPublicKey({ key: jwk as unknown as JsonWebKey, format: 'jwk' });
   const validSignature = verifySignature(
     'RSA-SHA256',
     Buffer.from(`${parts[0]}.${parts[1]}`),
