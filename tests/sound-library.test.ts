@@ -23,6 +23,19 @@ test('published sound audio is served through authenticated, owner-bound R2 deli
   assert.ok(server.includes("asset.storagePath !== `users/${sound.ownerId}/media/${sound.audioMediaId}`"));
 });
 
+test('sound catalogue discovery avoids billing-gated composite indexes', async () => {
+  const [service, indexes, workflow] = await Promise.all([
+    read('src/services/firebase/soundLibraryService.ts'),
+    read('firestore.indexes.json'),
+    read('.github/workflows/deploy-production-founding-members.yml'),
+  ]);
+  assert.ok(service.includes("where('status', '==', 'published')"));
+  assert.ok(!service.includes("orderBy('createdAt'"));
+  assert.ok(!JSON.parse(indexes).indexes.some((index: { collectionGroup: string }) => index.collectionGroup === 'sounds'));
+  assert.ok(workflow.includes('gcloud billing projects describe'));
+  assert.ok(workflow.includes('reason=billing_disabled'));
+});
+
 test('sound catalogue Firestore rules preserve immutable creator ownership and public-only discovery', async () => {
   const rules = await read('firestore.rules');
   assert.match(rules, /match \/sounds\/\{soundId\}/);

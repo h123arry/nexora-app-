@@ -184,6 +184,20 @@ jobs:
               echo "reason=api_preflight_unavailable" >> "$GITHUB_OUTPUT"
               return 0
             fi
+            local billing_enabled
+            if ! billing_enabled="$(gcloud billing projects describe "$NEXORA_PRODUCTION_PROJECT_ID" --format='value(billingEnabled)' 2>/dev/null)"; then
+              echo "::notice::Skipping Firestore indexes because billing status could not be verified. No billing settings were changed."
+              echo "deployed=false" >> "$GITHUB_OUTPUT"
+              echo "reason=billing_status_unavailable" >> "$GITHUB_OUTPUT"
+              return 0
+            fi
+            billing_enabled_lc="$(printf '%s' "$billing_enabled" | tr '[:upper:]' '[:lower:]')"
+            if [[ "$billing_enabled_lc" != "true" ]]; then
+              echo "::notice::Skipping Firestore indexes because billing is disabled. No billing settings were changed."
+              echo "deployed=false" >> "$GITHUB_OUTPUT"
+              echo "reason=billing_disabled" >> "$GITHUB_OUTPUT"
+              return 0
+            fi
             for api in firestore.googleapis.com firebaserules.googleapis.com; do
               if ! grep -Fxq "$api" <<< "$enabled_apis"; then
                 echo "::notice::Skipping Firestore indexes because $api is not already enabled. No APIs were enabled and billing was not changed."

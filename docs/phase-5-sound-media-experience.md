@@ -48,6 +48,6 @@ The reusable sound flow is implemented as a public catalogue backed by Firestore
 ## Sound catalogue operational boundaries
 
 - The R2 media service must be configured in the target environment. The client does not silently fall back to Firebase Storage for this feature.
-- The Firestore composite index for sounds.status and sounds.createdAt is included in firestore.indexes.json; it must be deployed with the normal index release.
+- Sound discovery filters by published status using Firestore's built-in single-field index and sorts the latest catalogue results client-side. No new composite index or billing-gated index deployment is required.
 - Firestore and R2 security rules are enforced independently. Sound publication is denied unless the referenced R2 media asset is verified and owner-bound.
 - Rights confirmation is a creator declaration, not automated copyright detection or a guarantee that every upload is lawful. A full moderation/takedown workflow and automated rights matching are separate future work.

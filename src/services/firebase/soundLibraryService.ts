@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, limit, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from './config';
 import { uploadMediaFile } from './storageService';
 import { apiRequestUrl } from '../../lib/apiBaseUrl';
@@ -91,16 +91,23 @@ export async function publishNexoraSound(input: {
     throw error;
   }
 }
-export async function listNexoraSounds(search = '', maxItems = 40): Promise<NexoraSound[]> {
+function soundCreatedAtMillis(value: unknown): number {
+  if (!value || typeof value !== 'object') return 0;
+  const timestamp = value as { toMillis?: () => number; seconds?: number; _seconds?: number };
+  if (typeof timestamp.toMillis === 'function') return timestamp.toMillis();
+  const seconds = typeof timestamp.seconds === 'number' ? timestamp.seconds : timestamp._seconds;
+  return typeof seconds === 'number' ? seconds * 1000 : 0;
+}
+export async function listNexoraSounds(search = '', maxItems = 60): Promise<NexoraSound[]> {
   const safeLimit = Math.min(60, Math.max(1, Math.floor(maxItems)));
   const snapshot = await getDocs(query(
     collection(db, 'sounds'),
     where('status', '==', 'published'),
-    orderBy('createdAt', 'desc'),
     limit(safeLimit),
   ));
-  const term = search.trim().toLowerCase();
+  const term = search.trim().toLowerCase().replace(/^[@#]/, '');
   return snapshot.docs.map(item => ({ id: item.id, ...item.data() } as NexoraSound))
+    .sort((a, b) => soundCreatedAtMillis(b.createdAt) - soundCreatedAtMillis(a.createdAt))
     .filter(sound => !term
       || String(sound.title || '').toLowerCase().includes(term)
       || String(sound.creatorUsername || '').toLowerCase().includes(term)
