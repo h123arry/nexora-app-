@@ -29,7 +29,7 @@ type StudioClip = StudioVideoLayer & { name: string; blob: Blob; duration: numbe
 type StudioSubtitleSegment = { id: string; text: string; start: number; end: number };
 type StudioProject = { clips: StudioClip[]; soundtrack: Blob | null; voiceover: Blob | null; caption: string; overlay: string; overlayColor: string; textLayers: StudioTextLayer[]; selectedTextLayerId: string | null; imageLayers: StudioImageLayer[]; selectedImageLayerId: string | null; subtitleSegments: StudioSubtitleSegment[]; selectedSubtitleSegmentId: string | null; aspectRatio: 'portrait' | 'square' | 'landscape'; visualFilter: StudioVisualFilter; transition: 'cut' | 'fade' | 'cross-dissolve'; soundtrackVolume: number; soundtrackFadeIn: number; soundtrackFadeOut: number; duckMusicUnderVoiceover: boolean; musicDuckingLevel: number; voiceoverVolume: number; voiceoverFadeIn: number; voiceoverFadeOut: number; voiceoverStart: number; overlayStart: number; overlayEnd: number; overlayPosition: 'top' | 'center' | 'bottom'; updatedAt: number };
 type StudioSnapshot = Omit<StudioProject, 'updatedAt'> & { selectedId: string | null };
-type Props = { currentUser: { id: string; name?: string; username?: string }; onClose: () => void; onPublish: (video: Blob, caption: string, onProgress?: (progress: number) => void, signal?: AbortSignal, remixPolicy?: OriginRemixPolicy, sound?: Pick<NexoraSound, 'id' | 'title' | 'ownerId' | 'creatorUsername' | 'creatorName' | 'creatorAvatar'>) => Promise<void>; initialMedia?: File[] };
+type Props = { currentUser: { id: string; name?: string; username?: string }; onClose: () => void; onPublish: (video: Blob, caption: string, onProgress?: (progress: number) => void, signal?: AbortSignal, remixPolicy?: OriginRemixPolicy, sound?: Pick<NexoraSound, 'id' | 'title' | 'ownerId' | 'creatorUsername' | 'creatorName' | 'creatorAvatar'>) => Promise<void>; initialMedia?: File[]; initialSound?: { sound: NexoraSound; audio: Blob } | null };
 
 const DB_NAME = 'nexora-studio-projects';
 const STORE_NAME = 'projects';
@@ -103,7 +103,7 @@ function makeId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `clip-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export default function NexoraStudio({ currentUser, onClose, onPublish, initialMedia = [] }: Props) {
+export default function NexoraStudio({ currentUser, onClose, onPublish, initialMedia = [], initialSound = null }: Props) {
   const [clips, setClips] = useState<StudioClip[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [soundtrack, setSoundtrack] = useState<Blob | null>(null);
@@ -634,6 +634,14 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
     if (!ready || initialMedia.length === 0) return;
     void addVideoFiles(initialMedia);
   }, [ready, initialMedia]);
+  useEffect(() => {
+    if (!initialSound) return;
+    setSoundtrack(initialSound.audio);
+    setSoundtrackDuration(initialSound.sound.durationSeconds);
+    setSelectedSound(initialSound.sound);
+    setExportBlob(null);
+    setMessage(`Using “${initialSound.sound.title}” by @${initialSound.sound.creatorUsername}. Original creator attribution will appear with your video.`);
+  }, [initialSound]);
 
   const startVoiceover = async () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
