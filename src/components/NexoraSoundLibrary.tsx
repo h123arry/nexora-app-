@@ -74,10 +74,10 @@ export default function NexoraSoundLibrary(props: Props) {
   useEffect(() => { void refresh(); }, []);
   const term = search.trim().toLowerCase().replace(/^[@#]/, '');
   const visibleSounds = term
-    ? sounds.filter(sound => sound.title.toLowerCase().includes(term)
-      || sound.creatorUsername.toLowerCase().includes(term)
-      || sound.creatorName.toLowerCase().includes(term)
-      || sound.tags.some(tag => tag.includes(term)))
+    ? sounds.filter(sound => String(sound.title || '').toLowerCase().includes(term)
+      || String(sound.creatorUsername || '').toLowerCase().includes(term)
+      || String(sound.creatorName || '').toLowerCase().includes(term)
+      || (Array.isArray(sound.tags) && sound.tags.some(tag => String(tag).toLowerCase().includes(term))))
     : sounds;
   useEffect(() => () => { if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
