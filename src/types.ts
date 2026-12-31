@@ -178,6 +178,8 @@ export interface Post {
   images?: string[];
   imageFilters?: string[];
   videoUrl?: string;
+  videoThumbnailUrl?: string;
+  videoThumbnailMediaAssetId?: string;
   /** Owner-scoped mediaAssets document created for this uploaded source. */
   mediaAssetId?: string;
   /** All uploaded source asset IDs for a multi-media post, used for exact Origin source binding. */

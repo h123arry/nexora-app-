@@ -675,11 +675,38 @@ service cloud.firestore {
             && request.resource.data.soundCreatorName == get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.creatorName
             && request.resource.data.soundCreatorAvatar == get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.creatorAvatar;
       }
+      function validVideoThumbnail() {
+        let hasThumbnail = request.resource.data.keys().hasAny(['videoThumbnailUrl', 'videoThumbnailMediaAssetId']);
+        return !hasThumbnail
+          ? !request.resource.data.keys().hasAny(['videoThumbnailUrl', 'videoThumbnailMediaAssetId'])
+          : request.resource.data.keys().hasAll(['videoThumbnailUrl', 'videoThumbnailMediaAssetId', 'mediaAssetIds'])
+            && request.resource.data.keys().hasAny(['videoUrl'])
+            && request.resource.data.videoUrl is string
+            && request.resource.data.videoUrl.size() > 0
+            && request.resource.data.videoThumbnailMediaAssetId is string
+            && request.resource.data.videoThumbnailMediaAssetId.size() > 0
+            && request.resource.data.videoThumbnailMediaAssetId.size() <= 128
+            && request.resource.data.videoThumbnailUrl == '/api/media/' + request.resource.data.videoThumbnailMediaAssetId
+            && (!request.resource.data.keys().hasAny(['image']) || request.resource.data.image == request.resource.data.videoThumbnailUrl)
+            && request.resource.data.mediaAssetIds is list
+            && request.resource.data.mediaAssetIds.hasAny([request.resource.data.videoThumbnailMediaAssetId])
+            && exists(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId))
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.ownerId == request.auth.uid
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.storagePath == 'users/' + request.auth.uid + '/media/' + request.resource.data.videoThumbnailMediaAssetId
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.storageProvider == 'r2'
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.purpose == 'studio-cover'
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.kind == 'image'
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.contentType == 'image/jpeg'
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.size is int
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.size > 0
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.size <= 12582912
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.status in ['uploaded', 'processing', 'ready', 'failed'];
+      }
       allow get, list: if publicPost(resource.data);
       allow create: if accountMayPost()
         && request.resource.data.keys().hasOnly([
           'id', 'userId', 'authorId', 'username', 'name', 'avatar', 'content',
-          'image', 'imageFilter', 'images', 'imageFilters', 'videoUrl', 'mediaAssetId', 'mediaAssetIds', 'voiceTranscript',
+          'image', 'imageFilter', 'images', 'imageFilters', 'videoUrl', 'videoThumbnailUrl', 'videoThumbnailMediaAssetId', 'mediaAssetId', 'mediaAssetIds', 'voiceTranscript',
           'soundId', 'soundTitle', 'soundCreatorId', 'soundCreatorUsername', 'soundCreatorName', 'soundCreatorAvatar',
           'voiceAudioUrl', 'audience', 'communityName', 'tags', 'taggedUsernames', 'imageAltText', 'likes', 'commentsCount',
           'shares', 'views', 'saves', 'bookmarksCount', 'likeCount', 'commentsDisabled',
@@ -693,6 +720,7 @@ service cloud.firestore {
         && publicPost(request.resource.data)
         && request.resource.data.userId == request.auth.uid
         && validPostSoundAttribution()
+        && validVideoThumbnail()
         && (!request.resource.data.keys().hasAny(['authorId']) || request.resource.data.authorId == request.auth.uid)
         && (!request.resource.data.keys().hasAny(['mediaAssetId'])
           || (request.resource.data.mediaAssetId is string && request.resource.data.mediaAssetId.matches('^[A-Za-z0-9_-]{1,128}$')))
