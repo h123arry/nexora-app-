@@ -73,7 +73,7 @@ export async function verifyGitHubActionsOidcToken(
   const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   const expectedWorkflow = 'h123arry/nexora-app-/.github/workflows/restore-r2-videos-no-cloud-run.yml@refs/heads/main';
   if (claims.iss !== 'https://token.actions.githubusercontent.com'
-    || !audience.includes('nexora-r2-media-worker')
+    || audience.length !== 1 || audience[0] !== 'nexora-r2-media-worker'
     || claims.sub !== 'repo:h123arry/nexora-app-:environment:nexora-production'
     || claims.repository !== 'h123arry/nexora-app-'
     || claims.ref !== 'refs/heads/main'
@@ -82,6 +82,7 @@ export async function verifyGitHubActionsOidcToken(
     || !['push', 'schedule', 'workflow_dispatch'].includes(String(claims.event_name))
     || typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= nowSeconds
     || typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) || claims.iat < nowSeconds - 600
+    || claims.exp <= claims.iat || claims.exp - claims.iat > 600
     || claims.iat > nowSeconds + 60
     || (claims.nbf !== undefined && (typeof claims.nbf !== 'number' || !Number.isFinite(claims.nbf) || claims.nbf > nowSeconds + 30))) {
     throw new Error('GitHub Actions identity is not authorized for NEXORA production R2 processing.');
