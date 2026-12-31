@@ -23,13 +23,13 @@ import { createStudioMp4Export } from '../services/studioMp4ExportService';
 import type { OriginRemixPolicy } from '../services/originRemixPolicyService';
 import { getCrossDissolveAudioGains, getCrossDissolveProgress, STUDIO_CROSS_DISSOLVE_SECONDS } from '../utils/studioTransitionPolicy';
 import { getStudioVideoLayerFrame, normalizeStudioVideoLayer, type StudioVideoLayer } from '../utils/studioVideoLayerPolicy';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Clapperboard, Film, Mic, Music2, Pause, Play, Plus, Redo2, Scissors, Trash2, Type, Undo2, Upload, Volume2, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Camera, Check, Clapperboard, Film, Mic, Music2, Pause, Play, Plus, Redo2, Scissors, Trash2, Type, Undo2, Upload, Volume2, X } from 'lucide-react';
 
 type StudioClip = StudioVideoLayer & { name: string; blob: Blob; duration: number };
 type StudioSubtitleSegment = { id: string; text: string; start: number; end: number };
-type StudioProject = { clips: StudioClip[]; soundtrack: Blob | null; soundtrackDuration: number; selectedSound: NexoraSound | null; voiceover: Blob | null; caption: string; overlay: string; overlayColor: string; textLayers: StudioTextLayer[]; selectedTextLayerId: string | null; imageLayers: StudioImageLayer[]; selectedImageLayerId: string | null; subtitleSegments: StudioSubtitleSegment[]; selectedSubtitleSegmentId: string | null; aspectRatio: 'portrait' | 'square' | 'landscape'; visualFilter: StudioVisualFilter; transition: 'cut' | 'fade' | 'cross-dissolve'; soundtrackVolume: number; soundtrackFadeIn: number; soundtrackFadeOut: number; duckMusicUnderVoiceover: boolean; musicDuckingLevel: number; voiceoverVolume: number; voiceoverFadeIn: number; voiceoverFadeOut: number; voiceoverStart: number; overlayStart: number; overlayEnd: number; overlayPosition: 'top' | 'center' | 'bottom'; updatedAt: number };
+type StudioProject = { clips: StudioClip[]; coverFrame: Blob | null; coverFrameTime: number | null; soundtrack: Blob | null; soundtrackDuration: number; selectedSound: NexoraSound | null; voiceover: Blob | null; caption: string; overlay: string; overlayColor: string; textLayers: StudioTextLayer[]; selectedTextLayerId: string | null; imageLayers: StudioImageLayer[]; selectedImageLayerId: string | null; subtitleSegments: StudioSubtitleSegment[]; selectedSubtitleSegmentId: string | null; aspectRatio: 'portrait' | 'square' | 'landscape'; visualFilter: StudioVisualFilter; transition: 'cut' | 'fade' | 'cross-dissolve'; soundtrackVolume: number; soundtrackFadeIn: number; soundtrackFadeOut: number; duckMusicUnderVoiceover: boolean; musicDuckingLevel: number; voiceoverVolume: number; voiceoverFadeIn: number; voiceoverFadeOut: number; voiceoverStart: number; overlayStart: number; overlayEnd: number; overlayPosition: 'top' | 'center' | 'bottom'; updatedAt: number };
 type StudioSnapshot = Omit<StudioProject, 'updatedAt'> & { selectedId: string | null };
-type Props = { currentUser: { id: string; name?: string; username?: string }; onClose: () => void; onPublish: (video: Blob, caption: string, onProgress?: (progress: number) => void, signal?: AbortSignal, remixPolicy?: OriginRemixPolicy, sound?: Pick<NexoraSound, 'id' | 'title' | 'ownerId' | 'creatorUsername' | 'creatorName' | 'creatorAvatar'>) => Promise<void>; initialMedia?: File[]; initialSound?: { sound: NexoraSound; audio: Blob } | null };
+type Props = { currentUser: { id: string; name?: string; username?: string }; onClose: () => void; onPublish: (video: Blob, caption: string, onProgress?: (progress: number) => void, signal?: AbortSignal, remixPolicy?: OriginRemixPolicy, sound?: Pick<NexoraSound, 'id' | 'title' | 'ownerId' | 'creatorUsername' | 'creatorName' | 'creatorAvatar'>, coverFrame?: Blob | null) => Promise<void>; initialMedia?: File[]; initialSound?: { sound: NexoraSound; audio: Blob } | null };
 
 const DB_NAME = 'nexora-studio-projects';
 const STORE_NAME = 'projects';
@@ -105,6 +105,9 @@ function makeId(): string {
 
 export default function NexoraStudio({ currentUser, onClose, onPublish, initialMedia = [], initialSound = null }: Props) {
   const [clips, setClips] = useState<StudioClip[]>([]);
+  const [coverFrame, setCoverFrame] = useState<Blob | null>(null);
+  const [coverFrameTime, setCoverFrameTime] = useState<number | null>(null);
+  const [coverFramePreviewUrl, setCoverFramePreviewUrl] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [soundtrack, setSoundtrack] = useState<Blob | null>(null);
   const [soundtrackDuration, setSoundtrackDuration] = useState(0);
@@ -312,6 +315,8 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
       }
       if (!project) return;
       setClips((project.clips || []).map(clip => normalizeStudioVideoLayer({ ...clip, volume: typeof clip.volume === 'number' ? clip.volume : 1 })));
+      setCoverFrame(project.coverFrame instanceof Blob ? project.coverFrame : null);
+      setCoverFrameTime(typeof project.coverFrameTime === 'number' && Number.isFinite(project.coverFrameTime) ? project.coverFrameTime : null);
       setSelectedId(project.clips?.[0]?.id || null);
       setSoundtrack(project.soundtrack || null);
       setSoundtrackDuration(typeof project.soundtrackDuration === 'number' ? Math.max(0, project.soundtrackDuration) : 0);
@@ -377,7 +382,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
     setMp4Download(null);
     const timer = window.setTimeout(() => {
       const project: StudioProject = {
-        clips, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay: textLayers[0]?.text || '',
+        clips, coverFrame, coverFrameTime, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay: textLayers[0]?.text || '',
         overlayColor: textLayers[0]?.color || '#FFFFFF', textLayers, selectedTextLayerId,
         imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId,
         aspectRatio, visualFilter, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut,
@@ -395,7 +400,14 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
         .catch(() => setMessage('This draft could not be saved on this device.'));
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [ready, clips, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition, currentUser.id, requestCloudSync]);
+  }, [ready, clips, coverFrame, coverFrameTime, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition, currentUser.id, requestCloudSync]);
+
+  useEffect(() => {
+    if (!coverFrame) { setCoverFramePreviewUrl(''); return; }
+    const url = URL.createObjectURL(coverFrame);
+    setCoverFramePreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [coverFrame]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1392,6 +1404,35 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
     }
   };
 
+  const captureCoverFrame = async () => {
+    const video = videoRef.current;
+    if (!video || !selectedClip || !Number.isFinite(video.currentTime) || video.videoWidth <= 0 || video.videoHeight <= 0) {
+      setMessage('Move the playhead to a ready video frame before choosing a cover.');
+      return;
+    }
+    try {
+      const scale = Math.min(1, 1280 / video.videoWidth, 1280 / video.videoHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('The cover editor is unavailable in this browser.');
+      context.filter = getStudioVisualFilterCss(visualFilter);
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
+        value => value ? resolve(value) : reject(new Error('This video frame could not be saved as a cover.')),
+        'image/jpeg',
+        0.88,
+      ));
+      if (!blob.size || blob.size > 12 * 1024 * 1024) throw new Error('The selected cover frame is too large to publish.');
+      setCoverFrame(blob);
+      setCoverFrameTime(previewGlobalTime);
+      setMessage('Custom video cover saved to your Studio draft.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'The cover frame could not be captured.');
+    }
+  };
+
   const handlePublish = async () => {
     if (!exportBlob) { await handleExport(); return; }
     const controller = new AbortController();
@@ -1407,6 +1448,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
         controller.signal,
         originRemixPolicy,
         selectedSound ? { id: selectedSound.id, title: selectedSound.title, ownerId: selectedSound.ownerId, creatorUsername: selectedSound.creatorUsername, creatorName: selectedSound.creatorName, creatorAvatar: selectedSound.creatorAvatar } : undefined,
+        coverFrame,
       );
       setUploadProgress(100);
       setMessage('Your Studio video has been published.');
@@ -1544,6 +1586,10 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
               {subtitleSegments.map((segment, index) => <div key={segment.id} className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 ${selectedSubtitleSegmentId === segment.id ? 'border-violet-400/50 bg-violet-500/10' : 'border-[#292244] bg-[#080611]'}`}><button type="button" onClick={() => setSelectedSubtitleSegmentId(segment.id)} className="min-w-0 flex-1 truncate text-left text-[10px]">{index + 1}. {segment.text || 'Untitled subtitle'}</button><button type="button" onClick={() => { const remaining = subtitleSegments.filter(item => item.id !== segment.id); setSubtitleSegments(remaining); if (selectedSubtitleSegmentId === segment.id) setSelectedSubtitleSegmentId(remaining[0]?.id || null); }} aria-label="Delete subtitle segment" className="rounded p-1 text-rose-300"><Trash2 size={12}/></button></div>)}
               {selectedSubtitleSegment ? <><textarea value={selectedSubtitleSegment.text} maxLength={180} rows={2} onChange={event => updateSelectedSubtitle({ text: event.target.value })} className="w-full rounded-lg border border-[#34265E] bg-[#080611] px-3 py-2 text-xs text-white" aria-label="Subtitle text"/><div className="grid grid-cols-2 gap-2"><label className="block text-[10px] text-[#A39BBF]">Start (s)<input type="number" min="0" max={totalDuration} step=".1" value={selectedSubtitleSegment.start} onChange={event => updateSelectedSubtitle({ start: Number(event.target.value) })} className="mt-1 w-full rounded-lg border border-[#34265E] bg-[#080611] px-2 py-2 text-xs text-white"/></label><label className="block text-[10px] text-[#A39BBF]">End (s)<input type="number" min="0" max={totalDuration} step=".1" value={selectedSubtitleSegment.end} onChange={event => updateSelectedSubtitle({ end: Number(event.target.value) })} className="mt-1 w-full rounded-lg border border-[#34265E] bg-[#080611] px-2 py-2 text-xs text-white"/></label></div></> : <p className="text-[10px] text-[#827B9C]">Add subtitles and choose when each line appears.</p>}
               <p className="text-[9px] text-[#827B9C]">Subtitles are part of your video. Your post caption is added separately.</p>
+            </div>
+            <div className="space-y-2 rounded-xl border border-[#34265E] bg-[#100C20] p-3">
+              <div className="flex items-center justify-between gap-2"><div><h2 className="text-xs font-bold">Video cover</h2><p className="mt-1 text-[9px] text-[#827B9C]">Choose a frame from your edited video for the feed and profile thumbnail.</p></div><button type="button" onClick={() => void captureCoverFrame()} disabled={!selectedClip || rendering || publishing} className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-violet-400/40 px-3 py-2 text-[10px] font-bold text-violet-100 disabled:opacity-40"><Camera size={13}/> Use current frame</button></div>
+              {coverFramePreviewUrl && <div className="flex items-center gap-3"><img src={coverFramePreviewUrl} alt="Selected video cover" className="h-20 w-14 rounded-lg border border-white/10 bg-black object-cover"/><div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-violet-100">Custom cover selected</p><p className="mt-1 text-[9px] text-[#827B9C]">Frame at {(coverFrameTime || 0).toFixed(1)}s · saved with this Studio draft</p></div><button type="button" onClick={() => { setCoverFrame(null); setCoverFrameTime(null); }} className="rounded-lg px-2 py-1 text-[10px] font-semibold text-rose-300">Remove</button></div>}
             </div>
             <div className="space-y-2 rounded-xl border border-[#34265E] bg-[#100C20] p-3"><div className="flex items-center justify-between gap-2"><div><h2 className="text-xs font-bold">MP4 download</h2><p className="mt-1 text-[9px] text-[#827B9C]">Your finished video will be saved as an MP4.</p></div><button type="button" onClick={handleMp4Export} disabled={!exportBlob || mp4Exporting || rendering || publishing} className="shrink-0 rounded-lg border border-violet-400/40 px-3 py-2 text-[10px] font-bold text-violet-100 disabled:opacity-40">{mp4Exporting ? 'Preparing · ' + mp4Progress + '%' : mp4Download && mp4Download.expiresAt > Date.now() ? 'Download MP4 · ' + mp4Download.renditionHeight + 'p' : 'Prepare MP4'}</button></div>{mp4Exporting && <div className="space-y-2"><div className="h-1.5 overflow-hidden rounded-full bg-[#211A36]"><div className="h-full rounded-full bg-violet-400 transition-[width]" style={{width: mp4Progress + '%'}}/></div><button type="button" onClick={() => mp4AbortRef.current?.abort()} className="text-[9px] font-semibold text-rose-300">Cancel MP4 preparation</button></div>}</div>
             <div className="space-y-2 rounded-xl border border-[#34265E] bg-[#100C20] p-3">
