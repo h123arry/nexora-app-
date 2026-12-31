@@ -6,9 +6,10 @@ type Props = {
   currentUser: { id: string; name?: string; username?: string; avatar?: string };
   onClose: () => void;
   onUseSound: (sound: NexoraSound) => void;
+  initialSoundId?: string;
 };
 
-export default function SoundLibraryModal({ currentUser, onClose, onUseSound }: Props) {
+export default function SoundLibraryModal({ currentUser, onClose, onUseSound, initialSoundId }: Props) {
   const [sounds, setSounds] = useState<NexoraSound[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -21,7 +22,7 @@ export default function SoundLibraryModal({ currentUser, onClose, onUseSound }: 
 
   useEffect(() => {
     let live = true;
-    void getPublicSounds(100).then(items => { if (live) setSounds(items); })
+    void getPublicSounds(100).then(items => { if (live) { setSounds(items); const target = items.find(item => item.id === initialSoundId); if (target) setSearch(target.title); } })
       .catch(() => { if (live) setError('Sounds could not be loaded. Check your connection and try again.'); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; audio?.pause(); };
