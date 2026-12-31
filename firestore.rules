@@ -695,7 +695,11 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.storageProvider == 'r2'
             && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.purpose == 'studio-cover'
             && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.kind == 'image'
-            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.contentType == 'image/jpeg';
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.contentType == 'image/jpeg'
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.size is int
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.size > 0
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.size <= 12582912
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.status in ['uploaded', 'processing', 'ready', 'failed'];
       }
       allow get, list: if publicPost(resource.data);
       allow create: if accountMayPost()
