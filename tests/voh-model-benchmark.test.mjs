@@ -37,3 +37,13 @@ test('runner refuses remote plain HTTP endpoints', () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /HTTPS/);
 });
+
+
+test('benchmark runner rejects invalid repetition and timeout bounds', () => {
+  const result = spawnSync(process.execPath, ['scripts/voh-model-benchmark.mjs'], {
+    encoding: 'utf8',
+    env: { ...process.env, VOH_BENCHMARK_REPETITIONS: '6', VOH_BENCHMARK_TIMEOUT_MS: '60000' }
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /VOH_BENCHMARK_REPETITIONS/);
+});
