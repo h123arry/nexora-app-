@@ -81,6 +81,8 @@ export default function NexoraSoundLibrary(props: Props) {
       setMessage('Your sound is published and available to other creators.');
       await refresh();
       setSounds(previous => [sound, ...previous.filter(item => item.id !== sound.id)]);
+      props.onUse(sound, props.currentSoundtrack);
+      props.onClose();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Your sound could not be published.');
     } finally { setPublishing(false); setUploadProgress(0); }
