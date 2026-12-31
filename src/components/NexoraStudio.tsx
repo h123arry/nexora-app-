@@ -108,6 +108,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [soundtrack, setSoundtrack] = useState<Blob | null>(null);
   const [soundtrackDuration, setSoundtrackDuration] = useState(0);
+  const [soundtrackWaveform, setSoundtrackWaveform] = useState<number[]>([]);
   const [selectedSound, setSelectedSound] = useState<NexoraSound | null>(null);
   const [soundLibraryOpen, setSoundLibraryOpen] = useState(false);
   const [voiceover, setVoiceover] = useState<Blob | null>(null);
@@ -396,6 +397,25 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
     }, 650);
     return () => window.clearTimeout(timer);
   }, [ready, clips, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition, currentUser.id, requestCloudSync]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!soundtrack || soundtrack.size > 50 * 1024 * 1024) { setSoundtrackWaveform([]); setSoundtrackDuration(0); return; }
+    const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) { setSoundtrackWaveform([]); return; }
+    const decoder = new AudioContextClass();
+    soundtrack.arrayBuffer()
+      .then(data => decoder.decodeAudioData(data))
+      .then(buffer => {
+        if (!cancelled) {
+          setSoundtrackDuration(buffer.duration);
+          setSoundtrackWaveform(buildWaveformPeaks(buffer.getChannelData(0), 120));
+        }
+      })
+      .catch(() => { if (!cancelled) setSoundtrackWaveform([]); })
+      .finally(() => { void decoder.close().catch(() => undefined); });
+    return () => { cancelled = true; };
+  }, [soundtrack]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1510,6 +1530,22 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
               <div className="flex items-center gap-2"><Music2 size={15} className="text-violet-300"/><h2 className="text-xs font-bold">Soundtrack</h2></div>
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#44376F] px-3 py-2 text-xs text-[#D7CCF7]"><Plus size={13}/>{soundtrack?'Replace audio track':'Add music or voiceover'}<input className="hidden" type="file" accept="audio/*" onChange={event => {const file=event.target.files?.[0]; if(file) void addSoundtrackFile(file); event.target.value='';}}/></label>
               {soundtrack && <div className="flex items-center justify-between text-[10px] text-emerald-300"><span className="truncate">{(soundtrack as File).name || 'Audio track selected'}</span><button onClick={() => setSoundtrack(null)} className="text-rose-300">Remove</button></div>}
+              {soundtrack && soundtrackWaveform.length > 0 && <div className="space-y-1.5">
+                <p className="text-[9px] font-semibold uppercase tracking-wide text-[#827B9C]">Soundtrack waveform · tap to scrub</p>
+                <button
+                  type="button"
+                  aria-label="Seek video preview using the soundtrack timeline"
+                  onClick={event => {
+                    const bounds = event.currentTarget.getBoundingClientRect();
+                    const ratio = bounds.width > 0 ? Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)) : 0;
+                    seekToGlobalTime(ratio * totalDuration);
+                  }}
+                  className="flex h-12 w-full items-center gap-[2px] rounded-lg border border-[#34265E] bg-[#080611] px-2"
+                >
+                  {soundtrackWaveform.map((peak, index) => <span key={index} className={"min-w-0 flex-1 rounded-full " + (totalDuration > 0 && previewGlobalTime / totalDuration >= index / soundtrackWaveform.length && previewGlobalTime / totalDuration <= (index + 1) / soundtrackWaveform.length ? "bg-violet-200" : "bg-violet-400/75")} style={{ height: `${Math.max(8, Math.round(peak * 100))}%` }}/>)}
+                </button>
+                <p className="text-[9px] text-[#827B9C]">Tap any point to jump the video preview to that part of the soundtrack timeline.</p>
+              </div>}
               {soundtrack && <><label className="block text-[10px] text-[#A39BBF]">Music volume · {Math.round(soundtrackVolume * 100)}%<input type="range" min="0" max="1" step=".05" value={soundtrackVolume} onChange={event => setSoundtrackVolume(Number(event.target.value))} className="mt-2 w-full accent-violet-500"/></label><div className="grid grid-cols-2 gap-2"><label className="block text-[10px] text-[#A39BBF]">Fade in · {soundtrackFadeIn}s<input type="range" min="0" max="8" step=".5" value={soundtrackFadeIn} onChange={event=>setSoundtrackFadeIn(Number(event.target.value))} className="mt-2 w-full accent-violet-500"/></label><label className="block text-[10px] text-[#A39BBF]">Fade out · {soundtrackFadeOut}s<input type="range" min="0" max="8" step=".5" value={soundtrackFadeOut} onChange={event=>setSoundtrackFadeOut(Number(event.target.value))} className="mt-2 w-full accent-violet-500"/></label></div>{voiceover && <><label className="flex items-center gap-2 text-[10px] text-[#C9BFF0]"><input type="checkbox" checked={duckMusicUnderVoiceover} onChange={event=>setDuckMusicUnderVoiceover(event.target.checked)} className="accent-violet-500"/>Lower music while narration is playing</label>{duckMusicUnderVoiceover && <label className="block text-[10px] text-[#A39BBF]">Music under voiceover · {Math.round(musicDuckingLevel*100)}%<input type="range" min="0.1" max="0.8" step=".05" value={musicDuckingLevel} onChange={event=>setMusicDuckingLevel(Number(event.target.value))} className="mt-2 w-full accent-violet-500"/></label>}</>}</>}
               <p className="text-[10px] leading-relaxed text-[#827B9C]">Your music and video's original sound will both be included.</p>
             </div>
