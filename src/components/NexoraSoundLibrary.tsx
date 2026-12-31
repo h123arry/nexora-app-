@@ -37,7 +37,7 @@ export default function NexoraSoundLibrary(props: Props) {
       setMessage(error instanceof Error ? error.message : 'Sounds could not be loaded.');
     } finally { setLoading(false); }
   };
-  useEffect(() => { void refresh(); }, [search]);
+  useEffect(() => { void refresh(); }, [search]);\n  useEffect(() => () => { Object.values(urls).forEach(url => { if (url.startsWith('blob:')) URL.revokeObjectURL(url); }); }, [urls]);
   const useSound = async (sound: NexoraSound) => {
     setBusyId(sound.id); setMessage('');
     try {
