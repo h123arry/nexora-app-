@@ -1708,7 +1708,7 @@ service cloud.firestore {
         return request.resource.data.keys().hasOnly([
           'ownerId', 'creatorUsername', 'creatorName', 'creatorAvatar', 'title',
           'audioPath', 'contentType', 'size', 'durationSeconds', 'tags',
-          'status', 'createdAt', 'updatedAt'
+          'status', 'rightsConfirmedAt', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.creatorUsername is string
@@ -1734,7 +1734,7 @@ service cloud.firestore {
         && request.resource.data.durationSeconds <= 1800
         && request.resource.data.tags is list
         && request.resource.data.tags.size() <= 12
-        && request.resource.data.status in ['draft', 'published', 'removed'];
+        && request.resource.data.status in ['draft', 'published', 'removed']\n        && request.resource.data.rightsConfirmedAt == request.time;
       }
       allow get, list: if signedIn()
         && (resource.data.status == 'published' || resource.data.ownerId == request.auth.uid);
