@@ -53,6 +53,33 @@ const publicProfile = (uid) => ({
   followers: 0, following: 0, sparks: 0, coverImage: '', joinedDate: 'Joined 2026',
   reputationPoints: 0, reputationBreakdown: { contributions: 0, helpfulness: 0, missionsCompleted: 0, skillsVerified: 0 },
   skills: []
+  it('binds published video sound attribution to the exact public sound record', async () => {
+    await seed(async adminDb => {
+      await setDoc(doc(adminDb, 'sounds', 'sound-1'), {
+        ownerId: 'alice', creatorUsername: 'alice', creatorName: 'Alice',
+        creatorAvatar: '', title: 'Original loop', status: 'published'
+      });
+    });
+    const post = {
+      id: 'video-with-sound', userId: 'alice', authorId: 'alice',
+      audience: 'public', content: 'A video using a community sound',
+      soundId: 'sound-1', soundTitle: 'Original loop',
+      soundCreatorId: 'alice', soundCreatorUsername: 'alice',
+      soundCreatorName: 'Alice', soundCreatorAvatar: ''
+    };
+    await assertSucceeds(setDoc(doc(dbFor('alice'), 'posts', post.id), post));
+    await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'forged-sound-credit'), {
+      ...post, id: 'forged-sound-credit', soundCreatorId: 'bob'
+    }));
+    await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'forged-sound-title'), {
+      ...post, id: 'forged-sound-title', soundTitle: 'Not the real title'
+    }));
+    await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'partial-sound-credit'), {
+      id: 'partial-sound-credit', userId: 'alice', audience: 'public',
+      content: 'A video', soundTitle: 'Original loop'
+    }));
+  });
+
 });
 
  describe('Firestore authorization regression tests', () => {
