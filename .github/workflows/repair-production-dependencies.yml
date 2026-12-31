@@ -1,0 +1,41 @@
+name: Repair production dependency lock
+
+on:
+  push:
+    branches: [feat/reusable-sound-library]
+    paths:
+      - '.github/workflows/repair-production-dependencies.yml'
+      - 'package.json'
+
+permissions:
+  contents: write
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Apply compatible production security updates
+        run: |
+          npm audit fix --package-lock-only --omit=dev
+          npm audit --omit=dev --audit-level=high
+          npm ci --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+      - name: Commit the refreshed lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "No lockfile changes were needed."
+          else
+            git commit -m "fix: refresh vulnerable production dependencies"
+            git push
+          fi
