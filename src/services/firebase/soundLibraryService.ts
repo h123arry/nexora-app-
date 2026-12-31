@@ -41,7 +41,7 @@ function validateSound(file: File, durationSeconds: number): void {
 }
 export async function publishNexoraSound(input: {
   uid: string; file: File; durationSeconds: number; title: string; rightsConfirmed: boolean;
-  creatorUsername: string; creatorName: string; creatorAvatar: string; tags?: string[];
+  creatorUsername: string; creatorName: string; creatorAvatar: string; tags?: string[]; onProgress?: (progress: number) => void;
 }): Promise<NexoraSound> {
   requireOwner(input.uid);
   if (input.rightsConfirmed !== true) throw new Error('Confirm that you own this audio or have permission to publish and share it.');
@@ -68,7 +68,7 @@ export async function publishNexoraSound(input: {
       file: input.file,
       userId: input.uid,
       fileName: input.file.name,
-      metadata: { purpose: 'sound' },
+      metadata: { purpose: 'sound' },\n      onProgress: input.onProgress,
     });
     await updateDoc(soundRef, {
       audioPath: uploaded.storagePath,
