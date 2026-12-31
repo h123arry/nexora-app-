@@ -11,7 +11,7 @@ export function resolveR2WorkerConfig(env = process.env) {
   const bucket = env.R2_BUCKET_NAME?.trim() || '';
   const signingEndpoint = env.R2_SIGNING_API_URL?.trim() || '';
   if (![accountId, accessKeyId, secretAccessKey, bucket, signingEndpoint].some(Boolean)) return null;
-  if (signingEndpoint && !accessKeyId && !secretAccessKey) {
+  if (signingEndpoint) {
     if (!accountId || !bucket || !/^[a-f0-9]{32}$/i.test(accountId) || !/^[A-Za-z0-9_-]{3,63}$/.test(bucket)) {
       throw new Error('Incomplete Cloudflare R2 signing broker configuration');
     }
