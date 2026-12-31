@@ -2690,6 +2690,54 @@ app.use('/api/media', r2MediaRouter);
 const soundMediaRouter = express.Router();
 soundMediaRouter.use(requireFirebaseUser);
 soundMediaRouter.use(rateLimitR2Media);
+soundMediaRouter.get('/', async (req, res) => {
+  const rawLimit = Number(req.query.limit || 40);
+  const pageSize = Number.isFinite(rawLimit) ? Math.max(1, Math.min(60, Math.floor(rawLimit))) : 40;
+  const rawCursor = typeof req.query.cursor === 'string' ? req.query.cursor : '';
+  if (rawCursor.length > 150 || (rawCursor && !/^[A-Za-z0-9_-]{1,150}$/.test(rawCursor))) {
+    return res.status(400).json({ error: 'The sound catalogue cursor is invalid. Restart the search.' });
+  }
+  try {
+    let soundsQuery = serverDb.collection('sounds').orderBy('createdAt', 'desc');
+    if (rawCursor) {
+      const cursorSnapshot = await serverDb.collection('sounds').doc(rawCursor).get();
+      if (!cursorSnapshot.exists || !cursorSnapshot.get('createdAt')) {
+        return res.status(400).json({ error: 'The sound catalogue changed. Restart the search.' });
+      }
+      soundsQuery = soundsQuery.startAfter(cursorSnapshot);
+    }
+    const snapshot = await soundsQuery.limit(pageSize + 1).get();
+    const pageDocs = snapshot.docs.slice(0, pageSize);
+    const sounds = pageDocs.filter(item => item.get('status') === 'published').map(item => {
+      const data = item.data();
+      return {
+        id: item.id,
+        ownerId: String(data.ownerId || ''),
+        creatorUsername: String(data.creatorUsername || ''),
+        creatorName: String(data.creatorName || ''),
+        creatorAvatar: String(data.creatorAvatar || ''),
+        title: String(data.title || ''),
+        audioPath: String(data.audioPath || ''),
+        audioMediaId: String(data.audioMediaId || ''),
+        contentType: String(data.contentType || ''),
+        size: Number(data.size || 0),
+        durationSeconds: Number(data.durationSeconds || 0),
+        tags: Array.isArray(data.tags) ? data.tags.filter((tag: unknown): tag is string => typeof tag === 'string').slice(0, 12) : [],
+        status: 'published' as const,
+        createdAt: data.createdAt,
+      };
+    });
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(200).json({
+      sounds,
+      nextCursor: snapshot.docs.length > pageSize ? pageDocs[pageDocs.length - 1]?.id || null : null,
+      hasMore: snapshot.docs.length > pageSize,
+    });
+  } catch (error) {
+    console.error('[SoundCatalogue] Could not list public sounds.', error instanceof Error ? error.name : 'unknown');
+    return res.status(503).json({ error: 'Sounds could not be loaded right now. Please retry.' });
+  }
+});
 soundMediaRouter.get('/:soundId/audio', async (req, res) => {
   if (!r2Config) return res.status(503).json({ error: 'Sound delivery is temporarily unavailable.' });
   const soundId = req.params.soundId;

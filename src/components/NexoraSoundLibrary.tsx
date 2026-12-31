@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Music2, Search, X, Play, Upload, Loader2 } from 'lucide-react';
-import { getNexoraSoundUrl, listNexoraSounds, publishNexoraSound, type NexoraSound } from '../services/firebase/soundLibraryService';
+import { getNexoraSoundUrl, listNexoraSoundsPage, publishNexoraSound, type NexoraSound, type NexoraSoundCursor } from '../services/firebase/soundLibraryService';
 
 type Props = {
   uid: string;
@@ -12,12 +12,23 @@ type Props = {
   onUse: (sound: NexoraSound, audio: Blob) => void;
   onClose: () => void;
 };
+function soundTimestampMillis(value: unknown): number {
+  if (!value || typeof value !== 'object') return 0;
+  const timestamp = value as { toMillis?: () => number; seconds?: number; _seconds?: number };
+  if (typeof timestamp.toMillis === 'function') return timestamp.toMillis();
+  const seconds = typeof timestamp.seconds === 'number' ? timestamp.seconds : timestamp._seconds;
+  return typeof seconds === 'number' ? seconds * 1000 : 0;
+}
+
 export default function NexoraSoundLibrary(props: Props) {
   const [sounds, setSounds] = useState<NexoraSound[]>([]);
   const [search, setSearch] = useState('');
   const [title, setTitle] = useState('');
   const [tags, setTags] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [cursor, setCursor] = useState<NexoraSoundCursor>(null);
+  const [hasMore, setHasMore] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [message, setMessage] = useState('');
   const [publishing, setPublishing] = useState(false);
@@ -28,11 +39,46 @@ export default function NexoraSoundLibrary(props: Props) {
 
   const refresh = async () => {
     setLoading(true);
-    try { setSounds(await listNexoraSounds(search)); }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Sounds could not be loaded.'); }
-    finally { setLoading(false); }
+    setMessage('');
+    setCursor(null);
+    setHasMore(false);
+    try {
+      const page = await listNexoraSoundsPage(null, 40);
+      setSounds(page.sounds);
+      setCursor(page.nextCursor);
+      setHasMore(page.hasMore);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Sounds could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
   };
-  useEffect(() => { void refresh(); }, [search]);
+  const loadMore = async () => {
+    if (!cursor || loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await listNexoraSoundsPage(cursor, 40);
+      setSounds(previous => {
+        const known = new Set(previous.map(sound => sound.id));
+        return [...previous, ...page.sounds.filter(sound => !known.has(sound.id))]
+          .sort((a, b) => soundTimestampMillis(b.createdAt) - soundTimestampMillis(a.createdAt));
+      });
+      setCursor(page.nextCursor);
+      setHasMore(page.hasMore);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'More sounds could not be loaded. Please retry.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+  useEffect(() => { void refresh(); }, []);
+  const term = search.trim().toLowerCase().replace(/^[@#]/, '');
+  const visibleSounds = term
+    ? sounds.filter(sound => String(sound.title || '').toLowerCase().includes(term)
+      || String(sound.creatorUsername || '').toLowerCase().includes(term)
+      || String(sound.creatorName || '').toLowerCase().includes(term)
+      || (Array.isArray(sound.tags) && sound.tags.some(tag => String(tag).toLowerCase().includes(term))))
+    : sounds;
   useEffect(() => () => { if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
   // Fetch audio only when a creator previews or selects a sound; keep catalogue browsing metadata-only.
@@ -107,7 +153,7 @@ export default function NexoraSoundLibrary(props: Props) {
         </section>}
         <label className="flex items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2.5"><Search size={16} className="text-[#A39BBF]"/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search sounds, creators or tags" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none"/></label>
         {message && <p role="status" className="text-xs text-violet-200">{message}</p>}
-        {loading ? <div className="py-8 text-center text-xs text-[#A39BBF]">Loading sounds…</div> : sounds.length ? <div className="space-y-2">{sounds.map(sound => <article key={sound.id} className="rounded-2xl border border-[#292244] bg-[#100C20] p-3">
+        {loading ? <div className="py-8 text-center text-xs text-[#A39BBF]">Loading sounds…</div> : visibleSounds.length ? <div className="space-y-2">{visibleSounds.map(sound => <article key={sound.id} className="rounded-2xl border border-[#292244] bg-[#100C20] p-3">
           <div className="flex items-center gap-3">
             <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#211A36]">{sound.creatorAvatar ? <img src={sound.creatorAvatar} alt="" className="h-full w-full object-cover"/> : <Music2 size={18}/>}</div>
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{sound.title}</p><p className="truncate text-[10px] text-[#A39BBF]">Original sound · @{sound.creatorUsername} · {Math.floor(sound.durationSeconds/60)}:{String(sound.durationSeconds%60).padStart(2,'0')}</p><p className="truncate text-[10px] text-[#8E88A7]">{sound.tags.map(tag => '#'+tag).join(' ')}</p></div>
@@ -115,7 +161,8 @@ export default function NexoraSoundLibrary(props: Props) {
             <button type="button" onClick={() => void useSound(sound)} disabled={!!busyId} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-violet-400/40 bg-violet-500/15 px-3 py-2 text-[11px] font-bold text-violet-100 disabled:opacity-40">{busyId===sound.id ? <Loader2 size={13} className="animate-spin"/> : <Music2 size={13}/>} Use sound</button>
           </div>
           {previewId===sound.id && previewUrl && <audio key={sound.id} src={previewUrl} controls autoPlay preload="metadata" className="mt-3 w-full"/>}
-        </article>)}</div> : <div className="py-8 text-center"><Music2 size={25} className="mx-auto mb-2 text-[#756A91]"/><p className="text-sm font-bold">No sounds found</p><p className="mt-1 text-xs text-[#A39BBF]">Be the first to publish a sound for the community.</p></div>}
+        </article>)}</div> : <div className="py-8 text-center"><Music2 size={25} className="mx-auto mb-2 text-[#756A91]"/><p className="text-sm font-bold">No sounds found</p><p className="mt-1 text-xs text-[#A39BBF]">{term && hasMore ? 'Load more to search older sounds.' : 'Be the first to publish a sound for the community.'}</p></div>}
+        {hasMore && <button type="button" onClick={() => void loadMore()} disabled={loadingMore || loading} className="w-full rounded-xl border border-[#34265E] px-4 py-3 text-xs font-semibold text-violet-200 hover:bg-violet-500/10 disabled:opacity-45">{loadingMore ? 'Loading more sounds…' : term ? 'Load more sounds to continue search' : 'Load more sounds'}</button>}
       </div>
     </section>
   </div>;

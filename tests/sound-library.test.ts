@@ -36,6 +36,20 @@ test('sound catalogue discovery avoids billing-gated composite indexes', async (
   assert.ok(workflow.includes('reason=billing_disabled'));
 });
 
+test('public sound pagination is newest-first, authenticated and filters drafts on the server', async () => {
+  const [service, server] = await Promise.all([
+    read('src/services/firebase/soundLibraryService.ts'),
+    read('server.ts'),
+  ]);
+  assert.ok(service.includes("apiRequestUrl(`/api/sounds?${params.toString()}`)"));
+  assert.ok(service.includes("Authorization: `Bearer ${token}`"));
+  assert.ok(server.includes("soundMediaRouter.use(requireFirebaseUser)"));
+  assert.ok(server.includes("soundMediaRouter.get('/', async (req, res) =>"));
+  assert.ok(server.includes(".orderBy('createdAt', 'desc')"));
+  assert.ok(server.includes("item.get('status') === 'published'"));
+  assert.ok(server.includes("nextCursor: snapshot.docs.length > pageSize"));
+});
+
 test('sound catalogue Firestore rules preserve immutable creator ownership and public-only discovery', async () => {
   const rules = await read('firestore.rules');
   assert.match(rules, /match \/sounds\/\{soundId\}/);

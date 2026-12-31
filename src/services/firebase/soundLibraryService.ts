@@ -113,6 +113,41 @@ export async function listNexoraSounds(search = '', maxItems = 60): Promise<Nexo
       || String(sound.creatorUsername || '').toLowerCase().includes(term)
       || (Array.isArray(sound.tags) && sound.tags.some(tag => tag.includes(term))));
 }
+export type NexoraSoundCursor = string | null;
+export interface NexoraSoundPage {
+  sounds: NexoraSound[];
+  nextCursor: NexoraSoundCursor;
+  hasMore: boolean;
+}
+
+/**
+ * Fetch a bounded, newest-first public catalogue page through the authenticated
+ * server endpoint. The server filters private drafts before returning data and
+ * uses a single-field createdAt index, avoiding client-side composite indexes.
+ */
+export async function listNexoraSoundsPage(cursor: NexoraSoundCursor = null, maxItems = 40): Promise<NexoraSoundPage> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in to discover sounds.');
+  const safeLimit = Math.min(60, Math.max(1, Math.floor(maxItems)));
+  const params = new URLSearchParams({ limit: String(safeLimit) });
+  if (cursor) params.set('cursor', cursor);
+  const token = await user.getIdToken();
+  const response = await fetch(apiRequestUrl(`/api/sounds?${params.toString()}`), {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({})) as { error?: unknown };
+    throw new Error(typeof payload.error === 'string' ? payload.error : 'Sounds could not be loaded. Please retry.');
+  }
+  const payload = await response.json() as { sounds?: unknown; nextCursor?: unknown; hasMore?: unknown };
+  return {
+    sounds: Array.isArray(payload.sounds) ? payload.sounds as NexoraSound[] : [],
+    nextCursor: typeof payload.nextCursor === 'string' ? payload.nextCursor : null,
+    hasMore: payload.hasMore === true,
+  };
+}
+
 export async function getNexoraSound(soundId: string): Promise<NexoraSound | null> {
   if (!soundId || soundId.length > 150 || soundId.includes('/')) return null;
   const snapshot = await getDoc(doc(db, 'sounds', soundId));
