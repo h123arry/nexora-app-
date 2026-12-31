@@ -314,6 +314,8 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
       setClips((project.clips || []).map(clip => normalizeStudioVideoLayer({ ...clip, volume: typeof clip.volume === 'number' ? clip.volume : 1 })));
       setSelectedId(project.clips?.[0]?.id || null);
       setSoundtrack(project.soundtrack || null);
+      setSoundtrackDuration(typeof project.soundtrackDuration === 'number' ? Math.max(0, project.soundtrackDuration) : 0);
+      setSelectedSound(project.selectedSound || null);
       setVoiceover(project.voiceover || null);
       setVoiceoverVolume(typeof project.voiceoverVolume === 'number' ? Math.min(1, Math.max(0, project.voiceoverVolume)) : 1);
       setVoiceoverStart(typeof project.voiceoverStart === 'number' ? Math.max(0, project.voiceoverStart) : 0);
