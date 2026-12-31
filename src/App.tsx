@@ -3111,6 +3111,7 @@ export default function App() {
                 setCreationReturnToMenu(false);
                 setStudioReturnToCreateMenu(false);
                 setStudioInitialMedia([]);
+                setStudioInitialSound(null);
                 window.dispatchEvent(new CustomEvent('toast', { detail: 'Your Studio video is now on NEXORA.' }));
               }}
             />
