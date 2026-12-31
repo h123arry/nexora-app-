@@ -178,6 +178,12 @@ export interface Post {
   images?: string[];
   imageFilters?: string[];
   videoUrl?: string;
+  soundId?: string;
+  soundTitle?: string;
+  soundCreatorId?: string;
+  soundCreatorName?: string;
+  soundCreatorUsername?: string;
+  soundCreatorAvatar?: string;
   /** Owner-scoped mediaAssets document created for this uploaded source. */
   mediaAssetId?: string;
   /** All uploaded source asset IDs for a multi-media post, used for exact Origin source binding. */
