@@ -692,6 +692,7 @@ service cloud.firestore {
             && request.resource.data.mediaAssetIds.hasAny([request.resource.data.videoThumbnailMediaAssetId])
             && exists(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId))
             && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.ownerId == request.auth.uid
+            && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.storagePath == 'users/' + request.auth.uid + '/media/' + request.resource.data.videoThumbnailMediaAssetId
             && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.storageProvider == 'r2'
             && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.purpose == 'studio-cover'
             && get(/databases/$(database)/documents/mediaAssets/$(request.resource.data.videoThumbnailMediaAssetId)).data.kind == 'image'
