@@ -2365,7 +2365,7 @@ r2MediaRouter.post('/upload-intent', async (req, res) => {
     return res.status(400).json({ error: 'A valid media asset ID is required.' });
   }
   const purpose = metadata && typeof metadata.purpose === 'string'
-    && ['post', 'story', 'studio-export', 'profile-avatar', 'profile-cover', 'group-photo'].includes(metadata.purpose)
+    && ['post', 'story', 'studio-export', 'profile-avatar', 'profile-cover', 'group-photo', 'sound'].includes(metadata.purpose)
     ? metadata.purpose : 'post';
   const objectKey = createR2ObjectKey(uid, mediaId);
   try {
@@ -2653,6 +2653,54 @@ app.get('/api/media/:mediaId', async (req, res) => {
   }
 });
 app.use('/api/media', r2MediaRouter);
+
+const soundMediaRouter = express.Router();
+soundMediaRouter.use(requireFirebaseUser);
+soundMediaRouter.use(rateLimitR2Media);
+soundMediaRouter.get('/:soundId/audio', async (req, res) => {
+  if (!r2Config) return res.status(503).json({ error: 'Sound delivery is temporarily unavailable.' });
+  const soundId = req.params.soundId;
+  if (!/^[A-Za-z0-9_-]{1,150}$/.test(soundId)) return res.status(404).end();
+  try {
+    const soundSnapshot = await serverDb.collection('sounds').doc(soundId).get();
+    const sound = soundSnapshot.data();
+    if (!soundSnapshot.exists || sound?.status !== 'published'
+      || typeof sound.ownerId !== 'string'
+      || typeof sound.audioMediaId !== 'string'
+      || !/^[A-Za-z0-9_-]{1,128}$/.test(sound.audioMediaId)) return res.status(404).end();
+    const assetSnapshot = await serverDb.collection('mediaAssets').doc(sound.audioMediaId).get();
+    const asset = assetSnapshot.data();
+    if (!assetSnapshot.exists || asset?.ownerId !== sound.ownerId
+      || asset?.storageProvider !== 'r2' || asset?.purpose !== 'sound'
+      || typeof asset.storagePath !== 'string'
+      || asset.storagePath !== `users/${sound.ownerId}/media/${sound.audioMediaId}`
+      || typeof asset.contentType !== 'string' || !asset.contentType.startsWith('audio/')
+      || asset.contentType !== sound.contentType || asset.size !== sound.size
+      || asset.storagePath !== sound.audioPath
+      || !['uploaded', 'processing', 'ready', 'failed'].includes(String(asset.status))) {
+      return res.status(404).end();
+    }
+    const playbackUrl = createR2PresignedUrl(r2Config, 'GET', asset.storagePath, 300);
+    const upstream = await fetch(playbackUrl, {
+      headers: typeof req.headers.range === 'string' ? { Range: req.headers.range } : undefined,
+    });
+    if (!upstream.ok && upstream.status !== 206) return res.status(502).end();
+    res.status(upstream.status);
+    res.setHeader('Content-Type', asset.contentType);
+    res.setHeader('Content-Length', upstream.headers.get('content-length') || String(asset.size));
+    res.setHeader('Accept-Ranges', 'bytes');
+    const contentRange = upstream.headers.get('content-range');
+    if (contentRange) res.setHeader('Content-Range', contentRange);
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!upstream.body) return res.status(502).end();
+    return Readable.fromWeb(upstream.body as any).pipe(res);
+  } catch (error) {
+    console.error('[SoundMedia] Sound delivery failed.', error instanceof Error ? error.name : 'unknown');
+    return res.status(503).json({ error: 'Sound playback is temporarily unavailable.' });
+  }
+});
+app.use('/api/sounds', soundMediaRouter);
+
 
 const privateChatMediaRouter = express.Router();
 privateChatMediaRouter.use(requireFirebaseUser);

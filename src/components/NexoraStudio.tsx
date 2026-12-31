@@ -11,6 +11,8 @@ import { createStudioTitleTemplate, STUDIO_TITLE_TEMPLATES, type StudioTitleTemp
 import { createStudioEditTemplate, searchStudioEditTemplates, STUDIO_EDIT_TEMPLATE_CATEGORIES, type StudioEditTemplateId } from '../utils/studioEditTemplatePolicy';
 import { analyzeStudioAudioBeats, buildStudioAutoCutSegments, createStudioFallbackBeatGrid } from '../utils/studioAutoCutPolicy';
 import { getStudioAudioDurationError, getStudioAudioImportError } from '../utils/studioAudioImportPolicy';
+import NexoraSoundLibrary from './NexoraSoundLibrary';
+import type { NexoraSound } from '../services/firebase/soundLibraryService';
 import { getNextStudioClipTimelinePosition, getStudioClipTimelinePosition } from '../utils/studioTimelinePolicy';
 import { getStudioTimelineAudioPosition } from '../utils/studioTimelineAudioPolicy';
 import { estimateStudioExportSizeBytes, getStudioExportDimensions, getStudioExpectedExportDuration, getStudioExportBitrates, type StudioExportResolution } from '../utils/studioExportPolicy';
@@ -25,9 +27,9 @@ import { ArrowDown, ArrowLeft, ArrowUp, Check, Clapperboard, Film, Mic, Music2, 
 
 type StudioClip = StudioVideoLayer & { name: string; blob: Blob; duration: number };
 type StudioSubtitleSegment = { id: string; text: string; start: number; end: number };
-type StudioProject = { clips: StudioClip[]; soundtrack: Blob | null; voiceover: Blob | null; caption: string; overlay: string; overlayColor: string; textLayers: StudioTextLayer[]; selectedTextLayerId: string | null; imageLayers: StudioImageLayer[]; selectedImageLayerId: string | null; subtitleSegments: StudioSubtitleSegment[]; selectedSubtitleSegmentId: string | null; aspectRatio: 'portrait' | 'square' | 'landscape'; visualFilter: StudioVisualFilter; transition: 'cut' | 'fade' | 'cross-dissolve'; soundtrackVolume: number; soundtrackFadeIn: number; soundtrackFadeOut: number; duckMusicUnderVoiceover: boolean; musicDuckingLevel: number; voiceoverVolume: number; voiceoverFadeIn: number; voiceoverFadeOut: number; voiceoverStart: number; overlayStart: number; overlayEnd: number; overlayPosition: 'top' | 'center' | 'bottom'; updatedAt: number };
+type StudioProject = { clips: StudioClip[]; soundtrack: Blob | null; soundtrackDuration: number; selectedSound: NexoraSound | null; voiceover: Blob | null; caption: string; overlay: string; overlayColor: string; textLayers: StudioTextLayer[]; selectedTextLayerId: string | null; imageLayers: StudioImageLayer[]; selectedImageLayerId: string | null; subtitleSegments: StudioSubtitleSegment[]; selectedSubtitleSegmentId: string | null; aspectRatio: 'portrait' | 'square' | 'landscape'; visualFilter: StudioVisualFilter; transition: 'cut' | 'fade' | 'cross-dissolve'; soundtrackVolume: number; soundtrackFadeIn: number; soundtrackFadeOut: number; duckMusicUnderVoiceover: boolean; musicDuckingLevel: number; voiceoverVolume: number; voiceoverFadeIn: number; voiceoverFadeOut: number; voiceoverStart: number; overlayStart: number; overlayEnd: number; overlayPosition: 'top' | 'center' | 'bottom'; updatedAt: number };
 type StudioSnapshot = Omit<StudioProject, 'updatedAt'> & { selectedId: string | null };
-type Props = { currentUser: { id: string; name?: string; username?: string }; onClose: () => void; onPublish: (video: Blob, caption: string, onProgress?: (progress: number) => void, signal?: AbortSignal, remixPolicy?: OriginRemixPolicy) => Promise<void>; initialMedia?: File[] };
+type Props = { currentUser: { id: string; name?: string; username?: string }; onClose: () => void; onPublish: (video: Blob, caption: string, onProgress?: (progress: number) => void, signal?: AbortSignal, remixPolicy?: OriginRemixPolicy, sound?: Pick<NexoraSound, 'id' | 'title' | 'ownerId' | 'creatorUsername' | 'creatorName' | 'creatorAvatar'>) => Promise<void>; initialMedia?: File[]; initialSound?: { sound: NexoraSound; audio: Blob } | null };
 
 const DB_NAME = 'nexora-studio-projects';
 const STORE_NAME = 'projects';
@@ -101,10 +103,13 @@ function makeId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `clip-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export default function NexoraStudio({ currentUser, onClose, onPublish, initialMedia = [] }: Props) {
+export default function NexoraStudio({ currentUser, onClose, onPublish, initialMedia = [], initialSound = null }: Props) {
   const [clips, setClips] = useState<StudioClip[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [soundtrack, setSoundtrack] = useState<Blob | null>(null);
+  const [soundtrackDuration, setSoundtrackDuration] = useState(0);
+  const [selectedSound, setSelectedSound] = useState<NexoraSound | null>(null);
+  const [soundLibraryOpen, setSoundLibraryOpen] = useState(false);
   const [voiceover, setVoiceover] = useState<Blob | null>(null);
   const [voiceoverVolume, setVoiceoverVolume] = useState(1);
   const [voiceoverStart, setVoiceoverStart] = useState(0);
@@ -212,7 +217,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
       return { clip, start, end: cursor, duration };
     });
   }, [clips]);
-  const snapshot = useMemo<StudioSnapshot>(() => ({ clips, selectedId, soundtrack, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, visualFilter, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition }), [clips, selectedId, soundtrack, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, visualFilter, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition]);
+  const snapshot = useMemo<StudioSnapshot>(() => ({ clips, selectedId, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, visualFilter, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition }), [clips, selectedId, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, visualFilter, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition]);
   const visibleEditTemplates = useMemo(() => searchStudioEditTemplates(templateSearch, templateCategory), [templateSearch, templateCategory]);
   const estimatedExportSizeMb = useMemo(() => estimateStudioExportSizeBytes(totalDuration, exportResolution, exportQuality) / (1024 * 1024), [totalDuration, exportResolution, exportQuality]);
 
@@ -309,6 +314,8 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
       setClips((project.clips || []).map(clip => normalizeStudioVideoLayer({ ...clip, volume: typeof clip.volume === 'number' ? clip.volume : 1 })));
       setSelectedId(project.clips?.[0]?.id || null);
       setSoundtrack(project.soundtrack || null);
+      setSoundtrackDuration(typeof project.soundtrackDuration === 'number' ? Math.max(0, project.soundtrackDuration) : 0);
+      setSelectedSound(project.selectedSound || null);
       setVoiceover(project.voiceover || null);
       setVoiceoverVolume(typeof project.voiceoverVolume === 'number' ? Math.min(1, Math.max(0, project.voiceoverVolume)) : 1);
       setVoiceoverStart(typeof project.voiceoverStart === 'number' ? Math.max(0, project.voiceoverStart) : 0);
@@ -370,7 +377,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
     setMp4Download(null);
     const timer = window.setTimeout(() => {
       const project: StudioProject = {
-        clips, soundtrack, voiceover, caption, overlay: textLayers[0]?.text || '',
+        clips, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay: textLayers[0]?.text || '',
         overlayColor: textLayers[0]?.color || '#FFFFFF', textLayers, selectedTextLayerId,
         imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId,
         aspectRatio, visualFilter, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut,
@@ -388,7 +395,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
         .catch(() => setMessage('This draft could not be saved on this device.'));
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [ready, clips, soundtrack, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition, currentUser.id, requestCloudSync]);
+  }, [ready, clips, soundtrack, soundtrackDuration, selectedSound, voiceover, caption, overlay, overlayColor, textLayers, selectedTextLayerId, imageLayers, selectedImageLayerId, subtitleSegments, selectedSubtitleSegmentId, aspectRatio, transition, soundtrackVolume, soundtrackFadeIn, soundtrackFadeOut, duckMusicUnderVoiceover, musicDuckingLevel, voiceoverVolume, voiceoverFadeIn, voiceoverFadeOut, voiceoverStart, overlayStart, overlayEnd, overlayPosition, currentUser.id, requestCloudSync]);
 
   useEffect(() => {
     let cancelled = false;
@@ -612,6 +619,8 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
       const durationError = getStudioAudioDurationError(duration);
       if (durationError) { setMessage(durationError); return; }
       setSoundtrack(file);
+      setSoundtrackDuration(duration);
+      setSelectedSound(null);
       setExportBlob(null);
       setMessage(`Soundtrack added · ${Math.floor(duration / 60)}:${String(Math.floor(duration % 60)).padStart(2, '0')} · music fades and voiceover ducking are ready to edit.`);
     } catch (error) {
@@ -627,6 +636,14 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
     if (!ready || initialMedia.length === 0) return;
     void addVideoFiles(initialMedia);
   }, [ready, initialMedia]);
+  useEffect(() => {
+    if (!initialSound) return;
+    setSoundtrack(initialSound.audio);
+    setSoundtrackDuration(initialSound.sound.durationSeconds);
+    setSelectedSound(initialSound.sound);
+    setExportBlob(null);
+    setMessage(`Using “${initialSound.sound.title}” by @${initialSound.sound.creatorUsername}. Original creator attribution will appear with your video.`);
+  }, [initialSound]);
 
   const startVoiceover = async () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
@@ -1389,6 +1406,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
         progress => setUploadProgress(Math.min(100, Math.max(0, Number.isFinite(progress) ? progress : 0))),
         controller.signal,
         originRemixPolicy,
+        selectedSound ? { id: selectedSound.id, title: selectedSound.title, ownerId: selectedSound.ownerId, creatorUsername: selectedSound.creatorUsername, creatorName: selectedSound.creatorName, creatorAvatar: selectedSound.creatorAvatar } : undefined,
       );
       setUploadProgress(100);
       setMessage('Your Studio video has been published.');
@@ -1422,6 +1440,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
   return (
     <AnimatePresence>
       <motion.div className="fixed inset-0 z-[140] flex flex-col bg-[#05040D] text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        {soundLibraryOpen && <NexoraSoundLibrary uid={currentUser.id} creatorUsername={currentUser.username || ''} creatorName={currentUser.name || currentUser.username || 'NEXORA creator'} creatorAvatar={(currentUser as { avatar?: string }).avatar || ''} currentSoundtrack={selectedSound ? null : soundtrack} currentDurationSeconds={soundtrackDuration} onClose={() => setSoundLibraryOpen(false)} onUse={(sound, audio) => { setSoundtrack(audio); setSoundtrackDuration(sound.durationSeconds); setSelectedSound(sound); setExportBlob(null); setMessage(`Using “${sound.title}” by @${sound.creatorUsername}. Original creator attribution will appear with your video.`); }}/>} 
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#292244] bg-[#090714] px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button type="button" onClick={onClose} aria-label="Close Studio" className="rounded-xl border border-white/10 p-2 text-[#C7B5FF]"><ArrowLeft size={18}/></button>
@@ -1436,7 +1455,8 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
               <button type="button" onClick={runAutoCut} disabled={clips.length < 2} title="Create a quick-cut montage from your clips" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-violet-400/40 bg-violet-500/15 px-3 py-2 text-xs font-bold text-violet-100 transition hover:bg-violet-500/25 disabled:opacity-40"><Scissors size={15}/> AutoCut</button>
               <button type="button" onClick={splitAtPlayhead} disabled={!selectedClip} title="Split selected clip at the playhead" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50 disabled:opacity-40"><Scissors size={14}/> Split</button>
               <button type="button" onClick={addTextLayer} disabled={!clips.length} title="Add an editable text layer" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50 disabled:opacity-40"><Type size={14}/> Text</button>
-              <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50" title="Add a soundtrack"><Music2 size={14}/> Music<input className="hidden" type="file" accept="audio/*" onChange={event => { const file = event.target.files?.[0]; if (file) { setSoundtrack(file); setMessage('Soundtrack added to your Studio project.'); } event.target.value = ''; }}/></label>
+              <button type="button" onClick={() => setSoundLibraryOpen(true)} title="Browse reusable sounds from Nexora creators" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-violet-400/40 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-100"><Music2 size={14}/> Sounds</button>
+              <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50" title="Add a soundtrack"><Music2 size={14}/> Import sound<input className="hidden" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.webm,.flac,.3gp" onChange={event => { const file = event.target.files?.[0]; if (file) void addSoundtrackFile(file); event.target.value = ''; }}/></label>
               <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50" title="Add an image overlay"><Upload size={14}/> Overlay<input className="hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { const file = event.target.files?.[0]; if (file) addImageLayer(file); event.target.value = ''; }}/></label>
               <button type="button" onClick={addSubtitleSegment} disabled={!clips.length} title="Add an editable subtitle segment" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50 disabled:opacity-40"><Film size={14}/> Captions</button>
             </div>

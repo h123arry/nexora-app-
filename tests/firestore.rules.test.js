@@ -2093,4 +2093,67 @@ const publicProfile = (uid) => ({
     }));
   });
 
+  it('allows only verified creator-owned R2 sound records to become public', async () => {
+    await seed(async adminDb => {
+      await setDoc(doc(adminDb, 'mediaAssets', 'sound-media-1'), {
+        id: 'sound-media-1', ownerId: 'alice', storageProvider: 'r2',
+        purpose: 'sound', storagePath: 'users/alice/media/sound-media-1',
+        contentType: 'audio/webm', size: 4096, status: 'uploaded'
+      });
+    });
+    const alice = dbFor('alice');
+    const bob = dbFor('bob');
+    const draft = {
+      ownerId: 'alice', creatorUsername: 'alice', creatorName: 'Alice', creatorAvatar: '',
+      title: 'Original loop', audioPath: '', audioMediaId: '',
+      contentType: 'audio/webm', size: 4096, durationSeconds: 12,
+      tags: ['original'], status: 'draft', rightsConfirmedAt: serverTimestamp(),
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+    };
+    await assertSucceeds(setDoc(doc(alice, 'sounds', 'sound-1'), draft));
+    await assertFails(getDoc(doc(bob, 'sounds', 'sound-1')));
+    await assertFails(setDoc(doc(bob, 'sounds', 'forged'), { ...draft, ownerId: 'alice' }));
+    await assertSucceeds(updateDoc(doc(alice, 'sounds', 'sound-1'), {
+      audioPath: 'users/alice/media/sound-media-1',
+      audioMediaId: 'sound-media-1',
+      status: 'published',
+      updatedAt: serverTimestamp()
+    }));
+    await assertSucceeds(getDoc(doc(bob, 'sounds', 'sound-1')));
+    await assertFails(updateDoc(doc(bob, 'sounds', 'sound-1'), { status: 'removed', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(alice, 'sounds', 'sound-1'), {
+      audioPath: 'users/bob/media/sound-media-1', updatedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(alice, 'sounds', 'sound-1'), {
+      creatorUsername: 'bob', updatedAt: serverTimestamp()
+    }));
+  });
+
+  it('binds published video sound attribution to the exact public sound record', async () => {
+    await seed(async adminDb => {
+      await setDoc(doc(adminDb, 'sounds', 'sound-1'), {
+        ownerId: 'alice', creatorUsername: 'alice', creatorName: 'Alice',
+        creatorAvatar: '', title: 'Original loop', status: 'published'
+      });
+    });
+    const post = {
+      id: 'video-with-sound', userId: 'alice', authorId: 'alice',
+      audience: 'public', content: 'A video using a community sound',
+      soundId: 'sound-1', soundTitle: 'Original loop',
+      soundCreatorId: 'alice', soundCreatorUsername: 'alice',
+      soundCreatorName: 'Alice', soundCreatorAvatar: ''
+    };
+    await assertSucceeds(setDoc(doc(dbFor('alice'), 'posts', post.id), post));
+    await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'forged-sound-credit'), {
+      ...post, id: 'forged-sound-credit', soundCreatorId: 'bob'
+    }));
+    await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'forged-sound-title'), {
+      ...post, id: 'forged-sound-title', soundTitle: 'Not the real title'
+    }));
+    await assertFails(setDoc(doc(dbFor('alice'), 'posts', 'partial-sound-credit'), {
+      id: 'partial-sound-credit', userId: 'alice', audience: 'public',
+      content: 'A video', soundTitle: 'Original loop'
+    }));
+  });
+
 });

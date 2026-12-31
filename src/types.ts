@@ -207,6 +207,12 @@ export interface Post {
   isVoice?: boolean;
   voiceDuration?: number;
   videoDuration?: string;
+  soundTitle?: string;
+  soundId?: string;
+  soundCreatorId?: string;
+  soundCreatorUsername?: string;
+  soundCreatorName?: string;
+  soundCreatorAvatar?: string;
   media?: string;
   mediaType?: string;
   opportunityType?: string;
