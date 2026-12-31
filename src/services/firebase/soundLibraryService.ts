@@ -38,7 +38,7 @@ function validateSound(file: File, durationSeconds: number) {
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > MAX_SOUND_SECONDS) throw new Error('Sound duration must be between 1 second and 30 minutes.');
 }
 export async function publishNexoraSound(input: {
-  uid: string; file: File; durationSeconds: number; title: string;
+  uid: string; file: File; durationSeconds: number; title: string; rightsConfirmed: boolean;
   creatorUsername: string; creatorName: string; creatorAvatar: string; tags?: string[];
 }): Promise<NexoraSound> {
   requireOwner(input.uid);
@@ -51,7 +51,7 @@ export async function publishNexoraSound(input: {
     creatorName: input.creatorName.slice(0, 80), creatorAvatar: input.creatorAvatar.slice(0, 1000),
     title, audioPath: '', contentType, size: input.file.size,
     durationSeconds: Math.round(input.durationSeconds), tags: normalizeTags(input.tags),
-    status: 'draft', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    status: 'draft', rightsConfirmedAt: serverTimestamp(), createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
   const audioPath = `sounds/${input.uid}/${soundRef.id}/original`;
   try {
