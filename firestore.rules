@@ -680,6 +680,9 @@ service cloud.firestore {
         return !hasThumbnail
           ? !request.resource.data.keys().hasAny(['videoThumbnailUrl', 'videoThumbnailMediaAssetId'])
           : request.resource.data.keys().hasAll(['videoThumbnailUrl', 'videoThumbnailMediaAssetId', 'mediaAssetIds'])
+            && request.resource.data.keys().hasAny(['videoUrl'])
+            && request.resource.data.videoUrl is string
+            && request.resource.data.videoUrl.size() > 0
             && request.resource.data.videoThumbnailMediaAssetId is string
             && request.resource.data.videoThumbnailMediaAssetId.size() > 0
             && request.resource.data.videoThumbnailMediaAssetId.size() <= 128
