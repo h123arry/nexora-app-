@@ -1725,8 +1725,8 @@ service cloud.firestore {
         && request.resource.data.audioMediaId is string
         && request.resource.data.audioMediaId.size() <= 128
         && request.resource.data.contentType in [
-          'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/x-wav',
-          'audio/ogg', 'audio/webm', 'audio/opus', 'audio/flac'
+          'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/ogg',
+          'audio/webm', 'audio/opus', 'audio/flac', 'audio/x-flac', 'audio/x-m4a', 'audio/3gpp'
         ]
         && request.resource.data.size is int
         && request.resource.data.size > 0
