@@ -666,7 +666,26 @@ service cloud.firestore {
               'soundId', 'soundTitle', 'soundCreatorId', 'soundCreatorUsername', 'soundCreatorName', 'soundCreatorAvatar'
             ])
             && request.resource.data.soundId is string
-            && request.resource.data.soundId.matches('^[A-Za-z0-9_-]{1,150}
+            && request.resource.data.soundId.matches('^[A-Za-z0-9_-]{1,150}$')
+            && request.resource.data.soundTitle is string
+            && request.resource.data.soundTitle.size() > 0
+            && request.resource.data.soundTitle.size() <= 80
+            && request.resource.data.soundCreatorId is string
+            && request.resource.data.soundCreatorUsername is string
+            && request.resource.data.soundCreatorUsername.size() <= 40
+            && request.resource.data.soundCreatorName is string
+            && request.resource.data.soundCreatorName.size() <= 80
+            && request.resource.data.soundCreatorAvatar is string
+            && request.resource.data.soundCreatorAvatar.size() <= 1000
+            && exists(/databases/$(database)/documents/sounds/$(request.resource.data.soundId))
+            && get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.status == 'published'
+            && get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.ownerId == request.resource.data.soundCreatorId
+            && get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.title == request.resource.data.soundTitle
+            && get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.creatorUsername == request.resource.data.soundCreatorUsername
+            && get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.creatorName == request.resource.data.soundCreatorName
+            && get(/databases/$(database)/documents/sounds/$(request.resource.data.soundId)).data.creatorAvatar == request.resource.data.soundCreatorAvatar;
+      }
+      allow get, list: if publicPost(resource.data);
       allow create: if accountMayPost()
         && request.resource.data.keys().hasOnly([
           'id', 'userId', 'authorId', 'username', 'name', 'avatar', 'content',
