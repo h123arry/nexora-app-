@@ -1441,7 +1441,8 @@ export default function NexoraStudio({ currentUser, initialSound, onClose, onPub
   }
 
   return (
-    <AnimatePresence>
+    <>
+      <AnimatePresence>
       <motion.div className="fixed inset-0 z-[140] flex flex-col bg-[#05040D] text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#292244] bg-[#090714] px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
@@ -1576,5 +1577,6 @@ export default function NexoraStudio({ currentUser, initialSound, onClose, onPub
         setMessage(error instanceof Error ? error.message : 'This sound could not be loaded.');
       }
     }} />}
+    </>
   );
 }
