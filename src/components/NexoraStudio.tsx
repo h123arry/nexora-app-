@@ -11,6 +11,8 @@ import { createStudioTitleTemplate, STUDIO_TITLE_TEMPLATES, type StudioTitleTemp
 import { createStudioEditTemplate, searchStudioEditTemplates, STUDIO_EDIT_TEMPLATE_CATEGORIES, type StudioEditTemplateId } from '../utils/studioEditTemplatePolicy';
 import { analyzeStudioAudioBeats, buildStudioAutoCutSegments, createStudioFallbackBeatGrid } from '../utils/studioAutoCutPolicy';
 import { getStudioAudioDurationError, getStudioAudioImportError } from '../utils/studioAudioImportPolicy';
+import SoundLibraryModal from './SoundLibraryModal';
+import type { NexoraSound } from '../services/firebase/soundLibraryService';
 import { getNextStudioClipTimelinePosition, getStudioClipTimelinePosition } from '../utils/studioTimelinePolicy';
 import { getStudioTimelineAudioPosition } from '../utils/studioTimelineAudioPolicy';
 import { estimateStudioExportSizeBytes, getStudioExportDimensions, getStudioExpectedExportDuration, getStudioExportBitrates, type StudioExportResolution } from '../utils/studioExportPolicy';
@@ -27,7 +29,7 @@ type StudioClip = StudioVideoLayer & { name: string; blob: Blob; duration: numbe
 type StudioSubtitleSegment = { id: string; text: string; start: number; end: number };
 type StudioProject = { clips: StudioClip[]; soundtrack: Blob | null; voiceover: Blob | null; caption: string; overlay: string; overlayColor: string; textLayers: StudioTextLayer[]; selectedTextLayerId: string | null; imageLayers: StudioImageLayer[]; selectedImageLayerId: string | null; subtitleSegments: StudioSubtitleSegment[]; selectedSubtitleSegmentId: string | null; aspectRatio: 'portrait' | 'square' | 'landscape'; visualFilter: StudioVisualFilter; transition: 'cut' | 'fade' | 'cross-dissolve'; soundtrackVolume: number; soundtrackFadeIn: number; soundtrackFadeOut: number; duckMusicUnderVoiceover: boolean; musicDuckingLevel: number; voiceoverVolume: number; voiceoverFadeIn: number; voiceoverFadeOut: number; voiceoverStart: number; overlayStart: number; overlayEnd: number; overlayPosition: 'top' | 'center' | 'bottom'; updatedAt: number };
 type StudioSnapshot = Omit<StudioProject, 'updatedAt'> & { selectedId: string | null };
-type Props = { currentUser: { id: string; name?: string; username?: string }; onClose: () => void; onPublish: (video: Blob, caption: string, onProgress?: (progress: number) => void, signal?: AbortSignal, remixPolicy?: OriginRemixPolicy) => Promise<void>; initialMedia?: File[] };
+type Props = { currentUser: { id: string; name?: string; username?: string }; onClose: () => void; onPublish: (video: Blob, caption: string, onProgress?: (progress: number) => void, signal?: AbortSignal, remixPolicy?: OriginRemixPolicy, sound?: Pick<NexoraSound, 'id' | 'title' | 'creatorId' | 'creatorName' | 'creatorUsername' | 'creatorAvatar'>) => Promise<void>; initialMedia?: File[] };
 
 const DB_NAME = 'nexora-studio-projects';
 const STORE_NAME = 'projects';
@@ -105,6 +107,8 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
   const [clips, setClips] = useState<StudioClip[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [soundtrack, setSoundtrack] = useState<Blob | null>(null);
+  const [selectedSound, setSelectedSound] = useState<NexoraSound | null>(null);
+  const [showSoundLibrary, setShowSoundLibrary] = useState(false);
   const [voiceover, setVoiceover] = useState<Blob | null>(null);
   const [voiceoverVolume, setVoiceoverVolume] = useState(1);
   const [voiceoverStart, setVoiceoverStart] = useState(0);
@@ -1389,6 +1393,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
         progress => setUploadProgress(Math.min(100, Math.max(0, Number.isFinite(progress) ? progress : 0))),
         controller.signal,
         originRemixPolicy,
+        selectedSound ? { id: selectedSound.id, title: selectedSound.title, creatorId: selectedSound.creatorId, creatorName: selectedSound.creatorName, creatorUsername: selectedSound.creatorUsername, creatorAvatar: selectedSound.creatorAvatar } : undefined,
       );
       setUploadProgress(100);
       setMessage('Your Studio video has been published.');
@@ -1436,7 +1441,7 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
               <button type="button" onClick={runAutoCut} disabled={clips.length < 2} title="Create a quick-cut montage from your clips" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-violet-400/40 bg-violet-500/15 px-3 py-2 text-xs font-bold text-violet-100 transition hover:bg-violet-500/25 disabled:opacity-40"><Scissors size={15}/> AutoCut</button>
               <button type="button" onClick={splitAtPlayhead} disabled={!selectedClip} title="Split selected clip at the playhead" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50 disabled:opacity-40"><Scissors size={14}/> Split</button>
               <button type="button" onClick={addTextLayer} disabled={!clips.length} title="Add an editable text layer" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50 disabled:opacity-40"><Type size={14}/> Text</button>
-              <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50" title="Add a soundtrack"><Music2 size={14}/> Music<input className="hidden" type="file" accept="audio/*" onChange={event => { const file = event.target.files?.[0]; if (file) { setSoundtrack(file); setMessage('Soundtrack added to your Studio project.'); } event.target.value = ''; }}/></label>
+              <button type="button" onClick={() => setShowSoundLibrary(true)} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50" title="Browse reusable sounds"><Music2 size={14}/> Sounds</button><label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50" title="Import a local soundtrack"><Upload size={14}/> Import<input className="hidden" type="file" accept="audio/*" onChange={event => { const file = event.target.files?.[0]; if (file) { setSelectedSound(null); void addSoundtrackFile(file); } event.target.value = ''; }}/></label>
               <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50" title="Add an image overlay"><Upload size={14}/> Overlay<input className="hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { const file = event.target.files?.[0]; if (file) addImageLayer(file); event.target.value = ''; }}/></label>
               <button type="button" onClick={addSubtitleSegment} disabled={!clips.length} title="Add an editable subtitle segment" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#34265E] bg-[#100C20] px-3 py-2 text-xs font-semibold text-[#D7CCF7] hover:border-violet-400/50 disabled:opacity-40"><Film size={14}/> Captions</button>
             </div>
@@ -1541,5 +1546,19 @@ export default function NexoraStudio({ currentUser, onClose, onPublish, initialM
         </main>
       </motion.div>
     </AnimatePresence>
+    {showSoundLibrary && <SoundLibraryModal currentUser={currentUser} onClose={() => setShowSoundLibrary(false)} onUseSound={async sound => {
+      try {
+        const response = await fetch(sound.audioUrl);
+        if (!response.ok) throw new Error('This sound could not be loaded. Try another sound.');
+        const audioBlob = await response.blob();
+        setSoundtrack(audioBlob);
+        setSelectedSound(sound);
+        setExportBlob(null);
+        setMessage(`Using “${sound.title}” by @${sound.creatorUsername}.`);
+        setShowSoundLibrary(false);
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : 'This sound could not be loaded.');
+      }
+    }} />}
   );
 }
