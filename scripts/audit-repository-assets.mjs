@@ -28,7 +28,7 @@ async function walk(directory, files = []) {
     if (entry.isDirectory() && EXCLUDED.has(entry.name)) continue;
     const absolute = path.join(directory, entry.name);
     if (entry.isDirectory()) await walk(absolute, files);
-    else if (MEDIA_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+    else if (entry.isFile() && MEDIA_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       const info = await stat(absolute);
       files.push({ path: path.relative(ROOT, absolute), absolute, size: info.size });
     }
