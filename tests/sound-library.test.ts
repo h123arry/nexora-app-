@@ -28,6 +28,7 @@ test('sound catalogue Firestore rules preserve immutable creator ownership and p
   assert.match(rules, /request\.resource\.data\.ownerId == resource\.data\.ownerId/);
   assert.match(rules, /hasOnly\(\['audioPath', 'audioMediaId', 'status', 'updatedAt'\]\)/);
   assert.match(rules, /request\.resource\.data\.rightsConfirmedAt == request\.time/);
+  assert.ok(rules.includes('function validPostSoundAttribution()'));
 });
 
 test('Studio imports, browses and applies community sounds with source attribution on published posts', async () => {
