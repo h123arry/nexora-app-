@@ -21,7 +21,6 @@ on:
 permissions:
   contents: read
   id-token: write
-  id-token: write
 
 concurrency:
   group: nexora-r2-video-restoration
