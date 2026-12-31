@@ -82,8 +82,8 @@ export async function verifyGitHubActionsOidcToken(
     || !['push', 'schedule', 'workflow_dispatch'].includes(String(claims.event_name))
     || typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= nowSeconds
     || typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) || claims.iat < nowSeconds - 600
-    || Number(claims.iat) > nowSeconds + 60
-    || (claims.nbf !== undefined && Number(claims.nbf) > nowSeconds + 30)) {
+    || claims.iat > nowSeconds + 60
+    || (claims.nbf !== undefined && (typeof claims.nbf !== 'number' || !Number.isFinite(claims.nbf) || claims.nbf > nowSeconds + 30))) {
     throw new Error('GitHub Actions identity is not authorized for NEXORA production R2 processing.');
   }
   return claims;
@@ -101,15 +101,15 @@ export function isAllowedR2WorkerObject(
   if (method === 'GET') return /^users\/[A-Za-z0-9_-]{1,128}\/media\/[A-Za-z0-9_-]{1,128}$/.test(objectKey);
   if (method !== 'PUT') return false;
   const outputPath = /^processed\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128}\/\d{1,32}\/.+$/.test(objectKey);
-  const extension = /\.(?:mp4|m3u8|ts|jpg|webp)$/i.test(parts.at(-1) || '');
-  const allowedContentType = new Set([
-    'video/mp4',
-    'application/vnd.apple.mpegurl',
-    'video/mp2t',
-    'image/jpeg',
-    'image/webp',
-  ]).has(String(contentType || '').toLowerCase());
-  return outputPath && extension && allowedContentType;
+  const extension = (parts.at(-1) || '').split('.').pop()?.toLowerCase() || '';
+  const expectedContentType: Record<string, string> = {
+    mp4: 'video/mp4',
+    m3u8: 'application/vnd.apple.mpegurl',
+    ts: 'video/mp2t',
+    jpg: 'image/jpeg',
+    webp: 'image/webp',
+  };
+  return outputPath && expectedContentType[extension] === String(contentType || '').toLowerCase();
 }
 
 export function resetGitHubActionsOidcJwksCacheForTests(): void {
