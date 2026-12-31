@@ -25,7 +25,7 @@ import { resolveServerFirebaseConfig } from './server/runtimeConfig';
 import { isAllowedApiOrigin, parseAllowedApiOrigins } from './server/corsPolicy';
 import { shapeWorldPulseAiContext } from './server/vohPulseContext';
 import { shapeAuthenticatedVohAccountContext } from './server/vohAccountContext';
-import { resolveR2Config, validateR2Upload, createR2ObjectKey, createR2PresignedUrl, r2MediaGatewayUrl, isCurrentPublicProfileMedia, buildR2OriginUploadRecords, selectR2MediaDeliveryPath } from './server/r2Storage';
+import { resolveR2Config, validateR2Upload, createR2ObjectKey, createR2PresignedUrl, r2MediaGatewayUrl, isCurrentPublicProfileMedia, buildR2OriginUploadRecords, selectR2MediaDeliveryPath, isPublishedSoundMedia } from './server/r2Storage';
 import { runVohContextTool, VOH_CONTEXT_TOOL_DECLARATIONS } from './server/vohTools';
 import { createGeminiVohProvider, createSelfHostedVohProvider, resolveVohContextScope, runVohIntelligence, VohEmptyModelResponseError, VohToolRegistry } from './server/vohIntelligenceCore';
 import { resolveVohFeatureScopes, selectVohToolsForScopes } from './server/vohToolScopes';
@@ -2609,10 +2609,7 @@ app.get('/api/media/:mediaId', async (req, res) => {
     const storyData = story.data();
     const soundData = soundSnapshot.data();
     const soundIsPublic = soundSnapshot.exists
-      && soundData?.id === mediaId
-      && soundData?.creatorId === ownerId
-      && soundData?.storagePath === asset.storagePath
-      && (!Object.prototype.hasOwnProperty.call(soundData || {}, 'status') || soundData?.status === 'published');
+      && isPublishedSoundMedia(soundData, ownerId, mediaId, asset.storagePath);
     const storyIsPublic = story.exists && storyData?.userId === ownerId && storyData?.mediaId === mediaId
       && storyData?.privacy === 'everyone' && storyExpiryIsActive(storyData?.expiresAt);
     const posts = [...byArray.docs, ...bySingle.docs].map(item => item.data());
