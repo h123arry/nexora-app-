@@ -67,8 +67,9 @@ export default function NexoraSoundLibrary(props: Props) {
     } finally { setBusyId(''); }
   };
   const publish = async () => {
-    if (!props.currentSoundtrack) { setMessage('Import a sound first, then publish it here.'); return; }
-    const file = new File([props.currentSoundtrack], title.trim() || 'nexora-soundtrack', { type: props.currentSoundtrack.type || 'audio/mpeg' });
+    const currentSoundtrack = props.currentSoundtrack;
+    if (!currentSoundtrack) { setMessage('Import a sound first, then publish it here.'); return; }
+    const file = new File([currentSoundtrack], title.trim() || 'nexora-soundtrack', { type: currentSoundtrack.type || 'audio/mpeg' });
     setPublishing(true); setUploadProgress(0); setMessage('');
     try {
       const sound = await publishNexoraSound({
@@ -81,7 +82,7 @@ export default function NexoraSoundLibrary(props: Props) {
       setMessage('Your sound is published and available to other creators.');
       await refresh();
       setSounds(previous => [sound, ...previous.filter(item => item.id !== sound.id)]);
-      props.onUse(sound, props.currentSoundtrack);
+      props.onUse(sound, currentSoundtrack);
       props.onClose();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Your sound could not be published.');
