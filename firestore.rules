@@ -657,8 +657,7 @@ service cloud.firestore {
     // Public creator-owned sounds are reusable across video posts. Audio bytes remain
     // in the creator's existing owner-scoped media storage path; only metadata is public.
     match /sounds/{soundId} {
-      allow get, list: if signedIn()
-        && resource.data.get('status', 'published') == 'published';
+      allow get, list: if signedIn();
       allow create: if accountMayPost()
         && request.resource.data.keys().hasOnly([
           'id', 'creatorId', 'creatorName', 'creatorUsername', 'creatorAvatar',
