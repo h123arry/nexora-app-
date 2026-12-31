@@ -1,5 +1,5 @@
 import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
-import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { uploadMediaFile } from './storageService';\nimport { apiRequestUrl } from '../../lib/apiBaseUrl';
 import { auth, db, storage } from './config';
 
 export type NexoraSound = {
@@ -9,7 +9,7 @@ export type NexoraSound = {
   creatorName: string;
   creatorAvatar: string;
   title: string;
-  audioPath: string;
+  audioPath: string;\n  audioMediaId?: string;
   contentType: string;
   size: number;
   durationSeconds: number;
@@ -19,7 +19,7 @@ export type NexoraSound = {
   updatedAt?: unknown;
 };
 
-const MAX_SOUND_BYTES = 100 * 1024 * 1024;
+const MAX_SOUND_BYTES = 50 * 1024 * 1024;
 const MAX_SOUND_SECONDS = 30 * 60;
 const ALLOWED_AUDIO = new Set(['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm', 'audio/opus', 'audio/flac']);
 
@@ -88,7 +88,16 @@ export async function getNexoraSound(soundId: string): Promise<NexoraSound | nul
 }
 export async function getNexoraSoundUrl(sound: Pick<NexoraSound, 'audioPath'>): Promise<string> {
   if (!sound.audioPath || !sound.audioPath.startsWith('sounds/')) throw new Error('This sound is not available.');
-  return getDownloadURL(ref(storage, sound.audioPath));
+  const soundId = (sound as { id?: string }).id;
+  if (!soundId || !auth.currentUser) throw new Error('Sign in to play this sound.');
+  const token = await auth.currentUser.getIdToken();
+  const response = await fetch(apiRequestUrl(`/api/sounds/${encodeURIComponent(soundId)}/audio`), {
+    headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('This sound is not available right now.');
+  const blob = await response.blob();
+  if (!blob.size) throw new Error('This sound file is empty.');
+  return URL.createObjectURL(blob);
 }
 export async function removeNexoraSound(uid: string, soundId: string): Promise<void> {
   requireOwner(uid);
