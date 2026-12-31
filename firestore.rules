@@ -677,7 +677,7 @@ service cloud.firestore {
         && request.resource.data.title.size() <= 80
         && request.resource.data.audioUrl is string
         && request.resource.data.audioUrl.size() > 0
-        && request.resource.data.audioUrl.size() <= 2048
+        && request.resource.data.audioUrl == '/api/media/' + soundId
         && request.resource.data.storagePath is string
         && request.resource.data.storagePath.matches('^users/' + request.auth.uid + '/media/' + soundId + '
     match /posts/{postId} {
