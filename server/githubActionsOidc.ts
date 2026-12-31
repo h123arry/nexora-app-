@@ -49,8 +49,16 @@ export async function verifyGitHubActionsOidcToken(
   if (header.alg !== 'RS256' || typeof header.kid !== 'string') throw new Error('GitHub Actions token signing algorithm is not allowed.');
 
   const nowMs = options.nowMs ?? Date.now();
-  const keys = await loadGitHubSigningKeys(options.fetchImpl ?? fetch, nowMs);
-  const jwk = keys.find(key => key.kid === header.kid && key.kty === 'RSA' && (!key.use || key.use === 'sig'));
+  const fetchImpl = options.fetchImpl ?? fetch;
+  let keys = await loadGitHubSigningKeys(fetchImpl, nowMs);
+  let jwk = keys.find(key => key.kid === header.kid && key.kty === 'RSA' && (!key.use || key.use === 'sig'));
+  // GitHub can rotate signing keys before the normal cache TTL expires. Refresh once
+  // when the token's kid is unknown so valid jobs are not locked out by a stale JWKS.
+  if (!jwk && jwksCache) {
+    jwksCache = null;
+    keys = await loadGitHubSigningKeys(fetchImpl, nowMs);
+    jwk = keys.find(key => key.kid === header.kid && key.kty === 'RSA' && (!key.use || key.use === 'sig'));
+  }
   if (!jwk) throw new Error('GitHub Actions token signing key is unknown.');
   const publicKey = createPublicKey({ key: jwk, format: 'jwk' });
   const validSignature = verifySignature(
