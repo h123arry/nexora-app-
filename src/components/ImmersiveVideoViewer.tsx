@@ -517,6 +517,9 @@ export default function ImmersiveVideoViewer({
                       onClose();
                       window.dispatchEvent(new CustomEvent('nexora-view-profile', { detail: { userIdOrUsername: userId || post.userId || post.username } }));
                     }}
+                    onViewSound={(soundId) => {
+                      window.dispatchEvent(new CustomEvent('nexora-view-sound', { detail: { soundId } }));
+                    }}
                   />
                   {isCurrent && !isCommentsOpen && (
                     <div className="nx-profile-video-actions absolute right-3 z-30 flex flex-col items-center gap-3" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)' }} aria-label="Video actions">
