@@ -35,6 +35,13 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
       return { hasLineage: false, sources: [] };
     }
 
+    const derivativeAsset = await db.collection('mediaAssets').doc(mediaAssetId).get();
+    if (!derivativeAsset.exists
+      || derivativeAsset.get('ownerId') !== derivativeOwnerUid
+      || !['uploaded', 'ready'].includes(String(derivativeAsset.get('status') || ''))) {
+      return { hasLineage: false, sources: [] };
+    }
+
     const settingsCache = new Map<string, Promise<OriginViewerAccountSettings | null>>();
     const accountCache = new Map<string, Promise<OriginViewerAccount | null>>();
     const readSettings = (uid: string): Promise<OriginViewerAccountSettings | null> => {
@@ -87,8 +94,9 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
       const sourceOwnerUid = typeof entry?.creatorUid === 'string' ? entry.creatorUid : '';
       if (!SAFE_ID.test(sourceAssetId) || !SAFE_ID.test(sourceOwnerUid)) return { index, available: false };
 
-      const [sourceOrigin, primaryPosts, arrayPosts, sourceSettings, sourceAccount] = await Promise.all([
+      const [sourceOrigin, sourceAsset, primaryPosts, arrayPosts, sourceSettings, sourceAccount] = await Promise.all([
         db.collection('mediaOrigins').doc(sourceAssetId).get(),
+        db.collection('mediaAssets').doc(sourceAssetId).get(),
         db.collection('posts').where('mediaAssetId', '==', sourceAssetId).limit(2).get(),
         db.collection('posts').where('mediaAssetIds', 'array-contains', sourceAssetId).limit(2).get(),
         readSettings(sourceOwnerUid),
@@ -99,6 +107,9 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
       for (const doc of [...primaryPosts.docs, ...arrayPosts.docs]) sourcePostMap.set(doc.id, doc);
       if (!isOriginAccountActive(sourceAccount)
         || !sourceOrigin.exists
+        || !sourceAsset.exists
+        || sourceAsset.get('ownerId') !== sourceOwnerUid
+        || !['uploaded', 'ready'].includes(String(sourceAsset.get('status') || ''))
         || sourceOrigin.get('ownerUid') !== sourceOwnerUid
         || sourcePostMap.size !== 1) {
         return { index, available: false };
