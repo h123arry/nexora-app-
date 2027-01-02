@@ -3223,16 +3223,11 @@ export default function ProfileView({
                                 Support ticketing is not connected yet. Sending this form will not create a ticket; your message will remain in the field.
                               </p>
                               <button
-                                onClick={() => {
-                                  if (!supportMessage.trim()) {
-                                    alert('⚠️ Please explain the issue details.');
-                                    return;
-                                  }
-                                  window.dispatchEvent(new CustomEvent('toast', { detail: 'Support ticketing is not connected yet. Your message was not sent.' }));
-                                }}
-                                className="w-full py-2 bg-pink-600 hover:bg-pink-500 text-white font-mono text-[9px] uppercase font-black tracking-wider rounded-lg transition-all"
+                                type="button"
+                                disabled
+                                className="w-full py-2 bg-white/5 border border-white/10 text-zinc-500 font-mono text-[9px] uppercase font-black tracking-wider rounded-lg cursor-not-allowed"
                               >
-                                Transmit Ticket Packet
+                                Support Ticketing Unavailable
                               </button>
                             </div>
                           )}
