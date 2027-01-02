@@ -30,6 +30,13 @@ The sound layer is browser-local. It does not request microphone permission, cap
 
 Source changes cannot prove Cloud Run, Eventarc, CDN signing, private-origin permissions or real staging playback are configured. Those require the staging deployment procedure in the Phase 3 video intelligence runbook. Do not mark those external gates as passed from repository CI alone.
 
+
+## Studio soundtrack and export refinements
+
+- Studio now decodes the selected soundtrack and renders its waveform against the shared timeline playhead, with waveform scrubbing for direct seek (`f67bf1c8`).
+- Studio export audio passes through a conservative peak-protection policy to reduce clipping risk (`93a6a119`). This does not replace device-level audio/video synchronization acceptance or loudness measurement.
+- Custom video cover frames are captured and published through the owner-bound R2 media lifecycle (`93b5bf7a`).
+
 ## Reusable creator sound library
 
 The reusable sound flow is implemented as a public catalogue backed by Firestore metadata and the existing R2 media pipeline (not Firebase Storage):
