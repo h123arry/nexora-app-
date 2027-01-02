@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { isBlockedProbePath } from '../server/staticProbePolicy';
+import { isBlockedProbePath } from '../server/staticProbePolicy.ts';
 
 describe('production static probe path policy', () => {
   it('rejects PHP and common CMS/server configuration probes', () => {
