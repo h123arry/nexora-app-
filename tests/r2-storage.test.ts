@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { isAllowedR2WorkerObject, resetGitHubActionsOidcJwksCacheForTests, verifyGitHubActionsOidcToken } from '../server/githubActionsOidc';
 import { collectR2PrivateChatIds, deleteR2AccountMedia } from '../server/r2AccountDeletion';
+import { assertAccountDeletionServiceIdentity } from '../server/accountDeletionServiceIdentity';
 import {
   createR2ObjectKey,
   createR2PresignedUrl,
@@ -24,6 +25,23 @@ const env = {
   R2_SECRET_ACCESS_KEY: 'test-secret-key',
   R2_BUCKET_NAME: 'nexora-media',
 };
+
+test('internal R2 cleanup accepts only Google service-account identity tokens for the exact audience', () => {
+  const payload = {
+    iss: 'https://accounts.google.com',
+    aud: 'https://nexoraapp.com.ng',
+    email: 'firebase-worker@nexora-prod-voiceharrison.iam.gserviceaccount.com',
+    sub: '12345678901234567890',
+  };
+  assert.deepEqual(assertAccountDeletionServiceIdentity(payload, 'https://nexoraapp.com.ng'), {
+    email: payload.email,
+    subject: payload.sub,
+  });
+  assert.throws(() => assertAccountDeletionServiceIdentity({ ...payload, email: 'attacker@gmail.com' }, payload.aud), /not trusted/);
+  assert.throws(() => assertAccountDeletionServiceIdentity({ ...payload, aud: 'https://attacker.example' }, payload.aud), /not trusted/);
+  assert.throws(() => assertAccountDeletionServiceIdentity({ ...payload, iss: 'https://evil.example' }, payload.aud), /not trusted/);
+  assert.throws(() => assertAccountDeletionServiceIdentity({ ...payload, sub: '' }, payload.aud), /not trusted/);
+});
 
 test('R2 configuration is optional when no credentials are supplied', () => {
   assert.equal(resolveR2Config({} as NodeJS.ProcessEnv), null);
