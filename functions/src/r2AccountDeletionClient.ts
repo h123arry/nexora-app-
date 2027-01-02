@@ -33,7 +33,9 @@ export function resolveR2AccountDeletionEndpoint(env: NodeJS.ProcessEnv = proces
   audience: string;
 } {
   const configuredEndpoint = env.NEXORA_INTERNAL_API_URL?.trim();
-  const projectId = env.GCLOUD_PROJECT || env.GCP_PROJECT || '';
+  let firebaseProjectId = '';
+  try { firebaseProjectId = JSON.parse(env.FIREBASE_CONFIG || '{}')?.projectId || ''; } catch { /* Use explicit project environment variables below. */ }
+  const projectId = env.GCLOUD_PROJECT || env.GCP_PROJECT || firebaseProjectId;
   const endpoint = configuredEndpoint
     || (projectId === 'nexora-prod-voiceharrison'
       ? 'https://nexoraapp.com.ng/api/internal/account-deletion/r2-cleanup'
