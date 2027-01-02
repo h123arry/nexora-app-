@@ -195,6 +195,13 @@ it('rejects mismatched or non-platform lineage event metadata', async t => {
     assert.equal(result.hasLineage, false);
     await lineageEvent.set({ parentAssetIds: [sourceAssetId] }, { merge: true });
   });
+  await t.test('duplicate attribution entries', async () => {
+    const entry = { sourceAssetId, creatorUid: sourceOwnerUid, permissionSnapshot: 'allow_with_attribution' };
+    await lineageEvent.set({ parentAttribution: [entry, entry] }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.hasLineage, false);
+    await lineageEvent.set({ parentAttribution: [entry] }, { merge: true });
+  });
   await t.test('non-platform disclosure', async () => {
     await lineageEvent.set({ disclosureSource: 'user_claimed' }, { merge: true });
     const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
