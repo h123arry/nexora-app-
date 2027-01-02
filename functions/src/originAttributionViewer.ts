@@ -152,6 +152,7 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
       return {
         index,
         available: true,
+        creatorProfileId: sourceOwnerUid,
         username: typeof sourcePost.username === 'string' ? sourcePost.username.slice(0, 64) : 'creator',
         displayName: typeof sourcePost.name === 'string' ? sourcePost.name.slice(0, 80) : 'NEXORA creator',
         avatar: typeof sourcePost.avatar === 'string' ? sourcePost.avatar.slice(0, 2048) : '',
