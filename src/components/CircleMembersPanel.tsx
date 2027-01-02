@@ -151,11 +151,11 @@ export default function CircleMembersPanel({ communityId, currentUserId, canMana
               <button type="button" onClick={() => void moderate(member.userId, 'ban')} disabled={Boolean(moderatingUid) || reason.trim().length < 3}
                 className="inline-flex items-center gap-1 rounded-lg border border-rose-400/20 px-2 py-1 text-[9px] font-bold text-rose-200 disabled:opacity-30"><Ban size={11}/>Ban</button>
               {circleMutesEnabled && (
-              {mutedMembers.some(item => item.userId === member.userId)
-                ? <button type="button" onClick={() => void unmute(member.userId)} disabled={Boolean(moderatingUid) || reason.trim().length < 3}
-                    className="rounded-lg border border-amber-400/20 px-2 py-1 text-[9px] font-bold text-amber-200 disabled:opacity-30">{moderatingUid === member.userId ? 'Working…' : 'Unmute'}</button>
-                : <button type="button" onClick={() => void moderate(member.userId, 'mute')} disabled={Boolean(moderatingUid) || reason.trim().length < 3}
-                    className="rounded-lg border border-amber-400/20 px-2 py-1 text-[9px] font-bold text-amber-200 disabled:opacity-30">Mute</button>}
+                mutedMembers.some(item => item.userId === member.userId)
+                  ? <button type="button" onClick={() => void unmute(member.userId)} disabled={Boolean(moderatingUid) || reason.trim().length < 3}
+                      className="rounded-lg border border-amber-400/20 px-2 py-1 text-[9px] font-bold text-amber-200 disabled:opacity-30">{moderatingUid === member.userId ? 'Working…' : 'Unmute'}</button>
+                  : <button type="button" onClick={() => void moderate(member.userId, 'mute')} disabled={Boolean(moderatingUid) || reason.trim().length < 3}
+                      className="rounded-lg border border-amber-400/20 px-2 py-1 text-[9px] font-bold text-amber-200 disabled:opacity-30">Mute</button>
               )}
             </div>}
           </div>
