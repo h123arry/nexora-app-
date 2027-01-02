@@ -11,6 +11,7 @@ const otherUid = 'circle-delete-other';
 const ownerUid = 'circle-delete-owner';
 
 async function clearFixtures(): Promise<void> {
+  await db.recursiveDelete(db.collection('chats').doc('circle-delete-chat'));
   for (const id of ['circle-delete-member-a', 'circle-delete-member-b', 'circle-delete-owner-a']) {
     await db.recursiveDelete(db.collection('communities').doc(id));
   }
@@ -89,6 +90,7 @@ describe('Circle account deletion cleanup', () => {
     await secondCircle.set({ ownerId: ownerUid, admins: [deletedUid], moderators: [], bannedUsers: [], mutedUsers: [], pendingMembers: [] });
     await secondCircle.collection('members').doc(deletedUid).set({ userId: deletedUid, role: 'member', status: 'active' });
     await secondCircle.collection('mutes').doc(deletedUid).set({ userId: deletedUid, mutedBy: otherUid });
+    await db.collection('chats').doc('circle-delete-chat').collection('members').doc(deletedUid).set({ userId: deletedUid, role: 'member' });
 
     await db.collection('communityInvites').doc('invite-created-by-deleted').set({
       communityId: circle.id, createdBy: deletedUid, useCount: 0,
@@ -158,6 +160,7 @@ describe('Circle account deletion cleanup', () => {
 
     assert.equal((await secondCircle.collection('members').doc(deletedUid).get()).exists, false);
     assert.equal((await secondCircle.collection('mutes').doc(deletedUid).get()).exists, false);
+    assert.equal((await db.collection('chats').doc('circle-delete-chat').collection('members').doc(deletedUid).get()).exists, true);
     assert.deepEqual((await secondCircle.get()).get('admins'), []);
     assert.equal((await db.collection('communityInvites').doc('invite-created-by-deleted').get()).exists, false);
     assert.equal((await db.collection('communityInvites').doc('invite-created-by-other').get()).exists, true);
