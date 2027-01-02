@@ -191,3 +191,13 @@ Origin is not complete until each shipped stage has real UI integration, trusted
 - Added a private case inbox scoped to the requester and attributed source creator.
 - The creator inbox, claim-gated staff queue, final decisions, audit events, idempotent in-app notifications, and Firestore Emulator lifecycle tests are implemented. Create now persists the stable IDs of uploaded media on the post, including multi-media posts, and cross-account source checks resolve both primary and array-bound asset references. Staff reviewers must be independent of both creators in the case; the server rejects self-review even when a participant has a moderator claim. The operational adjudication policy is documented in `docs/NEXORA_ORIGIN_DISPUTE_REVIEW_POLICY.md`. Evidence attachments are not enabled; staff must not request sensitive identity documents or private media through informal channels.
 - Cross-account remix is enabled only for uniquely bound, explicitly public source posts after server-side ownership, privacy, hidden/deleted-state, and both-direction block checks. Private-account remix remains disabled until a canonical accepted-follower authorization model exists.
+
+
+## Public Origin lineage viewer
+
+- The feed exposes a **View NEXORA Origin** action only for posts with a media asset and an explicitly public audience, and the UI is gated by VITE_NEXORA_ORIGIN_VIEWER_ENABLED (default off).
+- The authenticated callable rechecks the derivative post, active account ownership, immutable remix event, explicit allow-with-attribution permission snapshot, each source asset owner, and unique source-post binding at read time.
+- A source is linked only while its account and post remain available/public, its account is not private, and viewer/source, viewer/derivative, and derivative/source block relationships remain clear. Missing, deleted, ambiguous or private sources are shown as unavailable without leaking creator IDs or source asset IDs.
+- The public projection returns only public source-post identity fields. It never returns source media URLs, private account details, raw credential data, or C2PA trust status.
+- The viewer shows direct recorded parents only; it does not claim the lineage proves authorship, rights ownership, or factual truth.
+- Keep the feature flag unset/false until the callable is deployed with matching Firestore policy and account-deletion cleanup for origin records is verified.
