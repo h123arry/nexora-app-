@@ -9,6 +9,7 @@ type BannedMember = { userId: string; name: string; username: string; reason: st
 type MutedMember = { userId: string; name: string; username: string; reason: string; mutedAt: string; expiresAt: string };
 
 export default function CircleMembersPanel({ communityId, currentUserId, canManage = false }: { communityId: string; currentUserId: string; canManage?: boolean }) {
+  const circleMutesEnabled = import.meta.env.VITE_CIRCLE_MUTES_ENABLED === 'true';
   const [members, setMembers] = useState<Member[]>([]);
   const [memberCount, setMemberCount] = useState<number | null>(null);
   const [nextCursor, setNextCursor] = useState<CircleMemberCursor | undefined>();
@@ -31,7 +32,7 @@ export default function CircleMembersPanel({ communityId, currentUserId, canMana
       CommunityService.listActiveMembersPage(communityId, 40),
       CommunityService.getActiveMemberCount(communityId),
       canManage ? CommunityService.listBannedMembers(communityId) : Promise.resolve([] as BannedMember[]),
-      canManage ? CommunityService.listMutedMembers(communityId) : Promise.resolve([] as MutedMember[]),
+      canManage && circleMutesEnabled ? CommunityService.listMutedMembers(communityId) : Promise.resolve([] as MutedMember[]),
     ]).then(([page, count, banned, muted]) => {
       if (cancelled) return;
       setMembers(page.members);
@@ -58,7 +59,7 @@ export default function CircleMembersPanel({ communityId, currentUserId, canMana
         setMemberCount(previous => previous === null ? null : Math.max(0, previous - 1));
       }
       if (action === 'ban') setBannedMembers(await CommunityService.listBannedMembers(communityId));
-      setMutedMembers(await CommunityService.listMutedMembers(communityId));
+      if (circleMutesEnabled) setMutedMembers(await CommunityService.listMutedMembers(communityId));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The moderation action could not be completed.');
     } finally {
@@ -120,6 +121,7 @@ export default function CircleMembersPanel({ communityId, currentUserId, canMana
     {canManage && <div className="rounded-xl border border-violet-400/15 bg-violet-500/[0.04] p-3 space-y-2">
       <label htmlFor="circle-moderation-reason" className="block text-[10px] font-bold uppercase tracking-wider text-violet-200/70">Moderation reason (recorded in the Circle audit log)</label>
       <input id="circle-moderation-reason" value={reason} onChange={event => setReason(event.target.value)} maxLength={500} placeholder="Explain the rule or safety concern..." className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-white placeholder:text-white/30 focus:border-violet-400/40 focus:outline-none"/>
+      {circleMutesEnabled && (
       <div className="flex items-center justify-between gap-2">
         <label htmlFor="circle-mute-duration" className="text-[10px] text-white/45">Mute duration</label>
         <select id="circle-mute-duration" value={muteDuration} onChange={event => setMuteDuration(Number(event.target.value))} className="rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-[10px] text-white">
@@ -128,6 +130,7 @@ export default function CircleMembersPanel({ communityId, currentUserId, canMana
           <option value={10080}>7 days</option>
         </select>
       </div>
+      )}
     </div>}
     {loading ? <p className="text-xs text-violet-200/50">Loading members...</p> : members.length === 0 ? <p className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-xs text-violet-200/50">No active members found.</p> : (
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -147,11 +150,13 @@ export default function CircleMembersPanel({ communityId, currentUserId, canMana
                 className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[9px] font-bold text-white/65 disabled:opacity-30"><UserMinus size={11}/>{moderatingUid === member.userId ? 'Working…' : 'Remove'}</button>
               <button type="button" onClick={() => void moderate(member.userId, 'ban')} disabled={Boolean(moderatingUid) || reason.trim().length < 3}
                 className="inline-flex items-center gap-1 rounded-lg border border-rose-400/20 px-2 py-1 text-[9px] font-bold text-rose-200 disabled:opacity-30"><Ban size={11}/>Ban</button>
+              {circleMutesEnabled && (
               {mutedMembers.some(item => item.userId === member.userId)
                 ? <button type="button" onClick={() => void unmute(member.userId)} disabled={Boolean(moderatingUid) || reason.trim().length < 3}
                     className="rounded-lg border border-amber-400/20 px-2 py-1 text-[9px] font-bold text-amber-200 disabled:opacity-30">{moderatingUid === member.userId ? 'Working…' : 'Unmute'}</button>
                 : <button type="button" onClick={() => void moderate(member.userId, 'mute')} disabled={Boolean(moderatingUid) || reason.trim().length < 3}
                     className="rounded-lg border border-amber-400/20 px-2 py-1 text-[9px] font-bold text-amber-200 disabled:opacity-30">Mute</button>}
+              )}
             </div>}
           </div>
         </div>)}
@@ -179,7 +184,7 @@ export default function CircleMembersPanel({ communityId, currentUserId, canMana
           </button>
         </div>)}</div>}
     </div>}
-    {canManage && <div className="space-y-3 border-t border-white/10 pt-4">
+    {canManage && circleMutesEnabled && <div className="space-y-3 border-t border-white/10 pt-4">
       <div>
         <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-amber-200/80">Active timed mutes</h4>
         <p className="mt-1 text-[10px] text-white/35">Muted members remain in the Circle. Their posting and chat restrictions expire automatically.</p>
