@@ -96,6 +96,12 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
       || new Set(parentAssetIds).size !== parentAssetIds.length) {
       return { hasLineage: false, sources: [] };
     }
+    const entryAssetIds = entries.map((entry: any) => entry?.sourceAssetId);
+    if (entryAssetIds.some((id: unknown) => typeof id !== 'string' || !SAFE_ID.test(id))
+      || new Set(entryAssetIds).size !== entryAssetIds.length
+      || !entryAssetIds.every((id: string) => parentAssetIds.includes(id))) {
+      return { hasLineage: false, sources: [] };
+    }
     const permittedEntries = entries
       .filter((entry: any) => parentAssetIds.includes(entry?.sourceAssetId)
         && (entry?.permissionSnapshot === 'allow_with_attribution'
