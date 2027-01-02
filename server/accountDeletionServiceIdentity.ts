@@ -13,7 +13,7 @@ export function assertAccountDeletionServiceIdentity(
   if (!payload
     || !audiences.includes(audience)
     || (issuer !== 'https://accounts.google.com' && issuer !== 'accounts.google.com')
-    || !/^[^@\\s]+@(?:[A-Za-z0-9-]+\\.)*gserviceaccount\\.com$/i.test(email)
+    || !/^[^@\s]+@(?:[A-Za-z0-9-]+\.)*gserviceaccount\.com$/i.test(email)
     || !subject) {
     throw new Error('The account deletion caller identity is not trusted.');
   }
