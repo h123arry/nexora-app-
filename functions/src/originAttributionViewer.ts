@@ -78,14 +78,28 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
     }
 
     const eventSnap = await originRef.collection('events').doc(`derivative_${mediaAssetId}`).get();
-    if (!eventSnap.exists || eventSnap.get('eventType') !== 'remix_created') {
+    if (!eventSnap.exists
+      || eventSnap.get('eventType') !== 'remix_created'
+      || eventSnap.get('assetId') !== mediaAssetId
+      || eventSnap.get('actorUid') !== derivativeOwnerUid
+      || eventSnap.get('disclosureSource') !== 'platform_observed'
+      || eventSnap.get('schemaVersion') !== 1) {
       return { hasLineage: false, sources: [] };
     }
 
     const entries = eventSnap.get('parentAttribution');
-    if (!Array.isArray(entries)) return { hasLineage: false, sources: [] };
+    const parentAssetIds = eventSnap.get('parentAssetIds');
+    if (!Array.isArray(entries) || !Array.isArray(parentAssetIds)
+      || entries.length < 1 || entries.length > 5
+      || parentAssetIds.length !== entries.length
+      || parentAssetIds.some((id: unknown) => typeof id !== 'string' || !SAFE_ID.test(id))
+      || new Set(parentAssetIds).size !== parentAssetIds.length) {
+      return { hasLineage: false, sources: [] };
+    }
     const permittedEntries = entries
-      .filter((entry: any) => ATTRIBUTION_PERMISSIONS.has(String(entry?.permissionSnapshot || ''))
+      .filter((entry: any) => parentAssetIds.includes(entry?.sourceAssetId)
+        && (entry?.permissionSnapshot === 'allow_with_attribution'
+          || (entry?.permissionSnapshot === 'owner_remix' && entry?.creatorUid === derivativeOwnerUid)))
       .slice(0, MAX_PUBLIC_SOURCES);
     if (permittedEntries.length === 0) return { hasLineage: false, sources: [] };
 
