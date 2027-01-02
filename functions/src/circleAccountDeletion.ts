@@ -219,6 +219,7 @@ export async function cleanupCircleAccountData(
       if (community.get('ownerId') === userId) {
         ownerCommunityIds.push(community.id);
         changed += await recursiveDeleteWithHeartbeat(db, communityRef, onBatch);
+        await onBatch?.();
         continue;
       }
 
