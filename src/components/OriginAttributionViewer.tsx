@@ -6,13 +6,14 @@ import { functions } from '../lib/firebase';
 type OriginSource = {
   index: number;
   available: boolean;
+  creatorProfileId?: string;
   username?: string;
   displayName?: string;
   avatar?: string;
 };
 type OriginResult = { hasLineage: boolean; sources: OriginSource[] };
 
-export default function OriginAttributionViewer({ postId, onClose, onViewProfile }: { postId: string; onClose: () => void; onViewProfile?: (username: string) => void }) {
+export default function OriginAttributionViewer({ postId, onClose, onViewProfile }: { postId: string; onClose: () => void; onViewProfile?: (userId: string) => void }) {
   const [result, setResult] = useState<OriginResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -47,7 +48,7 @@ export default function OriginAttributionViewer({ postId, onClose, onViewProfile
               <div key={source.index} className="flex items-center gap-3 rounded-2xl border border-violet-400/15 bg-violet-500/[0.04] p-3">
                 {source.avatar?.startsWith('https://') ? <img src={source.avatar} alt="" className="h-10 w-10 rounded-full object-cover bg-white/5" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-violet-500/15 text-sm font-bold text-violet-200">{(source.displayName || 'C').slice(0, 1).toUpperCase()}</span>}
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{source.displayName || 'NEXORA creator'}</span><span className="block truncate text-xs text-zinc-400">@{source.username || 'creator'}</span></span>
-                {onViewProfile && source.username && source.username !== 'creator' && <button type="button" onClick={() => { onViewProfile(source.username!); onClose(); }} className="shrink-0 rounded-lg border border-white/10 px-2.5 py-2 text-[10px] font-semibold text-violet-200 hover:bg-white/5">View profile</button>}
+                {onViewProfile && source.creatorProfileId && <button type="button" onClick={() => { onViewProfile(source.creatorProfileId!); onClose(); }} className="shrink-0 rounded-lg border border-white/10 px-2.5 py-2 text-[10px] font-semibold text-violet-200 hover:bg-white/5">View profile</button>}
               </div>
             ) : (
               <div key={source.index} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-zinc-500"><ShieldAlert className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-zinc-300">Source unavailable</span><span className="block text-xs text-zinc-500">This source is no longer public or cannot be shown to this account.</span></span></div>
