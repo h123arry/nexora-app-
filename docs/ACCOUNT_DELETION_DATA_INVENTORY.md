@@ -22,7 +22,7 @@ When the deleted account owns a Circle, the current policy is **recursive deleti
 - Other members' Circle memberships, posts, messages, votes, RSVPs, and moderation state are preserved.
 - Moderation records that remain necessary for accountability are retained with account references and free-text notes removed.
 - Circle-owned records are not kept after owner deletion; nested collections must not be orphaned.
-- Account-owned media storage prefixes and media asset records continue to be cleaned by the existing account-deletion worker.
+- The existing worker removes `mediaAssets` metadata and Firebase Storage user-owned prefixes. R2 object deletion and `privateChatMediaAssets` cleanup are **not covered by this Circle change**; they remain tracked separately in issue #798 and must be completed before account deletion is considered fully closed.
 
 ## Operational safeguards
 
