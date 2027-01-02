@@ -1,5 +1,6 @@
 import { FieldPath, FieldValue, type Firestore, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { deleteOwnedOriginRecord } from './originCleanup.js';
+import { cleanupCircleAccountData } from './circleAccountDeletion.js';
 
 const PAGE_SIZE = 200;
 
@@ -136,6 +137,9 @@ export async function deleteUserOwnedDocuments(db: Firestore, userId: string, on
   if (!activePayouts.empty) {
     throw new Error('Account deletion is paused because a creator payout is still pending provider settlement or reconciliation.');
   }
+
+  // Circle membership, moderation and nested records must be handled before deleting owned Circle parents.
+  deleted += await cleanupCircleAccountData(db, userId, onBatch);
 
   for (const target of ACCOUNT_OWNED_COLLECTIONS) {
     while (true) {
