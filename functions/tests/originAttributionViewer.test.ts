@@ -186,6 +186,36 @@ it('does not expose attribution when the original permission snapshot did not al
   }, { merge: true });
 });
 
+it('hides sources whose media asset is missing or not ready', async t => {
+  await t.test('missing source media asset', async () => {
+    await sourceAsset.delete();
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.sources[0].available, false);
+    await sourceAsset.set({ ownerId: sourceOwnerUid, status: 'ready' });
+  });
+  await t.test('unprocessed source media asset', async () => {
+    await sourceAsset.set({ status: 'processing' }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.sources[0].available, false);
+    await sourceAsset.set({ status: 'ready' }, { merge: true });
+  });
+});
+
+it('returns no lineage when the derivative media asset is missing or not ready', async t => {
+  await t.test('missing derivative media asset', async () => {
+    await derivativeAsset.delete();
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.hasLineage, false);
+    await derivativeAsset.set({ ownerId: derivativeOwnerUid, status: 'ready' });
+  });
+  await t.test('unprocessed derivative media asset', async () => {
+    await derivativeAsset.set({ status: 'processing' }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.hasLineage, false);
+    await derivativeAsset.set({ status: 'ready' }, { merge: true });
+  });
+});
+
 it('hides source records for missing or deleted source accounts', async t => {
   await t.test('missing account', async () => {
     await sourceAccount.delete();
