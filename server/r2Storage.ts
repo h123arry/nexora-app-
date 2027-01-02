@@ -168,7 +168,7 @@ export type R2ObjectListPage = {
   nextContinuationToken: string | null;
 };
 
-type R2Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
+export type R2Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 function decodeXml(value: string): string {
   return value.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
