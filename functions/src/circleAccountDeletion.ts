@@ -52,12 +52,13 @@ async function deleteMatchingRecursively(
     const rows = await query.limit(PAGE_SIZE).get();
     if (rows.empty) return deleted;
     if (parentArrayField) {
-      const parent = await rows.docs[0].ref.parent.parent?.get();
+      const parentRef = rows.docs[0].ref.parent.parent;
+      const parent = parentRef ? await parentRef.get() : null;
       const parentValues = parent?.get(parentArrayField);
       const ids = rows.docs.map(row => row.id);
       const staleIds = Array.isArray(parentValues) ? ids.filter(id => parentValues.includes(id)) : [];
-      if (staleIds.length && rows.docs[0].ref.parent.parent) {
-        await rows.docs[0].ref.parent.parent.update({ [parentArrayField]: FieldValue.arrayRemove(...staleIds) });
+      if (staleIds.length && parentRef) {
+        await parentRef.update({ [parentArrayField]: FieldValue.arrayRemove(...staleIds) });
       }
     }
     for (const row of rows.docs) {
