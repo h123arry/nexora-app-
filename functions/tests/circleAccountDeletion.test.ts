@@ -39,6 +39,8 @@ describe('Circle account deletion cleanup', () => {
     const circle = db.collection('communities').doc('circle-delete-member-a');
     await circle.set({
       ownerId: ownerUid,
+      creatorId: deletedUid,
+      pinnedPosts: ['post-owned', 'post-other'],
       admins: [deletedUid, otherUid],
       moderators: [deletedUid],
       bannedUsers: [deletedUid],
@@ -101,6 +103,8 @@ describe('Circle account deletion cleanup', () => {
     await cleanupCircleAccountData(db, deletedUid);
 
     const updatedCircle = await circle.get();
+    assert.equal(updatedCircle.get('creatorId'), undefined);
+    assert.deepEqual(updatedCircle.get('pinnedPosts'), ['post-other']);
     assert.deepEqual(updatedCircle.get('admins'), [otherUid]);
     assert.deepEqual(updatedCircle.get('moderators'), []);
     assert.deepEqual(updatedCircle.get('bannedUsers'), []);
