@@ -32,6 +32,8 @@ test('internal R2 cleanup accepts only Google service-account identity tokens fo
     aud: 'https://nexoraapp.com.ng',
     email: 'firebase-worker@nexora-prod-voiceharrison.iam.gserviceaccount.com',
     sub: '12345678901234567890',
+    iat: 1,
+    exp: 2,
   };
   assert.deepEqual(assertAccountDeletionServiceIdentity(payload, 'https://nexoraapp.com.ng'), {
     email: payload.email,
