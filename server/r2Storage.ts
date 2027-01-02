@@ -239,7 +239,7 @@ export async function deleteR2Prefix(
       deleted += batch.length;
       await onBatch?.(deleted);
     }
-    continuationToken = page.nextContinuationToken;
+    continuationToken = page.isTruncated ? page.nextContinuationToken : null;
   } while (continuationToken);
   return deleted;
 }
