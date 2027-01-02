@@ -34,3 +34,14 @@ test('deduplicates documents shared by a live snapshot and an older page', () =>
     { id: 'm3', createdAtMs: 300, content: 'latest' },
   ]);
 });
+
+test('orders equal-timestamp Circle messages deterministically by ID', () => {
+  const messages = [
+    { id: 'message-z', createdAtMs: 100 },
+    { id: 'message-a', createdAtMs: 100 },
+  ];
+  assert.deepEqual(mergeCircleMessagePages([], messages), [
+    { id: 'message-a', createdAtMs: 100 },
+    { id: 'message-z', createdAtMs: 100 },
+  ]);
+});
