@@ -202,12 +202,12 @@ export async function listR2ObjectKeys(
   const response = await fetcher(url);
   if (!response.ok) throw new Error(`R2 object listing failed with HTTP ${response.status}.`);
   const xml = await response.text();
-  const keys = [...xml.matchAll(/<Key>([\\s\\S]*?)<\\/Key>/g)].map(match => {
+  const keys = [...xml.matchAll(/<Key>([\s\S]*?)<\/Key>/g)].map(match => {
     const encoded = decodeXml(match[1]);
     try { return decodeURIComponent(encoded); } catch { return encoded; }
   });
-  const isTruncated = /<IsTruncated>\\s*true\\s*<\\/IsTruncated>/i.test(xml);
-  const rawToken = /<NextContinuationToken>([\\s\\S]*?)<\\/NextContinuationToken>/.exec(xml)?.[1];
+  const isTruncated = /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml);
+  const rawToken = /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1];
   const nextContinuationToken = rawToken ? decodeXml(rawToken) : null;
   if (isTruncated && (!nextContinuationToken || nextContinuationToken === continuationToken)) {
     throw new Error('R2 object listing returned an invalid continuation token.');
