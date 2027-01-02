@@ -13,6 +13,8 @@ const derivativePostId = 'origin-viewer-derivative-post';
 const derivativeAssetId = 'origin-viewer-derivative-asset';
 const sourcePostId = 'origin-viewer-source-post';
 const sourceAssetId = 'origin-viewer-source-asset';
+const selfSourcePostId = 'origin-viewer-self-source-post';
+const selfSourceAssetId = 'origin-viewer-self-source-asset';
 const viewerAccount = db.doc(`users/${viewerUid}`);
 const derivativeAccount = db.doc(`users/${derivativeOwnerUid}`);
 const sourceAccount = db.doc(`users/${sourceOwnerUid}`);
@@ -23,6 +25,8 @@ const derivativeOrigin = db.doc(`mediaOrigins/${derivativeAssetId}`);
 const sourceOrigin = db.doc(`mediaOrigins/${sourceAssetId}`);
 const derivativePost = db.doc(`posts/${derivativePostId}`);
 const sourcePost = db.doc(`posts/${sourcePostId}`);
+const selfSourcePost = db.doc(`posts/${selfSourcePostId}`);
+const selfSourceOrigin = db.doc(`mediaOrigins/${selfSourceAssetId}`);
 const lineageEvent = derivativeOrigin.collection('events').doc(`derivative_${derivativeAssetId}`);
 
 async function restoreSourceAccount() {
@@ -43,6 +47,8 @@ before(async () => {
     sourceSettings.set({ privacy: { isPrivateAccount: false }, messaging: { blockedUserIds: [] }, feed: { blockedCreatorIds: [] } }),
     derivativePost.set({ userId: derivativeOwnerUid, audience: 'public', mediaAssetId: derivativeAssetId }),
     sourcePost.set({ userId: sourceOwnerUid, audience: 'public', mediaAssetId: sourceAssetId, username: 'sourcecreator', name: 'Source Creator', avatar: 'https://example.test/avatar.png' }),
+    selfSourcePost.set({ userId: derivativeOwnerUid, audience: 'public', mediaAssetId: selfSourceAssetId, username: 'remixer', name: 'Remixer' }),
+    selfSourceOrigin.set({ ownerUid: derivativeOwnerUid, mediaGeneration: '1' }),
     derivativeOrigin.set({ ownerUid: derivativeOwnerUid, mediaGeneration: '2' }),
     sourceOrigin.set({ ownerUid: sourceOwnerUid, mediaGeneration: '1' }),
   ]);
@@ -57,8 +63,10 @@ after(async () => {
     lineageEvent.delete(),
     derivativeOrigin.delete(),
     sourceOrigin.delete(),
+    selfSourceOrigin.delete(),
     derivativePost.delete(),
     sourcePost.delete(),
+    selfSourcePost.delete(),
     viewerSettings.delete(),
     derivativeSettings.delete(),
     sourceSettings.delete(),
@@ -135,6 +143,26 @@ it('denies the derivative when it is not public or the viewer is blocked by its 
     await assert.rejects(getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId), (error: any) => error.code === 'permission-denied');
     await derivativeSettings.set({ messaging: { blockedUserIds: [] } }, { merge: true });
   });
+});
+
+it('allows owner-remix attribution only when the source belongs to the derivative creator', async () => {
+  await lineageEvent.set({
+    parentAttribution: [{ sourceAssetId: selfSourceAssetId, creatorUid: derivativeOwnerUid, permissionSnapshot: 'owner_remix' }],
+  }, { merge: true });
+  const ownSource = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+  assert.equal(ownSource.hasLineage, true);
+  assert.equal(ownSource.sources[0].available, true);
+  assert.equal(ownSource.sources[0].postId, selfSourcePostId);
+
+  await lineageEvent.set({
+    parentAttribution: [{ sourceAssetId: selfSourceAssetId, creatorUid: sourceOwnerUid, permissionSnapshot: 'owner_remix' }],
+  }, { merge: true });
+  const mismatchedOwner = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+  assert.equal(mismatchedOwner.hasLineage, false);
+
+  await lineageEvent.set({
+    parentAttribution: [{ sourceAssetId, creatorUid: sourceOwnerUid, permissionSnapshot: 'allow_with_attribution' }],
+  }, { merge: true });
 });
 
 it('does not expose attribution when the original permission snapshot did not allow public credit', async () => {
