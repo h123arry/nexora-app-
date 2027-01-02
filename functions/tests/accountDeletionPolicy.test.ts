@@ -57,7 +57,7 @@ before(async () => {
   await db.collection('posts').doc('delete-comment-host-post').delete().catch(() => undefined);
   await cleanupIdentityFixtures();
   await cleanupPayoutFixtures();
-  for (const collection of ['mediaAssets', 'academyProgress', 'academyLessonNotes', 'posts']) {
+  for (const collection of ['mediaAssets', 'privateChatMediaAssets', 'academyProgress', 'academyLessonNotes', 'posts']) {
     const rows = await db.collection(collection).where('ownerId', '==', 'account-delete-test').get();
     for (const row of rows.docs) await row.ref.delete();
     const userRows = await db.collection(collection).where('userId', '==', 'account-delete-test').get();
@@ -83,6 +83,7 @@ after(async () => {
 describe('account deletion data and storage scope', () => {
   it('removes user-owned media and Academy records without touching another account', async () => {
     await db.collection('mediaAssets').doc('delete-media').set({ ownerId: 'account-delete-test' });
+    await db.collection('privateChatMediaAssets').doc('delete-private-chat-media').set({ ownerId: 'account-delete-test', chatId: 'chat-delete' });
     await db.collection('academyProgress').doc('delete-progress').set({ userId: 'account-delete-test' });
     await db.collection('academyLessonNotes').doc('delete-note').set({ userId: 'account-delete-test' });
     await db.collection('posts').doc('delete-post').set({ userId: 'account-delete-test' });
@@ -104,12 +105,14 @@ describe('account deletion data and storage scope', () => {
     await origin.set({ assetId: 'delete-origin', ownerUid: 'account-delete-test' });
     await origin.collection('events').doc('upload-event').set({ eventType: 'uploaded_to_nexora' });
     await db.collection('mediaAssets').doc('keep-media').set({ ownerId: 'account-delete-other' });
+    await db.collection('privateChatMediaAssets').doc('keep-private-chat-media').set({ ownerId: 'account-delete-other', chatId: 'chat-keep' });
     await db.collection('academyProgress').doc('keep-progress').set({ userId: 'account-delete-other' });
     await db.collection('mediaOrigins').doc('keep-origin').set({ assetId: 'keep-origin', ownerUid: 'account-delete-other' });
 
     const deleted = await deleteUserOwnedDocuments(db, 'account-delete-test');
-    assert.equal(deleted, 6);
+    assert.equal(deleted, 7);
     assert.equal((await db.collection('mediaAssets').doc('delete-media').get()).exists, false);
+    assert.equal((await db.collection('privateChatMediaAssets').doc('delete-private-chat-media').get()).exists, false);
     assert.equal((await db.collection('academyProgress').doc('delete-progress').get()).exists, false);
     assert.equal((await db.collection('academyLessonNotes').doc('delete-note').get()).exists, false);
     assert.equal((await db.collection('posts').doc('delete-post').get()).exists, false);
@@ -126,6 +129,7 @@ describe('account deletion data and storage scope', () => {
     assert.equal((await db.collection('mediaOrigins').doc('delete-origin').get()).exists, false);
     assert.equal((await db.collection('mediaOrigins').doc('delete-origin').collection('events').get()).size, 0);
     assert.equal((await db.collection('mediaAssets').doc('keep-media').get()).exists, true);
+    assert.equal((await db.collection('privateChatMediaAssets').doc('keep-private-chat-media').get()).exists, true);
     assert.equal((await db.collection('academyProgress').doc('keep-progress').get()).exists, true);
     assert.equal((await db.collection('mediaOrigins').doc('keep-origin').get()).exists, true);
     assert.equal(await deleteUserOwnedDocuments(db, 'account-delete-test'), 0);

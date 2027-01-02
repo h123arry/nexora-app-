@@ -24,9 +24,11 @@ import { buildPostSharePreviewHtml } from './server/sharePreview';
 import { resolveServerFirebaseConfig } from './server/runtimeConfig';
 import { isAllowedApiOrigin, parseAllowedApiOrigins } from './server/corsPolicy';
 import { isBlockedProbePath } from './server/staticProbePolicy';
+import { verifyAccountDeletionServiceIdentityToken } from './server/accountDeletionServiceIdentity';
+import { processR2AccountDeletion } from './server/r2AccountDeletion';
 import { shapeWorldPulseAiContext } from './server/vohPulseContext';
 import { shapeAuthenticatedVohAccountContext } from './server/vohAccountContext';
-import { resolveR2Config, validateR2Upload, createR2ObjectKey, createR2PresignedUrl, r2MediaGatewayUrl, isCurrentPublicProfileMedia, buildR2OriginUploadRecords, selectR2MediaDeliveryPath } from './server/r2Storage';
+import { resolveR2Config, validateR2Upload, createR2ObjectKey, createR2PresignedUrl, deleteR2MediaAssetObjects, r2MediaGatewayUrl, isCurrentPublicProfileMedia, buildR2OriginUploadRecords, selectR2MediaDeliveryPath } from './server/r2Storage';
 import { isAllowedR2WorkerObject, verifyGitHubActionsOidcToken } from './server/githubActionsOidc';
 import { runVohContextTool, VOH_CONTEXT_TOOL_DECLARATIONS } from './server/vohTools';
 import { createGeminiVohProvider, createSelfHostedVohProvider, resolveVohContextScope, runVohIntelligence, VohEmptyModelResponseError, VohToolRegistry } from './server/vohIntelligenceCore';
@@ -2032,6 +2034,45 @@ app.post('/api/social/comment-reply-spark-state', async (req, res) => {
 
 const r2Config = resolveR2Config();
 
+const accountDeletionR2CleanupLimiter = rateLimit({ windowMs: 60_000, max: 30, standardHeaders: true, legacyHeaders: false });
+app.post('/api/internal/account-deletion/r2-cleanup', accountDeletionR2CleanupLimiter, async (req, res) => {
+  if (!r2Config) return res.status(503).json({ error: 'R2 account cleanup is not configured.' });
+  const authorization = req.headers.authorization?.match(/^Bearer ([^\s]+)$/);
+  if (!authorization) return res.status(401).json({ error: 'A Google service identity token is required.' });
+  const audience = process.env.NEXORA_INTERNAL_API_AUDIENCE?.trim() || 'https://nexoraapp.com.ng';
+  let identity: { email: string; subject: string };
+  try {
+    identity = await verifyAccountDeletionServiceIdentityToken(authorization[1], audience);
+  } catch {
+    return res.status(401).json({ error: 'The internal account-deletion identity is not authorized.' });
+  }
+
+  const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId : '';
+  const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+  const leaseId = typeof req.body?.leaseId === 'string' ? req.body.leaseId : '';
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(requestId)
+    || !/^[A-Za-z0-9_-]{1,128}$/.test(userId)
+    || !/^[A-Za-z0-9-]{16,64}$/.test(leaseId)) {
+    return res.status(400).json({ error: 'The internal account-deletion request is invalid.' });
+  }
+
+  try {
+    const deletedObjects = await processR2AccountDeletion(serverDb, r2Config, {
+      requestId,
+      userId,
+      leaseId,
+      callerEmail: identity.email,
+    });
+    return res.status(200).json({ deletedObjects });
+  } catch (error) {
+    console.error('[AccountDeletion] R2 cleanup did not complete.', {
+      requestId,
+      code: (error as { code?: string } | null)?.code || 'cleanup_failed',
+    });
+    return res.status(503).json({ error: 'R2 account media cleanup could not be completed.' });
+  }
+});
+
 const r2WorkerSigningLimiter = rateLimit({ windowMs: 60_000, max: 1000, standardHeaders: true, legacyHeaders: false });
 
 app.post('/api/internal/r2-worker/sign', r2WorkerSigningLimiter, async (req, res) => {
@@ -2563,9 +2604,20 @@ r2MediaRouter.delete('/:mediaId', async (req, res) => {
     const asset = await assetRef.get();
     if (!asset.exists || asset.get('storageProvider') !== 'r2') return res.status(409).json({ code: 'not_r2_asset' });
     if (asset.get('ownerId') !== uid) return res.status(404).end();
-    const deleteUrl = createR2PresignedUrl(r2Config, 'DELETE', String(asset.get('storagePath')), 900);
-    const deleted = await fetch(deleteUrl, { method: 'DELETE' });
-    if (!deleted.ok && deleted.status !== 404) return res.status(503).json({ error: 'The media object could not be deleted from R2.' });
+    if (asset.get('status') === 'deleted') return res.status(204).end();
+    const expectedStoragePath = createR2ObjectKey(uid, mediaId);
+    if (asset.get('storagePath') !== expectedStoragePath) {
+      return res.status(409).json({ code: 'invalid_media_storage_path' });
+    }
+    await deleteR2MediaAssetObjects(r2Config, uid, mediaId);
+    await assetRef.update({
+      status: 'deleted',
+      storagePath: FieldValue.delete(),
+      renditions: FieldValue.delete(),
+      imageVariants: FieldValue.delete(),
+      deletedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
     return res.status(204).end();
   } catch {
     return res.status(503).json({ error: 'The media object could not be deleted from R2.' });

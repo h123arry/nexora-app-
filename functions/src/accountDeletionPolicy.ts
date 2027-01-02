@@ -19,6 +19,7 @@ export const ACCOUNT_OWNED_COLLECTIONS: ReadonlyArray<{ name: string; field: str
   { name: 'pages', field: 'ownerId' },
   { name: 'communities', field: 'ownerId' },
   { name: 'mediaAssets', field: 'ownerId' },
+  { name: 'privateChatMediaAssets', field: 'ownerId' },
   { name: 'mediaOrigins', field: 'ownerUid' },
   { name: 'academyProgress', field: 'userId' },
   { name: 'academyLessonNotes', field: 'userId' },

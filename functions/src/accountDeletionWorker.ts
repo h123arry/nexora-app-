@@ -5,6 +5,7 @@ import { getStorage } from 'firebase-admin/storage';
 import { getFirebaseAdminApp, resolveFirebaseStorageBucket, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import { accountStoragePrefixes, deleteUserOwnedDocuments } from './accountDeletionPolicy.js';
 import { canClaimDeletionLease, ownsDeletionLease } from './accountDeletionLeasePolicy.js';
+import { cleanupR2AccountMediaViaRender, resolveR2AccountDeletionEndpoint } from './r2AccountDeletionClient.js';
 
 const PAGE_SIZE = 200;
 const LEASE_MS = 10 * 60 * 1000;
@@ -211,8 +212,19 @@ export async function processAccountDeletion(requestId: string, userId: string):
   if (!leaseId) return;
   let progress: CleanupProgress = { stage: 'claimed', deletedDocuments: 0, deletedFiles: 0 };
   try {
-    progress.stage = 'owned-documents';
     const heartbeat = async () => updateProgress(requestId, leaseId, progress);
+    progress.stage = 'r2-media-cleanup';
+    await heartbeat();
+    const r2Endpoint = resolveR2AccountDeletionEndpoint();
+    const r2Result = await cleanupR2AccountMediaViaRender(
+      { requestId, userId, leaseId },
+      r2Endpoint,
+    );
+    progress.deletedFiles += r2Result.deletedObjects;
+    await heartbeat();
+
+    progress.stage = 'owned-documents';
+    await heartbeat();
     const ownedCleanup = await deleteOwnedDocuments(userId, heartbeat);
     progress.deletedDocuments += ownedCleanup.deletedDocuments;
     progress.deletedFiles += ownedCleanup.deletedFiles;
