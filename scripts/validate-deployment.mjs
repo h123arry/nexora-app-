@@ -99,7 +99,7 @@ if (firebase && webConfig && typeof webConfig.firestoreDatabaseId === 'string'
   }
 }
 
-if (rootPackage?.engines?.node !== '22') failures.push('package.json: Node engine must be 22');
+if (rootPackage?.engines?.node !== '>=24.12.0') failures.push('package.json: Node engine must be >=24.12.0');
 if (functionsPackage?.engines?.node !== '22') failures.push('functions/package.json: Node engine must be 22');
 for (const required of ['package-lock.json', 'functions/package-lock.json', '.env.example', 'firestore.rules', 'storage.rules']) {
   if (!existsSync(required)) failures.push(`${required}: required release asset is missing`);
