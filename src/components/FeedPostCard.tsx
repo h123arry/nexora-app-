@@ -1050,7 +1050,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
           onClose={() => setOriginPreviewAssetId(null)}
         />
       )}
-      {showOriginViewer && <OriginAttributionViewer postId={post.id} onClose={() => setShowOriginViewer(false)} />}
+      {showOriginViewer && <OriginAttributionViewer postId={post.id} onClose={() => setShowOriginViewer(false)} onViewProfile={onViewProfile} />}
       <ShareSheet
         isOpen={isShareSheetOpen}
         onClose={() => setIsShareSheetOpen(false)}
