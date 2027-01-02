@@ -22,11 +22,14 @@ const viewerSettings = viewerAccount.collection('settings').doc('preferences');
 const derivativeSettings = derivativeAccount.collection('settings').doc('preferences');
 const sourceSettings = sourceAccount.collection('settings').doc('preferences');
 const derivativeOrigin = db.doc(`mediaOrigins/${derivativeAssetId}`);
+const derivativeAsset = db.doc(`mediaAssets/${derivativeAssetId}`);
 const sourceOrigin = db.doc(`mediaOrigins/${sourceAssetId}`);
+const sourceAsset = db.doc(`mediaAssets/${sourceAssetId}`);
 const derivativePost = db.doc(`posts/${derivativePostId}`);
 const sourcePost = db.doc(`posts/${sourcePostId}`);
 const selfSourcePost = db.doc(`posts/${selfSourcePostId}`);
 const selfSourceOrigin = db.doc(`mediaOrigins/${selfSourceAssetId}`);
+const selfSourceAsset = db.doc(`mediaAssets/${selfSourceAssetId}`);
 const lineageEvent = derivativeOrigin.collection('events').doc(`derivative_${derivativeAssetId}`);
 
 async function restoreSourceAccount() {
@@ -49,8 +52,11 @@ before(async () => {
     sourcePost.set({ userId: sourceOwnerUid, audience: 'public', mediaAssetId: sourceAssetId, username: 'sourcecreator', name: 'Source Creator', avatar: 'https://example.test/avatar.png' }),
     selfSourcePost.set({ userId: derivativeOwnerUid, audience: 'public', mediaAssetId: selfSourceAssetId, username: 'remixer', name: 'Remixer' }),
     selfSourceOrigin.set({ ownerUid: derivativeOwnerUid, mediaGeneration: '1' }),
+    selfSourceAsset.set({ ownerId: derivativeOwnerUid, status: 'ready' }),
     derivativeOrigin.set({ ownerUid: derivativeOwnerUid, mediaGeneration: '2' }),
+    derivativeAsset.set({ ownerId: derivativeOwnerUid, status: 'ready' }),
     sourceOrigin.set({ ownerUid: sourceOwnerUid, mediaGeneration: '1' }),
+    sourceAsset.set({ ownerId: sourceOwnerUid, status: 'ready' }),
   ]);
   await lineageEvent.set({
     eventType: 'remix_created',
@@ -62,8 +68,11 @@ after(async () => {
   await Promise.all([
     lineageEvent.delete(),
     derivativeOrigin.delete(),
+    derivativeAsset.delete(),
     sourceOrigin.delete(),
+    sourceAsset.delete(),
     selfSourceOrigin.delete(),
+    selfSourceAsset.delete(),
     derivativePost.delete(),
     sourcePost.delete(),
     selfSourcePost.delete(),
