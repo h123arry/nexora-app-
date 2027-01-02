@@ -67,20 +67,20 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
     const originRef = db.collection('mediaOrigins').doc(mediaAssetId);
     const originSnap = await originRef.get();
     if (!originSnap.exists || originSnap.get('ownerUid') !== derivativeOwnerUid) {
-      return { postId, hasLineage: false, sources: [] };
+      return { hasLineage: false, sources: [] };
     }
 
     const eventSnap = await originRef.collection('events').doc(`derivative_${mediaAssetId}`).get();
     if (!eventSnap.exists || eventSnap.get('eventType') !== 'remix_created') {
-      return { postId, hasLineage: false, sources: [] };
+      return { hasLineage: false, sources: [] };
     }
 
     const entries = eventSnap.get('parentAttribution');
-    if (!Array.isArray(entries)) return { postId, hasLineage: false, sources: [] };
+    if (!Array.isArray(entries)) return { hasLineage: false, sources: [] };
     const permittedEntries = entries
       .filter((entry: any) => ATTRIBUTION_PERMISSIONS.has(String(entry?.permissionSnapshot || ''))
       .slice(0, MAX_PUBLIC_SOURCES);
-    if (permittedEntries.length === 0) return { postId, hasLineage: false, sources: [] };
+    if (permittedEntries.length === 0) return { hasLineage: false, sources: [] };
 
     const sources = await Promise.all(permittedEntries.map(async (entry: any, index: number) => {
       const sourceAssetId = typeof entry?.sourceAssetId === 'string' ? entry.sourceAssetId : '';
