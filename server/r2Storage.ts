@@ -123,21 +123,30 @@ export function createR2PresignedUrl(
   contentType?: string,
   now = new Date(),
   createOnly = false,
+  queryParams: Record<string, string> = {},
 ): string {
-  if (!objectKey || objectKey.startsWith('/') || objectKey.split('/').some(part => !part || part === '.' || part === '..' || part.includes('\\'))) {
+  const bucketListing = objectKey === '' && method === 'GET' && queryParams['list-type'] === '2' && !!queryParams.prefix;
+  if (!bucketListing && (!objectKey || objectKey.startsWith('/') || objectKey.split('/').some(part => !part || part === '.' || part === '..' || part.includes('\\')))) {
     throw new Error('Invalid R2 object key.');
   }
   if (!Number.isInteger(expiresSeconds) || expiresSeconds < 1 || expiresSeconds > 604800) {
     throw new Error('R2 URL expiry must be between 1 second and 7 days.');
   }
   const host = new URL(config.endpoint).host;
-  const canonicalUri = `/${encodePath(config.bucket)}/${encodePath(objectKey)}`;
+  const canonicalUri = bucketListing ? `/${encodePath(config.bucket)}` : `/${encodePath(config.bucket)}/${encodePath(objectKey)}`;
   const dateStamp = now.toISOString().slice(0, 10).replace(/-/g, '');
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
   const scope = `${dateStamp}/auto/s3/aws4_request`;
   if (createOnly && method !== 'PUT') throw new Error('Create-only conditions are supported only for R2 uploads.');
   const signedHeaders = contentType && method === 'PUT'
     ? (createOnly ? 'content-type;host;if-none-match' : 'content-type;host') : 'host';
+  const params = new URLSearchParams(queryParams);
+  params.set('X-Amz-Algorithm', 'AWS4-HMAC-SHA256');
+  params.set('X-Amz-Credential', `${config.accessKeyId}/${scope}`);
+  params.set('X-Amz-Date', amzDate);
+  params.set('X-Amz-Expires', String(expiresSeconds));
+  params.set('X-Amz-SignedHeaders', signedHeaders);
+  /*
   const params = new URLSearchParams({
     'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
     'X-Amz-Credential': `${config.accessKeyId}/${scope}`,
@@ -145,6 +154,7 @@ export function createR2PresignedUrl(
     'X-Amz-Expires': String(expiresSeconds),
     'X-Amz-SignedHeaders': signedHeaders,
   });
+  */
   const headers = contentType && method === 'PUT'
     ? `content-type:${contentType.trim().toLowerCase()}\nhost:${host}\n${createOnly ? 'if-none-match:*\n' : ''}`
     : `host:${host}\n`;
@@ -158,6 +168,105 @@ export function createR2PresignedUrl(
   const signature = hmac(signingKey, stringToSign, 'hex') as string;
   params.set('X-Amz-Signature', signature);
   return `${config.endpoint}${canonicalUri}?${canonicalQuery(params)}`;
+}
+
+
+export type R2ObjectListPage = {
+  keys: string[];
+  isTruncated: boolean;
+  nextContinuationToken: string | null;
+};
+
+type R2Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
+
+function decodeXml(value: string): string {
+  return value.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+}
+
+function assertSafeR2Prefix(prefix: string): void {
+  if (!prefix || prefix.length > 512 || prefix.startsWith('/') || !prefix.endsWith('/')
+    || prefix.split('/').some(part => part === '.' || part === '..' || part.includes('\\'))) {
+    throw new Error('Invalid R2 object prefix.');
+  }
+}
+
+/** List one bounded page of objects under a server-constructed owner prefix. */
+export async function listR2ObjectKeys(
+  config: R2Config,
+  prefix: string,
+  continuationToken: string | null = null,
+  fetcher: R2Fetch = fetch,
+  now = new Date(),
+): Promise<R2ObjectListPage> {
+  assertSafeR2Prefix(prefix);
+  const query: Record<string, string> = {
+    'list-type': '2',
+    prefix,
+    'max-keys': '1000',
+    'encoding-type': 'url',
+  };
+  if (continuationToken) query['continuation-token'] = continuationToken;
+  const url = createR2PresignedUrl(config, 'GET', '', 900, undefined, now, false, query);
+  const response = await fetcher(url);
+  if (!response.ok) throw new Error(`R2 object listing failed with HTTP ${response.status}.`);
+  const xml = await response.text();
+  const keys = [...xml.matchAll(/<Key>([\\s\\S]*?)<\\/Key>/g)].map(match => {
+    const encoded = decodeXml(match[1]);
+    try { return decodeURIComponent(encoded); } catch { return encoded; }
+  });
+  const isTruncated = /<IsTruncated>\\s*true\\s*<\\/IsTruncated>/i.test(xml);
+  const rawToken = /<NextContinuationToken>([\\s\\S]*?)<\\/NextContinuationToken>/.exec(xml)?.[1];
+  const nextContinuationToken = rawToken ? decodeXml(rawToken) : null;
+  if (isTruncated && (!nextContinuationToken || nextContinuationToken === continuationToken)) {
+    throw new Error('R2 object listing returned an invalid continuation token.');
+  }
+  if (keys.some(key => !key.startsWith(prefix))) throw new Error('R2 returned an object outside the requested owner prefix.');
+  return { keys, isTruncated, nextContinuationToken };
+}
+
+/** Delete every object under an owner-scoped prefix, including stale renditions and orphaned objects. */
+export async function deleteR2Prefix(
+  config: R2Config,
+  prefix: string,
+  fetcher: R2Fetch = fetch,
+  onBatch?: (deletedCount: number) => Promise<void>,
+): Promise<number> {
+  assertSafeR2Prefix(prefix);
+  let continuationToken: string | null = null;
+  let deleted = 0;
+  do {
+    const page = await listR2ObjectKeys(config, prefix, continuationToken, fetcher);
+    for (let offset = 0; offset < page.keys.length; offset += 25) {
+      const batch = page.keys.slice(offset, offset + 25);
+      await Promise.all(batch.map(async key => {
+        const response = await fetcher(createR2PresignedUrl(config, 'DELETE', key), { method: 'DELETE' });
+        if (!response.ok && response.status !== 404) {
+          throw new Error(`R2 object deletion failed with HTTP ${response.status}.`);
+        }
+      }));
+      deleted += batch.length;
+      await onBatch?.(deleted);
+    }
+    continuationToken = page.nextContinuationToken;
+  } while (continuationToken);
+  return deleted;
+}
+
+/** Delete the original and every processed rendition for one media asset. */
+export async function deleteR2MediaAssetObjects(
+  config: R2Config,
+  ownerId: string,
+  mediaId: string,
+  fetcher: R2Fetch = fetch,
+): Promise<number> {
+  const originalKey = createR2ObjectKey(ownerId, mediaId);
+  const deletedRenditions = await deleteR2Prefix(config, `processed/${ownerId}/${mediaId}/`, fetcher);
+  const response = await fetcher(createR2PresignedUrl(config, 'DELETE', originalKey), { method: 'DELETE' });
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`R2 original media deletion failed with HTTP ${response.status}.`);
+  }
+  return deletedRenditions + (response.status === 404 ? 0 : 1);
 }
 
 
