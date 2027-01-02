@@ -16,7 +16,7 @@ The roadmap below contains **20 deduplicated capabilities**, ordered by delivery
 
 ### P0 — trust, safety, privacy, and data integrity prerequisites
 
-#### 1. Deploy the trusted asynchronous account-deletion cleanup worker
+#### 1. Complete trusted account-deletion cleanup across storage providers
 
 - **Current implementation status:** **Partially implemented / critical lifecycle gap.** The repository now contains a trusted Firebase Functions `onDocumentCreated` lifecycle trigger and Admin SDK worker (`functions/src/accountDeletionWorker.ts`). It uses a lease with retryable `pending`/`failed` processing, bounded batches, progress heartbeats, owner-data cleanup, legacy Firebase Storage prefix cleanup, shared-chat message cleanup, and Auth-user deletion. Policy and lease tests are included in CI. However, the worker does not yet demonstrate deletion of Cloudflare R2 originals, processed renditions, reusable sound records/objects, or private-chat R2 attachments (`privateChatMediaAssets`). The source also does not prove a production Functions deployment or two-account staging acceptance. Account deletion is therefore not complete.
 - **Why users need it:** Users need a credible way to leave the service and know that their Auth identity, private profile, public projection, owned posts/media, derived renditions, follows, messages and message assets, notifications, device tokens, analytics, search/recommendation records, AI memory, drafts, scheduled jobs, and other UID-owned data are deleted or anonymized according to a disclosed retention policy. Without it, requests can remain pending indefinitely and orphaned or copied data accumulates.
