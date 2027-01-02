@@ -141,7 +141,7 @@ test('single-media deletion removes processed renditions before the original obj
   const deletedCount = await deleteR2MediaAssetObjects(config, 'user_123', 'asset-456', fetcher);
   assert.equal(deletedCount, 2);
   assert.deepEqual(calls.map(call => call.method), ['GET', 'DELETE', 'DELETE']);
-  assert.match(calls[1].path, /^processed\\/user_123\\/asset-456\\//);
+  assert.match(calls[1].path, /^processed\/user_123\/asset-456\//);
   assert.equal(calls[2].path, 'users/user_123/media/asset-456');
 });
 
