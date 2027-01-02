@@ -175,14 +175,17 @@ test('R2 account cleanup deletes owner, processed and private-chat prefixes with
           assert.equal(operator, name === 'privateChatMediaAssets' ? '==' : 'array-contains');
           assert.equal(field, name === 'privateChatMediaAssets' ? 'ownerId' : 'participants');
           assert.equal(ownerId, 'user_123');
-          return {
+          const query = {
+            limit() { return query; },
+            startAfter() { return query; },
             async get() {
               if (name === 'privateChatMediaAssets') {
-                return { docs: [{ get: (key: string) => key === 'chatId' ? 'chat_from_asset' : undefined }] };
+                return { docs: [{ get: (key: string) => key === 'chatId' ? 'chat_from_asset' : undefined }], empty: false, size: 1 };
               }
-              return { docs: [{ id: 'chat_from_membership' }, { id: 'chat_from_asset' }] };
+              return { docs: [{ id: 'chat_from_membership' }, { id: 'chat_from_asset' }], empty: false, size: 2 };
             },
           };
+          return query;
         },
       };
     },
