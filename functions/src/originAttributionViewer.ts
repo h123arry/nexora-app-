@@ -1,4 +1,4 @@
-import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { getFirestore, type Firestore, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getFirebaseAdminApp, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import {
@@ -95,7 +95,7 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
         readAccount(sourceOwnerUid),
       ]);
 
-      const sourcePostMap = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+      const sourcePostMap = new Map<string, QueryDocumentSnapshot>();
       for (const doc of [...primaryPosts.docs, ...arrayPosts.docs]) sourcePostMap.set(doc.id, doc);
       if (!isOriginAccountActive(sourceAccount)
         || !sourceOrigin.exists
