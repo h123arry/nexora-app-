@@ -158,7 +158,7 @@ describe('trusted time-limited Circle mutes', () => {
     assert.equal(muteList.length, 1);
     assert.equal(muteList[0].userId, 'mute-test-dave');
     assert.equal(muteList[0].name, 'Mute Test Member');
-    await assert.rejects(listCircleMutes(db, 'bob', 'governance-circle'), /Only active Circle managers/);
+    await assert.rejects(listCircleMutes(db, 'mute-test-dave', 'governance-circle'), /Only active Circle managers/);
     await assert.rejects(
       moderateCircleMember(db, 'carol', 'governance-circle', 'alice', 'mute', 'Moderator cannot mute owner', 60),
       /equal or higher role/,
