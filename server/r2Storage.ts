@@ -146,15 +146,6 @@ export function createR2PresignedUrl(
   params.set('X-Amz-Date', amzDate);
   params.set('X-Amz-Expires', String(expiresSeconds));
   params.set('X-Amz-SignedHeaders', signedHeaders);
-  /*
-  const params = new URLSearchParams({
-    'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
-    'X-Amz-Credential': `${config.accessKeyId}/${scope}`,
-    'X-Amz-Date': amzDate,
-    'X-Amz-Expires': String(expiresSeconds),
-    'X-Amz-SignedHeaders': signedHeaders,
-  });
-  */
   const headers = contentType && method === 'PUT'
     ? `content-type:${contentType.trim().toLowerCase()}\nhost:${host}\n${createOnly ? 'if-none-match:*\n' : ''}`
     : `host:${host}\n`;
