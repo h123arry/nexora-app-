@@ -5,6 +5,9 @@ import { isAllowedR2WorkerObject, resetGitHubActionsOidcJwksCacheForTests, verif
 import {
   createR2ObjectKey,
   createR2PresignedUrl,
+  deleteR2Prefix,
+  deleteR2MediaAssetObjects,
+  listR2ObjectKeys,
   buildR2OriginUploadRecords,
   resolveR2Config,
   validateR2Upload,
@@ -65,6 +68,81 @@ test('R2 presigned PUT binds the content type and has a bounded expiry', () => {
   assert.equal(url.searchParams.get('X-Amz-Expires'), '900');
   assert.match(url.searchParams.get('X-Amz-Signature') || '', /^[a-f0-9]{64}$/);
   assert.throws(() => createR2PresignedUrl(config, 'GET', 'users/user_123/media/asset-456', 604801), /between 1 second and 7 days/);
+});
+
+test('R2 ListObjectsV2 uses a signed bucket request and decodes owner-scoped keys', async () => {
+  const config = resolveR2Config(env as NodeJS.ProcessEnv)!;
+  let requestedUrl = '';
+  const fetcher: typeof fetch = async (input) => {
+    requestedUrl = String(input);
+    return new Response(
+      '<ListBucketResult><Contents><Key>users%2Fuser_123%2Fmedia%2Fasset-456</Key></Contents><IsTruncated>false</IsTruncated></ListBucketResult>',
+      { status: 200, headers: { 'content-type': 'application/xml' } },
+    );
+  };
+  const page = await listR2ObjectKeys(config, 'users/user_123/media/', null, fetcher, new Date('2026-11-19T12:00:00.000Z'));
+  const url = new URL(requestedUrl);
+  assert.equal(url.pathname, '/nexora-media');
+  assert.equal(url.searchParams.get('list-type'), '2');
+  assert.equal(url.searchParams.get('prefix'), 'users/user_123/media/');
+  assert.equal(url.searchParams.get('max-keys'), '1000');
+  assert.match(url.searchParams.get('X-Amz-Signature') || '', /^[a-f0-9]{64}$/);
+  assert.deepEqual(page.keys, ['users/user_123/media/asset-456']);
+  assert.equal(page.isTruncated, false);
+});
+
+test('R2 prefix deletion follows continuation tokens and deletes every listed object', async () => {
+  const config = resolveR2Config(env as NodeJS.ProcessEnv)!;
+  const deleted: string[] = [];
+  const listedTokens: Array<string | null> = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (init?.method === 'DELETE') {
+      deleted.push(decodeURIComponent(url.pathname.split('/').slice(2).join('/')));
+      return new Response(null, { status: deleted.length === 2 ? 404 : 204 });
+    }
+    listedTokens.push(url.searchParams.get('continuation-token'));
+    if (!url.searchParams.has('continuation-token')) {
+      return new Response(
+        '<ListBucketResult><Contents><Key>users%2Fuser_123%2Fmedia%2Fone</Key></Contents><Contents><Key>users%2Fuser_123%2Fmedia%2Ftwo</Key></Contents><IsTruncated>true</IsTruncated><NextContinuationToken>next%2Bpage%3D</NextContinuationToken></ListBucketResult>',
+        { status: 200 },
+      );
+    }
+    return new Response(
+      '<ListBucketResult><Contents><Key>users%2Fuser_123%2Fmedia%2Fthree</Key></Contents><IsTruncated>false</IsTruncated></ListBucketResult>',
+      { status: 200 },
+    );
+  };
+  const deletedCount = await deleteR2Prefix(config, 'users/user_123/media/', fetcher);
+  assert.equal(deletedCount, 3);
+  assert.deepEqual(listedTokens, [null, 'next+page=']);
+  assert.deepEqual(deleted.sort(), [
+    'users/user_123/media/one',
+    'users/user_123/media/three',
+    'users/user_123/media/two',
+  ]);
+  assert.throws(() => deleteR2Prefix(config, 'users/../other/', fetcher), /Invalid R2 object prefix/);
+  assert.throws(() => deleteR2Prefix(config, '/users/user_123/media/', fetcher), /Invalid R2 object prefix/);
+});
+
+test('single-media deletion removes processed renditions before the original object', async () => {
+  const config = resolveR2Config(env as NodeJS.ProcessEnv)!;
+  const calls: Array<{ method: string; path: string }> = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    const method = init?.method || 'GET';
+    calls.push({ method, path: decodeURIComponent(url.pathname.split('/').slice(2).join('/')) });
+    if (method === 'DELETE') return new Response(null, { status: 204 });
+    return new Response(
+      '<ListBucketResult><Contents><Key>processed%2Fuser_123%2Fasset-456%2F1795090000000%2Fimage-480.webp</Key></Contents><IsTruncated>false</IsTruncated></ListBucketResult>',
+      { status: 200 },
+    );
+  };
+  const deletedCount = await deleteR2MediaAssetObjects(config, 'user_123', 'asset-456', fetcher);
+  assert.equal(deletedCount, 2);
+  assert.deepEqual(calls.map(call => call.method), ['GET', 'DELETE', 'DELETE']);
+  assert.match(calls[1].path, /^processed\\/user_123\\/asset-456\\//);
+  assert.equal(calls[2].path, 'users/user_123/media/asset-456');
 });
 
 test('R2 completion produces the same verified Origin record shape as Firebase ingestion', () => {
