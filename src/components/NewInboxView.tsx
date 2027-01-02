@@ -1,3 +1,4 @@
+import { createSecureId } from '../utils/secureId';
 import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -521,7 +522,7 @@ export default function NewInboxView({
 
     const messageId = activeChat?.requestStatus === 'pending' && activeChat.requesterId === currentUser.id
       ? (activeChat.requestMessageId || 'request-intro')
-      : `msg-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
+      : createSecureId('msg');
     const nowIso = new Date().toISOString();
 
     const newMsg: ExtendedMessage = {
@@ -636,7 +637,7 @@ export default function NewInboxView({
         const normalizedFile = file.type !== contentType
           ? new File([file], file.name, { type: contentType, lastModified: file.lastModified })
           : file;
-        const uploadId = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const uploadId = createSecureId('upload');
         const previewUrl = detectedType === 'image' || detectedType === 'video' ? URL.createObjectURL(normalizedFile) : '';
         const controller = new AbortController();
         uploadControllersRef.current.set(uploadId, controller);
