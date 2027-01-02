@@ -2604,9 +2604,19 @@ r2MediaRouter.delete('/:mediaId', async (req, res) => {
     const asset = await assetRef.get();
     if (!asset.exists || asset.get('storageProvider') !== 'r2') return res.status(409).json({ code: 'not_r2_asset' });
     if (asset.get('ownerId') !== uid) return res.status(404).end();
-    const deleteUrl = createR2PresignedUrl(r2Config, 'DELETE', String(asset.get('storagePath')), 900);
-    const deleted = await fetch(deleteUrl, { method: 'DELETE' });
-    if (!deleted.ok && deleted.status !== 404) return res.status(503).json({ error: 'The media object could not be deleted from R2.' });
+    const expectedStoragePath = createR2ObjectKey(uid, mediaId);
+    if (asset.get('storagePath') !== expectedStoragePath) {
+      return res.status(409).json({ code: 'invalid_media_storage_path' });
+    }
+    await deleteR2MediaAssetObjects(r2Config, uid, mediaId);
+    await assetRef.update({
+      status: 'deleted',
+      storagePath: FieldValue.delete(),
+      renditions: FieldValue.delete(),
+      imageVariants: FieldValue.delete(),
+      deletedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
     return res.status(204).end();
   } catch {
     return res.status(503).json({ error: 'The media object could not be deleted from R2.' });
