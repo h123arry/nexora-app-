@@ -197,7 +197,7 @@ Origin is not complete until each shipped stage has real UI integration, trusted
 
 - The feed exposes a **View NEXORA Origin** action only for posts with a media asset and an explicitly public audience, and the UI is gated by VITE_NEXORA_ORIGIN_VIEWER_ENABLED (default off).
 - The authenticated callable rechecks the derivative post, active account ownership, immutable remix event, an explicit allow-with-attribution or owner-remix permission snapshot, each source asset owner, and unique source-post binding at read time.
-- A source is linked only while its account and post remain available/public, its account is not private, and viewer/source, viewer/derivative, and derivative/source block relationships remain clear. Missing, deleted, ambiguous or private sources are shown as unavailable without leaking creator IDs or source asset IDs.
+- A source is linked only while its account and post remain available/public, its account is not private, and viewer/source, viewer/derivative, and derivative/source block relationships remain clear. Missing, deleted, ambiguous or private sources are shown as unavailable. The payload includes only a profile-navigation reference for a currently public source; it does not return source post IDs or media asset IDs.
 - The public projection returns only public source-post identity fields. It never returns source media URLs, private account details, raw credential data, or C2PA trust status.
 - The viewer shows direct recorded parents only; it does not claim the lineage proves authorship, rights ownership, or factual truth.
 - Keep the feature flag unset/false until the callable is deployed with matching Firestore policy and account-deletion cleanup for origin records is verified.
