@@ -1,7 +1,7 @@
 # Build the existing React + Express application as one Cloud Run service.
 # Browser requests stay same-origin; native Capacitor builds receive the service URL
 # separately through VITE_API_BASE_URL at native build time.
-FROM node:22-bookworm-slim AS build
+FROM node:24.12.0-bookworm-slim AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -40,7 +40,7 @@ ENV VITE_NEXORA_ENV=${VITE_NEXORA_ENV} \
 RUN npm run build
 RUN npm prune --omit=dev --no-audit --no-fund
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:24.12.0-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080
 COPY --from=build --chown=node:node /app/package.json ./package.json
