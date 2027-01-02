@@ -13,7 +13,6 @@ import {
 const db = getFirestore(getFirebaseAdminApp(), resolveFirestoreDatabaseId());
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_PUBLIC_SOURCES = 10;
-const ATTRIBUTION_PERMISSIONS = new Set(['allow_with_attribution', 'owner_remix']);
 
 /** Returns only currently public, viewer-accessible source-post identities for a public derivative. */
 export async function getPublicOriginAttributionForViewer(db: Firestore, viewerUid: string, postId: unknown) {
