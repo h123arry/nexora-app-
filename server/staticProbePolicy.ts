@@ -5,5 +5,9 @@ const PHP_SCRIPT_PATH = /\.php(?:\/|$)/i;
 export function isBlockedProbePath(pathname: string): boolean {
   if (typeof pathname !== 'string' || !pathname.startsWith('/')) return false;
   const normalized = pathname.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
-  return PHP_SCRIPT_PATH.test(normalized) || BLOCKED_PATH_SEGMENTS.test(normalized);
+  let decoded = normalized;
+  try { decoded = decodeURIComponent(normalized); } catch { /* Keep the raw path when percent-encoding is malformed. */ }
+  return [normalized, decoded].some(candidate =>
+    PHP_SCRIPT_PATH.test(candidate) || BLOCKED_PATH_SEGMENTS.test(candidate)
+  );
 }
