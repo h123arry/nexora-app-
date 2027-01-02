@@ -58,17 +58,17 @@ NEXORA Studio is an in-app editing workspace inside the existing Create experien
 - [x] Cross-dissolve transition composited across adjacent clips in preview and export, with equal-power outgoing/incoming source-audio blending.
 
 ### Phase 4 · Audio and captions
-- Clip-aligned waveform scrubbing and multi-region voiceover editing.
+- [x] Decoded soundtrack waveform with timeline scrubbing (merged in `f67bf1c8`). Multi-region voiceover editing remains future work.
 - [x] Live mix preview with timeline-synchronized soundtrack and voiceover playback; device-level audio/video sync acceptance remains required.
 - [x] Rights-cleared NEXORA soundtrack library with creator-owned original sound imports, creator rights confirmation, cross-creator reuse, preview, immutable attribution and authenticated playback (merged in `56942da76c`; live in production). No unlicensed commercial tracks.
 - [x] Caption/subtitle tracks with timed segments, editable text and accessible defaults.
-- Audio/video sync checks and export loudness safeguards.
+- [x] Conservative Studio export peak protection against clipped audio peaks (merged in `93a6a119`). Device-level audio/video sync acceptance remains required.
 
 ### Phase 5 · Visual toolkit
 - Text styles, title templates and reusable branded layouts.
 - Stickers, shapes, overlays and creator-owned asset imports.
 - Color controls and non-destructive filters.
-- Cover-frame selection and custom thumbnails.
+- [x] Custom video cover-frame selection and publishing through the authenticated R2 media lifecycle (merged in `93b5bf7a`).
 - NEXORA brand-safe templates that use the existing logo assets, never a replacement logo.
 
 ### Phase 6 · Export and publishing
