@@ -24,7 +24,7 @@ When the deleted account owns a Circle, the current policy is **recursive deleti
 - Circle-owned records are not kept after owner deletion; nested collections must not be orphaned.
 - The existing worker removes `mediaAssets` and `privateChatMediaAssets` metadata plus Firebase Storage user-owned prefixes.
 - Before Firestore metadata is deleted, the worker obtains a Google service identity token and calls the leased internal R2 cleanup endpoint. The endpoint removes `users/{uid}/media/`, `processed/{uid}/`, and the account's private-chat media prefixes, including orphaned objects under those owner-scoped prefixes.
-- R2 cleanup is fail-closed: a missing R2 configuration, invalid service identity, stale lease, or failed object deletion prevents the account-deletion worker from continuing. No new Google Cloud API or billing enablement is required.
+- R2 cleanup is fail-closed: a missing R2 configuration, invalid service identity, stale lease, or failed object deletion prevents the account-deletion worker from continuing. Production defaults to `https://nexoraapp.com.ng`; non-production Firebase projects must explicitly configure `NEXORA_INTERNAL_API_URL` and, if needed, `NEXORA_INTERNAL_API_AUDIENCE` to their matching HTTPS server. No new Google Cloud API or billing enablement is required.
 
 ## Operational safeguards
 
