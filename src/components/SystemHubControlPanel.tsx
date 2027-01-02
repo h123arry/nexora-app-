@@ -719,7 +719,7 @@ export default function SystemHubControlPanel({
                     onClick={() => {
                       setLazyLoadImages(!lazyLoadImages);
                       playHapticHum(180, 0.08);
-                      speakAnnouncement(lazyLoadImages ? "Dynamic asset caching activated." : "Dynamic asset caching disabled.");
+                      speakAnnouncement(lazyLoadImages ? "Image lazy-loading disabled." : "Image lazy-loading enabled.");
                     }}
                     className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                       lazyLoadImages
@@ -747,11 +747,11 @@ export default function SystemHubControlPanel({
                     </div>
                     
                     <p className="text-[10px] text-zinc-500 font-sans mt-1">
-                      IndexedDB stores are not enumerated by this panel yet; local cache size and clearing remain unavailable.
+                      IndexedDB stores are not enumerated by this panel yet.
                     </p>
 
                     <p className="rounded-xl border border-dashed border-white/10 p-3 text-[10px] leading-relaxed text-zinc-400">
-                      Cache inspection and clearing are not connected to the browser's actual IndexedDB stores yet. No cache size or successful flush is reported here.
+                      Cache inspection and clearing are not connected. No cache size or successful flush is reported here.
                     </p>
                   </div>
 
