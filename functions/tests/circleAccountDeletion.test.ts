@@ -90,6 +90,9 @@ describe('Circle account deletion cleanup', () => {
     await db.collection('communityInvites').doc('invite-created-by-other').set({
       communityId: circle.id, createdBy: otherUid, useCount: 0,
     });
+    await db.collection('communityInvites').doc('invite-revoked-by-deleted').set({
+      communityId: circle.id, createdBy: otherUid, revokedBy: deletedUid, revokedAt: new Date(),
+    });
 
     await cleanupCircleAccountData(db, deletedUid);
 
@@ -148,6 +151,10 @@ describe('Circle account deletion cleanup', () => {
     assert.deepEqual((await secondCircle.get()).get('admins'), []);
     assert.equal((await db.collection('communityInvites').doc('invite-created-by-deleted').get()).exists, false);
     assert.equal((await db.collection('communityInvites').doc('invite-created-by-other').get()).exists, true);
+    const revokedInvite = await db.collection('communityInvites').doc('invite-revoked-by-deleted').get();
+    assert.equal(revokedInvite.exists, true);
+    assert.equal(revokedInvite.get('revokedBy'), undefined);
+    assert.equal(revokedInvite.get('accountDeleted'), true);
   });
 
   it('recursively removes an owned Circle, its nested records, and invitations', async () => {
