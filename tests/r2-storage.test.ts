@@ -154,7 +154,7 @@ test('R2 account cleanup deletes owner, processed and private-chat prefixes with
     collection(name: string) {
       return {
         where(field: string, operator: string, ownerId: string) {
-          assert.equal(operator, '==');
+          assert.equal(operator, name === 'privateChatMediaAssets' ? '==' : 'array-contains');
           assert.equal(field, name === 'privateChatMediaAssets' ? 'ownerId' : 'participants');
           assert.equal(ownerId, 'user_123');
           return {
