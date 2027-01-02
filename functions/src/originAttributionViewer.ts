@@ -13,7 +13,7 @@ import {
 const db = getFirestore(getFirebaseAdminApp(), resolveFirestoreDatabaseId());
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_PUBLIC_SOURCES = 10;
-const ATTRIBUTION_PERMISSION = 'allow_with_attribution';
+const ATTRIBUTION_PERMISSIONS = new Set(['allow_with_attribution', 'owner_remix']);
 
 /** Returns only currently public, viewer-accessible source-post identities for a public derivative. */
 export async function getPublicOriginAttributionForViewer(db: Firestore, viewerUid: string, postId: unknown) {
@@ -78,7 +78,7 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
     const entries = eventSnap.get('parentAttribution');
     if (!Array.isArray(entries)) return { postId, hasLineage: false, sources: [] };
     const permittedEntries = entries
-      .filter((entry: any) => entry?.permissionSnapshot === ATTRIBUTION_PERMISSION)
+      .filter((entry: any) => ATTRIBUTION_PERMISSIONS.has(String(entry?.permissionSnapshot || ''))
       .slice(0, MAX_PUBLIC_SOURCES);
     if (permittedEntries.length === 0) return { postId, hasLineage: false, sources: [] };
 
