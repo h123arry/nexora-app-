@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { isAllowedR2WorkerObject, resetGitHubActionsOidcJwksCacheForTests, verifyGitHubActionsOidcToken } from '../server/githubActionsOidc';
+import { collectR2PrivateChatIds, deleteR2AccountMedia } from '../server/r2AccountDeletion';
 import {
   createR2ObjectKey,
   createR2PresignedUrl,
@@ -143,6 +144,62 @@ test('single-media deletion removes processed renditions before the original obj
   assert.deepEqual(calls.map(call => call.method), ['GET', 'DELETE', 'DELETE']);
   assert.match(calls[1].path, /^processed\/user_123\/asset-456\//);
   assert.equal(calls[2].path, 'users/user_123/media/asset-456');
+});
+
+test('R2 account cleanup deletes owner, processed and private-chat prefixes without touching other users', async () => {
+  const config = resolveR2Config(env as NodeJS.ProcessEnv)!;
+  const listedPrefixes: string[] = [];
+  const deletedKeys: string[] = [];
+  const mockDb = {
+    collection(name: string) {
+      return {
+        where(field: string, operator: string, ownerId: string) {
+          assert.equal(operator, '==');
+          assert.equal(field, name === 'privateChatMediaAssets' ? 'ownerId' : 'participants');
+          assert.equal(ownerId, 'user_123');
+          return {
+            async get() {
+              if (name === 'privateChatMediaAssets') {
+                return { docs: [{ get: (key: string) => key === 'chatId' ? 'chat_from_asset' : undefined }] };
+              }
+              return { docs: [{ id: 'chat_from_membership' }, { id: 'chat_from_asset' }] };
+            },
+          };
+        },
+      };
+    },
+  } as unknown as import('firebase-admin/firestore').Firestore;
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (init?.method === 'DELETE') {
+      deletedKeys.push(decodeURIComponent(url.pathname.split('/').slice(2).join('/')));
+      return new Response(null, { status: 204 });
+    }
+    const prefix = url.searchParams.get('prefix') || '';
+    listedPrefixes.push(prefix);
+    const key = prefix === 'chats/chat_from_asset/media/user_123/'
+      ? 'chats/chat_from_asset/media/user_123/asset-private'
+      : '';
+    return new Response(
+      key
+        ? `<ListBucketResult><Contents><Key>${encodeURIComponent(key).replace(/%2F/g, '%2F')}</Key></Contents><IsTruncated>false</IsTruncated></ListBucketResult>`
+        : '<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>',
+      { status: 200 },
+    );
+  };
+  const chatIds = await collectR2PrivateChatIds(mockDb, 'user_123');
+  assert.deepEqual(chatIds, ['chat_from_asset', 'chat_from_membership']);
+  const heartbeats: number[] = [];
+  const deleted = await deleteR2AccountMedia(mockDb, config, 'user_123', fetcher, async count => { heartbeats.push(count); });
+  assert.equal(deleted, 1);
+  assert.deepEqual(listedPrefixes, [
+    'users/user_123/media/',
+    'processed/user_123/',
+    'chats/chat_from_asset/media/user_123/',
+    'chats/chat_from_membership/media/user_123/',
+  ]);
+  assert.deepEqual(deletedKeys, ['chats/chat_from_asset/media/user_123/asset-private']);
+  assert.ok(heartbeats.includes(1));
 });
 
 test('R2 completion produces the same verified Origin record shape as Firebase ingestion', () => {
