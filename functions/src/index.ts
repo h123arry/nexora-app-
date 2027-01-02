@@ -613,11 +613,10 @@ export const setCommunityMemberRole = onCall({ maxInstances: 10 }, async (reques
       request.data?.targetUid,
       request.data?.role,
       request.data?.reason,
-      request.data?.durationMinutes,
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    if (message.includes('valid member') || message.includes('valid Circle') || message.includes('mute duration')) {
+    if (message.includes('valid member') || message.includes('valid Circle')) {
       throw new HttpsError('invalid-argument', message);
     }
     if (message.includes('Only the active Circle owner')) {
@@ -680,10 +679,11 @@ export const moderateCommunityMember = onCall({ maxInstances: 10 }, async reques
       request.data?.targetUid,
       request.data?.action,
       request.data?.reason,
+      request.data?.durationMinutes,
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    if (message.includes('valid member') || message.includes('valid Circle')) {
+    if (message.includes('valid member') || message.includes('valid Circle') || message.includes('mute duration')) {
       throw new HttpsError('invalid-argument', message);
     }
     if (message.includes('Only active Circle managers') || message.includes('equal or higher role')) {
