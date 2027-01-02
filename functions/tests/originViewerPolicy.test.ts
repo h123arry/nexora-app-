@@ -28,6 +28,7 @@ test('public viewer projection rejects private, non-public, deleted, hidden, arc
     { sourcePost: { audience: 'public', userId: 'source', deleted: true } },
     { sourcePost: { audience: 'public', userId: 'source', hidden: true } },
     { sourcePost: { audience: 'public', userId: 'source', isArchived: true } },
+    { sourcePost: { audience: 'public', userId: 'source', status: 'draft' } },
     { sourcePost: { audience: 'public', userId: 'someone-else' } },
     { derivativeSettings: { privacy: { isPrivateAccount: true } } },
   ]) {
@@ -63,5 +64,7 @@ test('deleted, disabled, suspended and missing accounts cannot be exposed', () =
   assert.equal(isOriginAccountActive({ isDeleted: true }), false);
   assert.equal(isOriginAccountActive({ accountStatus: 'deleted' }), false);
   assert.equal(isOriginAccountActive({ status: 'suspended' }), false);
+  assert.equal(isOriginAccountActive({ isSuspended: true }), false);
+  assert.equal(isOriginAccountActive({ accountStatus: 'pending' }), false);
   assert.equal(isOriginAccountActive(null), false);
 });
