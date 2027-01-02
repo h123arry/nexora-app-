@@ -185,6 +185,36 @@ async function cleanCirclePolls(
   return changed;
 }
 
+function isCircleSubcollectionRecord(ref: FirebaseFirestore.DocumentReference, collection: string): boolean {
+  const segments = ref.path.split('/');
+  return segments.length === 4 && segments[0] === 'communities' && segments[2] === collection;
+}
+
+async function deleteCircleCollectionGroup(
+  db: Firestore,
+  collection: 'members' | 'mutes' | 'bans',
+  field: string,
+  userId: string,
+  onBatch?: () => Promise<void>,
+): Promise<number> {
+  const baseQuery = db.collectionGroup(collection).where(field, '==', userId);
+  let cursor: QueryDocumentSnapshot | undefined;
+  let deleted = 0;
+  while (true) {
+    let query = baseQuery.limit(PAGE_SIZE);
+    if (cursor) query = query.startAfter(cursor);
+    const rows = await query.get();
+    if (rows.empty) return deleted;
+    for (const row of rows.docs) {
+      if (!isCircleSubcollectionRecord(row.ref, collection)) continue;
+      deleted += await recursiveDeleteWithHeartbeat(db, row.ref, onBatch);
+    }
+    cursor = rows.docs[rows.docs.length - 1];
+    await onBatch?.();
+    if (rows.size < PAGE_SIZE) return deleted;
+  }
+}
+
 async function cleanupCircleInvites(
   db: Firestore,
   userId: string,
@@ -216,6 +246,10 @@ export async function cleanupCircleAccountData(
   }
 
   let changed = 0;
+  // Collection-group scans cover every Circle and remain bounded even as the network grows.
+  changed += await deleteCircleCollectionGroup(db, 'members', 'userId', userId, onBatch);
+  changed += await deleteCircleCollectionGroup(db, 'mutes', 'userId', userId, onBatch);
+  changed += await deleteCircleCollectionGroup(db, 'bans', 'userId', userId, onBatch);
   const ownerCommunityIds: string[] = [];
   let cursor: QueryDocumentSnapshot | undefined;
 
