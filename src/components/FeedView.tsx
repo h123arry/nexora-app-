@@ -1,3 +1,4 @@
+import { createSecureId } from '../utils/secureId';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
@@ -1605,9 +1606,7 @@ export default function FeedView({
     if (!content || submittingReplies[commentId]) return;
     setSubmittingReplies(previous => ({ ...previous, [commentId]: true }));
     try {
-      const replyId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `reply-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const replyId = createSecureId('reply');
       const saved = await onAddReply(postId, commentId, content, replyId);
       if (saved) {
         setReplyErrors(previous => { const next = { ...previous }; delete next[commentId]; return next; });
