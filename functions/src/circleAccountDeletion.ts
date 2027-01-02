@@ -67,10 +67,12 @@ async function cleanCircleEvents(
           transaction.get(event.ref),
           transaction.get(rsvpRef),
         ]);
-        if (!rsvp.exists || !currentEvent.exists) return false;
+        if (!rsvp.exists) return false;
         transaction.delete(rsvpRef);
-        const count = Math.max(0, Number(currentEvent.get('attendeeCount')) || 0);
-        transaction.update(event.ref, { attendeeCount: Math.max(0, count - 1) });
+        if (currentEvent.exists) {
+          const count = Math.max(0, Number(currentEvent.get('attendeeCount')) || 0);
+          transaction.update(event.ref, { attendeeCount: Math.max(0, count - 1) });
+        }
         return true;
       });
       if (removedRsvp) changed += 1;
@@ -109,11 +111,11 @@ async function cleanCirclePolls(
           transaction.get(poll.ref),
           transaction.get(voteRef),
         ]);
-        if (!vote.exists || !currentPoll.exists) return false;
+        if (!vote.exists) return false;
         const optionId = String(vote.get('optionId') || '');
         const options = currentPoll.get('options');
         transaction.delete(voteRef);
-        if (Array.isArray(options)) {
+        if (currentPoll.exists && Array.isArray(options)) {
           transaction.update(poll.ref, {
             options: options.map((option: Record<string, unknown>) => option.id === optionId
               ? { ...option, votes: Math.max(0, (Number(option.votes) || 0) - 1) }
