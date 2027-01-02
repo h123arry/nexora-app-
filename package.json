@@ -61,7 +61,8 @@
     "@capacitor/core": "^8.6.0",
     "@capacitor/android": "^8.6.0",
     "@capacitor/ios": "^8.6.0",
-    "express-rate-limit": "^7.5.0"
+    "express-rate-limit": "^7.5.0",
+    "google-auth-library": "^10.9.0"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
