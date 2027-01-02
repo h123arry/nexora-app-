@@ -29,8 +29,9 @@ Managers can apply a 1-hour, 24-hour, or 7-day mute to a lower-ranked active mem
 
 ## Limits and release checks
 
-- Ban-list retrieval is capped at 100 most recent records.
-- Mute/time-limited restrictions and report-driven moderation are not yet implemented.
+- Ban-list and active-mute retrieval are capped at 100 most recent records.
+- Mute/time-limited restrictions and report-driven moderation are implemented in source; they are not live until the matching Functions and Firestore Rules are deployed together.
+- Complete account-deletion cleanup for nested Circle membership and moderation records (#801) before enabling these controls in production.
 - Circle media upload/download is not yet implemented.
 - Complete multi-account staging acceptance is still required: owner, admin, moderator, ordinary member, banned account, unban/rejoin, invitation redemption, and attempted client-side privilege forgery.
 - Deploy the matching Functions and Firestore Rules before treating these controls as available in production.
