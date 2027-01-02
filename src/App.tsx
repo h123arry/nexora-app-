@@ -1,3 +1,4 @@
+import { createSecureId } from './utils/secureId';
 import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { getDevicePerformanceProfile } from './utils/devicePerformance';
 import { motion, AnimatePresence } from 'motion/react';
@@ -1091,7 +1092,6 @@ export default function App() {
   const [creationInitialMode, setCreationInitialMode] = useState<'text' | 'photo' | 'video' | 'reel' | 'voice' | 'poll' | 'pulse' | 'community' | 'carousel' | null>(null);
   const [creationInitialTab, setCreationInitialTab] = useState<'feed' | 'story' | 'drafts' | undefined>(undefined);
   const [creationInitialCaption, setCreationInitialCaption] = useState('');
-  const [systemSpeed, setSystemSpeed] = useState('1.8ms');
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [isSyncPending, setIsSyncPending] = useState(false);
 
@@ -1516,14 +1516,6 @@ export default function App() {
     localStorage.setItem('nexora_theme', theme);
   }, [theme]);
 
-  // 3. Dynamic Node Latency Jitter simulation
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const ping = (1.5 + Math.random() * 0.8).toFixed(2);
-      setSystemSpeed(`${ping}ms`);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, []);
 
   // 3.5. Web Offline & Pending Sync State handlers
   useEffect(() => {
@@ -2167,9 +2159,7 @@ export default function App() {
       const requestKey = `${postId}:${commentContent}`;
       let commentId = commentRequestIdsRef.current.get(requestKey);
       if (!commentId) {
-        commentId = `comment-${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+        commentId = createSecureId('comment');
         commentRequestIdsRef.current.set(requestKey, commentId);
       }
       let result: Awaited<ReturnType<typeof addPublicPostCommentDb>> | null = null;
@@ -3080,7 +3070,6 @@ export default function App() {
               selectedTag={selectedTag}
               setSelectedTag={setSelectedTag}
               onOpenExplore={() => navigateTo('explore')}
-              systemSpeed={systemSpeed}
               currentUserUsername={currentUser.username}
             />
           </div>
