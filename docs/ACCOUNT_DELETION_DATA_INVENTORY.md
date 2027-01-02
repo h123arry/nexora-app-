@@ -7,7 +7,8 @@ This inventory describes the trusted account-deletion cleanup contract. It is a 
 When a member account is deleted, the trusted worker must:
 
 - Delete the account's `communities/{communityId}/members/{uid}`, `mutes/{uid}`, and `bans/{uid}` records across every Circle.
-- Remove the UID from denormalized `admins`, `moderators`, `bannedUsers`, `mutedUsers`, and `pendingMembers` arrays.
+- Remove the UID from denormalized `admins`, `moderators`, `bannedUsers`, `mutedUsers`, and `pendingMembers` arrays; redact `creatorId` when the Circle has a different owner.
+- Remove deleted-authored post IDs from the Circle's `pinnedPosts` array before recursively deleting those posts.
 - Remove the account's RSVP from each Circle event and decrement the event attendee count transactionally.
 - Remove the account's vote from each Circle poll and decrement the matching option count transactionally.
 - Delete Circle posts, messages, announcements, and reports authored by the deleted account.
