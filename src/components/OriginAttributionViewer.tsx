@@ -6,7 +6,6 @@ import { functions } from '../lib/firebase';
 type OriginSource = {
   index: number;
   available: boolean;
-  postId?: string;
   username?: string;
   displayName?: string;
   avatar?: string;
