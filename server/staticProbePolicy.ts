@@ -1,4 +1,4 @@
-const BLOCKED_PATH_SEGMENTS = /(?:^|\/)(?:\.env(?:\.[^/]*)?|\.git|wp-admin|wp-login\.php|phpmyadmin|pma|cgi-bin|server-status)(?:\/|$)/i;
+const BLOCKED_PATH_SEGMENTS = /(?:^|\/)(?:\.env(?:\.[^/]*)?|\.git(?:ignore|modules)?|\.aws|\.ssh|\.htaccess|\.htpasswd|\.ds_store|wp-admin|wp-login\.php|phpmyadmin|pma|cgi-bin|server-status|server-info|_profiler|_environment|actuator|vendor|debug|phpinfo|php-info)(?:\/|$)/i;
 const PHP_SCRIPT_PATH = /\.php(?:\/|$)/i;
 
 /** True for common web-server and CMS probes that should never reach the SPA fallback. */

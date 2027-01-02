@@ -19,6 +19,16 @@ describe('production static probe path policy', () => {
       '/nested//phpinfo.php',
       '/%2eenv',
       '/%70hpinfo.php',
+      '/phpinfo',
+      '/_profiler/phpinfo',
+      '/_environment',
+      '/.aws/credentials',
+      '/.ssh/id_rsa',
+      '/.htaccess',
+      '/.gitignore',
+      '/actuator/env',
+      '/vendor/phpunit/phpunit',
+      '/debug/default/view',
     ]) {
       assert.equal(isBlockedProbePath(path), true, path);
     }
