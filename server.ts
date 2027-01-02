@@ -23,6 +23,7 @@ import { updateBlockedUserLists } from './src/services/firebase/blockListPolicy'
 import { buildPostSharePreviewHtml } from './server/sharePreview';
 import { resolveServerFirebaseConfig } from './server/runtimeConfig';
 import { isAllowedApiOrigin, parseAllowedApiOrigins } from './server/corsPolicy';
+import { isBlockedProbePath } from './server/staticProbePolicy';
 import { shapeWorldPulseAiContext } from './server/vohPulseContext';
 import { shapeAuthenticatedVohAccountContext } from './server/vohAccountContext';
 import { resolveR2Config, validateR2Upload, createR2ObjectKey, createR2PresignedUrl, r2MediaGatewayUrl, isCurrentPublicProfileMedia, buildR2OriginUploadRecords, selectR2MediaDeliveryPath } from './server/r2Storage';
@@ -107,6 +108,13 @@ app.use((req, res, next) => {
       environment: process.env.NODE_ENV || 'development',
     }));
   });
+  next();
+});
+
+// Reject common CMS, PHP, and exposed-configuration probes before the SPA
+// catch-all can turn nonexistent server paths into a misleading 200 response.
+app.use((req, res, next) => {
+  if (isBlockedProbePath(req.path)) return res.sendStatus(404);
   next();
 });
 
