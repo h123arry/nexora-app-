@@ -5,6 +5,7 @@ import { getStorage } from 'firebase-admin/storage';
 import { getFirebaseAdminApp, resolveFirebaseStorageBucket, resolveFirestoreDatabaseId } from './runtimeConfig.js';
 import { accountStoragePrefixes, deleteUserOwnedDocuments } from './accountDeletionPolicy.js';
 import { canClaimDeletionLease, ownsDeletionLease } from './accountDeletionLeasePolicy.js';
+import { cleanupR2AccountMediaViaRender, resolveR2AccountDeletionEndpoint } from './r2AccountDeletionClient.js';
 
 const PAGE_SIZE = 200;
 const LEASE_MS = 10 * 60 * 1000;
