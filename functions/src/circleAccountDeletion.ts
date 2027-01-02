@@ -32,7 +32,6 @@ async function recursiveDeleteWithHeartbeat(
     await db.recursiveDelete(ref, writer);
     await writer.close();
     await heartbeat;
-    await onBatch?.();
     return deleted;
   } catch (error) {
     await writer.close().catch(() => undefined);
@@ -47,11 +46,16 @@ async function deleteMatchingRecursively(
   onBatch?: () => Promise<void>,
 ): Promise<number> {
   let deleted = 0;
+  let lastHeartbeat = 0;
   while (true) {
     const rows = await query.limit(PAGE_SIZE).get();
     if (rows.empty) return deleted;
     for (const row of rows.docs) {
       deleted += await recursiveDeleteWithHeartbeat(db, row.ref, onBatch);
+      if (onBatch && deleted - lastHeartbeat >= PAGE_SIZE) {
+        await onBatch();
+        lastHeartbeat = deleted;
+      }
     }
     if (rows.size < PAGE_SIZE) return deleted;
   }
