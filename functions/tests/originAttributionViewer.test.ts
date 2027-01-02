@@ -60,6 +60,11 @@ before(async () => {
   ]);
   await lineageEvent.set({
     eventType: 'remix_created',
+    assetId: derivativeAssetId,
+    actorUid: derivativeOwnerUid,
+    disclosureSource: 'platform_observed',
+    schemaVersion: 1,
+    parentAssetIds: [sourceAssetId],
     parentAttribution: [{ sourceAssetId, creatorUid: sourceOwnerUid, permissionSnapshot: 'allow_with_attribution' }],
   });
 });
@@ -156,6 +161,7 @@ it('denies the derivative when it is not public or the viewer is blocked by its 
 
 it('allows owner-remix attribution only when the source belongs to the derivative creator', async () => {
   await lineageEvent.set({
+    parentAssetIds: [selfSourceAssetId],
     parentAttribution: [{ sourceAssetId: selfSourceAssetId, creatorUid: derivativeOwnerUid, permissionSnapshot: 'owner_remix' }],
   }, { merge: true });
   const ownSource = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
@@ -164,14 +170,37 @@ it('allows owner-remix attribution only when the source belongs to the derivativ
   assert.equal(ownSource.sources[0].username, 'remixer');
 
   await lineageEvent.set({
+    parentAssetIds: [selfSourceAssetId],
     parentAttribution: [{ sourceAssetId: selfSourceAssetId, creatorUid: sourceOwnerUid, permissionSnapshot: 'owner_remix' }],
   }, { merge: true });
   const mismatchedOwner = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
   assert.equal(mismatchedOwner.hasLineage, false);
 
   await lineageEvent.set({
+    parentAssetIds: [sourceAssetId],
     parentAttribution: [{ sourceAssetId, creatorUid: sourceOwnerUid, permissionSnapshot: 'allow_with_attribution' }],
   }, { merge: true });
+});
+
+it('rejects mismatched or non-platform lineage event metadata', async t => {
+  await t.test('wrong event actor', async () => {
+    await lineageEvent.set({ actorUid: 'someone-else' }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.hasLineage, false);
+    await lineageEvent.set({ actorUid: derivativeOwnerUid }, { merge: true });
+  });
+  await t.test('wrong parent binding', async () => {
+    await lineageEvent.set({ parentAssetIds: ['different-source'] }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.hasLineage, false);
+    await lineageEvent.set({ parentAssetIds: [sourceAssetId] }, { merge: true });
+  });
+  await t.test('non-platform disclosure', async () => {
+    await lineageEvent.set({ disclosureSource: 'user_claimed' }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.hasLineage, false);
+    await lineageEvent.set({ disclosureSource: 'platform_observed' }, { merge: true });
+  });
 });
 
 it('does not expose attribution when the original permission snapshot did not allow public credit', async () => {
