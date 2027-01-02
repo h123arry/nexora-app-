@@ -122,7 +122,7 @@ export async function processR2AccountDeletion(
   assertOwnerId(input.userId);
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(input.requestId)
     || !/^[A-Za-z0-9-]{16,64}$/.test(input.leaseId)
-    || !/^[^@\\s]+@(?:[A-Za-z0-9-]+\\.)*gserviceaccount\\.com$/i.test(input.callerEmail)) {
+    || !/^[^@\s]+@(?:[A-Za-z0-9-]+\.)*gserviceaccount\.com$/i.test(input.callerEmail)
     throw new Error('Invalid internal R2 account-deletion identity.');
   }
   const requestRef = db.collection('accountLifecycleRequests').doc(input.requestId);
