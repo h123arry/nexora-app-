@@ -2037,7 +2037,7 @@ const r2Config = resolveR2Config();
 const accountDeletionR2CleanupLimiter = rateLimit({ windowMs: 60_000, max: 30, standardHeaders: true, legacyHeaders: false });
 app.post('/api/internal/account-deletion/r2-cleanup', accountDeletionR2CleanupLimiter, async (req, res) => {
   if (!r2Config) return res.status(503).json({ error: 'R2 account cleanup is not configured.' });
-  const authorization = req.headers.authorization?.match(/^Bearer ([^\\s]+)$/);
+  const authorization = req.headers.authorization?.match(/^Bearer ([^\s]+)$/);
   if (!authorization) return res.status(401).json({ error: 'A Google service identity token is required.' });
   const audience = process.env.NEXORA_INTERNAL_API_AUDIENCE?.trim() || 'https://nexoraapp.com.ng';
   let identity: { email: string; subject: string };
