@@ -122,6 +122,7 @@ async function cleanCircleEvents(
       if (removedRsvp) await onBatch?.();
     }
     cursor = events.docs[events.docs.length - 1];
+    await onBatch?.();
     if (events.size < PAGE_SIZE) break;
   }
   return changed;
@@ -169,6 +170,7 @@ async function cleanCirclePolls(
       if (removedVote) await onBatch?.();
     }
     cursor = polls.docs[polls.docs.length - 1];
+    await onBatch?.();
     if (polls.size < PAGE_SIZE) break;
   }
   return changed;
