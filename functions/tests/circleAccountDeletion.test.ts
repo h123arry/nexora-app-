@@ -68,9 +68,13 @@ describe('Circle account deletion cleanup', () => {
     await ownedPoll.set({ createdBy: deletedUid, options: [{ id: 'option-b', text: 'B', votes: 1 }] });
     await ownedPoll.collection('votes').doc(otherUid).set({ userId: otherUid, optionId: 'option-b' });
 
-    await circle.collection('posts').doc('post-owned').set({ authorId: deletedUid, content: 'remove' });
+    const ownedPost = circle.collection('posts').doc('post-owned');
+    await ownedPost.set({ authorId: deletedUid, content: 'remove' });
+    await ownedPost.collection('comments').doc('nested-comment').set({ authorId: otherUid, body: 'nested data must not orphan' });
     await circle.collection('posts').doc('post-other').set({ authorId: otherUid, content: 'preserve' });
-    await circle.collection('messages').doc('message-owned').set({ senderId: deletedUid, content: 'remove' });
+    const ownedMessage = circle.collection('messages').doc('message-owned');
+    await ownedMessage.set({ senderId: deletedUid, content: 'remove' });
+    await ownedMessage.collection('reactions').doc(otherUid).set({ userId: otherUid, reaction: 'like' });
     await circle.collection('messages').doc('message-other').set({ senderId: otherUid, content: 'preserve' });
     await circle.collection('announcements').doc('announcement-owned').set({ createdBy: deletedUid, body: 'remove' });
     await circle.collection('reports').doc('report-by-deleted').set({ reporterUid: deletedUid, targetId: otherUid, reason: 'remove reporter data' });
@@ -125,8 +129,10 @@ describe('Circle account deletion cleanup', () => {
     assert.equal((await ownedPoll.collection('votes').get()).size, 0);
 
     assert.equal((await circle.collection('posts').doc('post-owned').get()).exists, false);
+    assert.equal((await ownedPost.collection('comments').doc('nested-comment').get()).exists, false);
     assert.equal((await circle.collection('posts').doc('post-other').get()).exists, true);
     assert.equal((await circle.collection('messages').doc('message-owned').get()).exists, false);
+    assert.equal((await ownedMessage.collection('reactions').doc(otherUid).get()).exists, false);
     assert.equal((await circle.collection('messages').doc('message-other').get()).exists, true);
     assert.equal((await circle.collection('announcements').doc('announcement-owned').get()).exists, false);
     assert.equal((await circle.collection('reports').doc('report-by-deleted').get()).exists, false);
