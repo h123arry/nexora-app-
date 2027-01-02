@@ -2,12 +2,12 @@ import { FieldPath, FieldValue, type Firestore, type Query, type QueryDocumentSn
 
 const PAGE_SIZE = 200;
 
-async function deleteMatching(query: Query, onBatch?: () => Promise<void>): Promise<number> {
+async function deleteMatching(db: Firestore, query: Query, onBatch?: () => Promise<void>): Promise<number> {
   let deleted = 0;
   while (true) {
     const rows = await query.limit(PAGE_SIZE).get();
     if (rows.empty) return deleted;
-    const batch = query.firestore.batch();
+    const batch = db.batch();
     rows.docs.forEach(row => batch.delete(row.ref));
     await batch.commit();
     deleted += rows.size;
@@ -17,6 +17,7 @@ async function deleteMatching(query: Query, onBatch?: () => Promise<void>): Prom
 }
 
 async function redactMatching(
+  db: Firestore,
   query: Query,
   field: string,
   onBatch?: () => Promise<void>,
@@ -25,7 +26,7 @@ async function redactMatching(
   while (true) {
     const rows = await query.limit(PAGE_SIZE).get();
     if (rows.empty) return changed;
-    const batch = query.firestore.batch();
+    const batch = db.batch();
     rows.docs.forEach(row => batch.update(row.ref, {
       [field]: FieldValue.delete(),
       accountDeleted: true,
@@ -61,17 +62,18 @@ async function cleanCircleEvents(
         continue;
       }
       const rsvpRef = event.ref.collection('rsvps').doc(userId);
-      await db.runTransaction(async transaction => {
+      const removedRsvp = await db.runTransaction(async transaction => {
         const [currentEvent, rsvp] = await Promise.all([
           transaction.get(event.ref),
           transaction.get(rsvpRef),
         ]);
-        if (!rsvp.exists) return;
+        if (!rsvp.exists || !currentEvent.exists) return false;
         transaction.delete(rsvpRef);
         const count = Math.max(0, Number(currentEvent.get('attendeeCount')) || 0);
         transaction.update(event.ref, { attendeeCount: Math.max(0, count - 1) });
-        changed += 1;
+        return true;
       });
+      if (removedRsvp) changed += 1;
       await onBatch?.();
     }
     cursor = events.docs[events.docs.length - 1];
@@ -102,12 +104,12 @@ async function cleanCirclePolls(
         continue;
       }
       const voteRef = poll.ref.collection('votes').doc(userId);
-      await db.runTransaction(async transaction => {
+      const removedVote = await db.runTransaction(async transaction => {
         const [currentPoll, vote] = await Promise.all([
           transaction.get(poll.ref),
           transaction.get(voteRef),
         ]);
-        if (!vote.exists) return;
+        if (!vote.exists || !currentPoll.exists) return false;
         const optionId = String(vote.get('optionId') || '');
         const options = currentPoll.get('options');
         transaction.delete(voteRef);
@@ -118,8 +120,9 @@ async function cleanCirclePolls(
               : option),
           });
         }
-        changed += 1;
+        return true;
       });
+      if (removedVote) changed += 1;
       await onBatch?.();
     }
     cursor = polls.docs[polls.docs.length - 1];
@@ -134,10 +137,10 @@ async function cleanupCircleInvites(
   communityIds: string[],
   onBatch?: () => Promise<void>,
 ): Promise<number> {
-  let deleted = await deleteMatching(db.collection('communityInvites').where('createdBy', '==', userId), onBatch);
+  let deleted = await deleteMatching(db, db.collection('communityInvites').where('createdBy', '==', userId), onBatch);
   for (let offset = 0; offset < communityIds.length; offset += 30) {
     const ids = communityIds.slice(offset, offset + 30);
-    deleted += await deleteMatching(db.collection('communityInvites').where('communityId', 'in', ids), onBatch);
+    deleted += await deleteMatching(db, db.collection('communityInvites').where('communityId', 'in', ids), onBatch);
   }
   return deleted;
 }
@@ -205,19 +208,19 @@ export async function cleanupCircleAccountData(
         ['messages', 'senderId'],
         ['announcements', 'createdBy'],
       ] as const) {
-        changed += await deleteMatching(communityRef.collection(collection).where(field, '==', userId), onBatch);
+        changed += await deleteMatching(db, communityRef.collection(collection).where(field, '==', userId), onBatch);
       }
 
-      changed += await deleteMatching(communityRef.collection('reports').where('reporterUid', '==', userId), onBatch);
+      changed += await deleteMatching(db, communityRef.collection('reports').where('reporterUid', '==', userId), onBatch);
       for (const field of ['reviewedBy', 'targetId'] as const) {
-        changed += await redactMatching(communityRef.collection('reports').where(field, '==', userId), field, onBatch);
+        changed += await redactMatching(db, communityRef.collection('reports').where(field, '==', userId), field, onBatch);
       }
 
       for (const [collection, field] of [['mutes', 'mutedBy'], ['bans', 'bannedBy']] as const) {
-        changed += await redactMatching(communityRef.collection(collection).where(field, '==', userId), field, onBatch);
+        changed += await redactMatching(db, communityRef.collection(collection).where(field, '==', userId), field, onBatch);
       }
       for (const field of ['actorUid', 'targetUid', 'mutedBy', 'bannedBy', 'reviewedBy', 'previousOwnerId', 'newOwnerId'] as const) {
-        changed += await redactMatching(communityRef.collection('auditEvents').where(field, '==', userId), field, onBatch);
+        changed += await redactMatching(db, communityRef.collection('auditEvents').where(field, '==', userId), field, onBatch);
       }
       await onBatch?.();
     }
