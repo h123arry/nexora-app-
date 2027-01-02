@@ -2604,6 +2604,7 @@ r2MediaRouter.delete('/:mediaId', async (req, res) => {
     const asset = await assetRef.get();
     if (!asset.exists || asset.get('storageProvider') !== 'r2') return res.status(409).json({ code: 'not_r2_asset' });
     if (asset.get('ownerId') !== uid) return res.status(404).end();
+    if (asset.get('status') === 'deleted') return res.status(204).end();
     const expectedStoragePath = createR2ObjectKey(uid, mediaId);
     if (asset.get('storagePath') !== expectedStoragePath) {
       return res.status(409).json({ code: 'invalid_media_storage_path' });
