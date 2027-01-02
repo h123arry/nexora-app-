@@ -32,7 +32,7 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
 
     const mediaAssetId = derivativePost.mediaAssetId;
     if (typeof mediaAssetId !== 'string' || !SAFE_ID.test(mediaAssetId)) {
-      return { postId, hasLineage: false, sources: [] };
+      return { hasLineage: false, sources: [] };
     }
 
     const settingsCache = new Map<string, Promise<OriginViewerAccountSettings | null>>();
@@ -121,14 +121,13 @@ export async function getPublicOriginAttributionForViewer(db: Firestore, viewerU
       return {
         index,
         available: true,
-        postId: sourcePostDoc.id,
         username: typeof sourcePost.username === 'string' ? sourcePost.username.slice(0, 64) : 'creator',
         displayName: typeof sourcePost.name === 'string' ? sourcePost.name.slice(0, 80) : 'NEXORA creator',
         avatar: typeof sourcePost.avatar === 'string' ? sourcePost.avatar.slice(0, 2048) : '',
       };
     }));
 
-    return { postId, hasLineage: true, sources };
+    return { hasLineage: true, sources };
   } catch (error) {
     if (error instanceof HttpsError) throw error;
     console.error('[NEXORA Origin] Public attribution projection failed.', error);
