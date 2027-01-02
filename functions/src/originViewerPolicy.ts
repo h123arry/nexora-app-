@@ -8,6 +8,8 @@ export type OriginViewerAccount = {
   isDeleted?: unknown;
   deleted?: unknown;
   disabled?: unknown;
+  isSuspended?: unknown;
+  isDeactivated?: unknown;
   accountStatus?: unknown;
   status?: unknown;
 };
@@ -36,9 +38,10 @@ function blocks(settings: OriginViewerAccountSettings | null, uid: string): bool
 
 export function isOriginAccountActive(account: OriginViewerAccount | null): boolean {
   if (!account) return false;
-  if (account.isDeleted === true || account.deleted === true || account.disabled === true) return false;
+  if (account.isDeleted === true || account.deleted === true || account.disabled === true
+    || account.isSuspended === true || account.isDeactivated === true) return false;
   const status = String(account.accountStatus || account.status || '').toLowerCase();
-  return !['deleted', 'disabled', 'deactivated', 'suspended'].includes(status);
+  return !['deleted', 'disabled', 'deactivated', 'suspended', 'pending'].includes(status);
 }
 
 export function isOriginPublicPost(post: OriginViewerPost | null, ownerUid: string): boolean {
@@ -46,8 +49,8 @@ export function isOriginPublicPost(post: OriginViewerPost | null, ownerUid: stri
   if (post.userId !== ownerUid && post.authorId !== ownerUid) return false;
   if (post.isDeleted === true || post.deleted === true || post.hidden === true
     || post.isArchived === true || post.isDraft === true) return false;
-  if (['deleted', 'hidden', 'removed', 'rejected', 'restricted'].includes(String(post.status || '').toLowerCase())) return false;
-  if (['rejected', 'restricted', 'removed'].includes(String(post.moderationStatus || '').toLowerCase())) return false;
+  if (['draft', 'scheduled', 'pending', 'deleted', 'hidden', 'removed', 'rejected', 'restricted', 'archived'].includes(String(post.status || '').toLowerCase())) return false;
+  if (['pending', 'under_review', 'review', 'rejected', 'restricted', 'removed'].includes(String(post.moderationStatus || '').toLowerCase())) return false;
   return true;
 }
 
