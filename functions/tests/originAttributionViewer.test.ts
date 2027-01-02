@@ -83,7 +83,7 @@ it('returns only the permitted public source identity and no private asset ident
   assert.equal(result.hasLineage, true);
   assert.equal(result.sources.length, 1);
   assert.equal(result.sources[0].available, true);
-  assert.equal(result.sources[0].postId, sourcePostId);
+  assert.equal('postId' in result.sources[0], false);
   assert.equal(result.sources[0].username, 'sourcecreator');
   assert.equal('sourceAssetId' in result.sources[0], false);
   assert.equal('creatorUid' in result.sources[0], false);
@@ -152,7 +152,7 @@ it('allows owner-remix attribution only when the source belongs to the derivativ
   const ownSource = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
   assert.equal(ownSource.hasLineage, true);
   assert.equal(ownSource.sources[0].available, true);
-  assert.equal(ownSource.sources[0].postId, selfSourcePostId);
+  assert.equal(ownSource.sources[0].username, 'remixer');
 
   await lineageEvent.set({
     parentAttribution: [{ sourceAssetId: selfSourceAssetId, creatorUid: sourceOwnerUid, permissionSnapshot: 'owner_remix' }],
