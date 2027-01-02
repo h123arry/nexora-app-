@@ -44,12 +44,22 @@ async function deleteMatchingRecursively(
   db: Firestore,
   query: Query,
   onBatch?: () => Promise<void>,
+  parentArrayField?: string,
 ): Promise<number> {
   let deleted = 0;
   let lastHeartbeat = 0;
   while (true) {
     const rows = await query.limit(PAGE_SIZE).get();
     if (rows.empty) return deleted;
+    if (parentArrayField) {
+      const parent = await rows.docs[0].ref.parent.parent?.get();
+      const parentValues = parent?.get(parentArrayField);
+      const ids = rows.docs.map(row => row.id);
+      const staleIds = Array.isArray(parentValues) ? ids.filter(id => parentValues.includes(id)) : [];
+      if (staleIds.length && rows.docs[0].ref.parent.parent) {
+        await rows.docs[0].ref.parent.parent.update({ [parentArrayField]: FieldValue.arrayRemove(...staleIds) });
+      }
+    }
     for (const row of rows.docs) {
       deleted += await recursiveDeleteWithHeartbeat(db, row.ref, onBatch);
       if (onBatch && deleted - lastHeartbeat >= PAGE_SIZE) {
@@ -237,6 +247,7 @@ export async function cleanupCircleAccountData(
         const value = community.get(field);
         if (Array.isArray(value) && value.includes(userId)) updates[field] = FieldValue.arrayRemove(userId);
       }
+      if (community.get('creatorId') === userId) updates.creatorId = FieldValue.delete();
       if (Object.keys(updates).length) {
         await communityRef.update(updates);
         changed += 1;
@@ -251,7 +262,12 @@ export async function cleanupCircleAccountData(
         ['messages', 'senderId'],
         ['announcements', 'createdBy'],
       ] as const) {
-        changed += await deleteMatchingRecursively(db, communityRef.collection(collection).where(field, '==', userId), onBatch);
+        changed += await deleteMatchingRecursively(
+          db,
+          communityRef.collection(collection).where(field, '==', userId),
+          onBatch,
+          collection === 'posts' ? 'pinnedPosts' : undefined,
+        );
       }
 
       changed += await deleteMatching(db, communityRef.collection('reports').where('reporterUid', '==', userId), onBatch);
