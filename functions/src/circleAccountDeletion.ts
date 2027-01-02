@@ -16,6 +16,47 @@ async function deleteMatching(db: Firestore, query: Query, onBatch?: () => Promi
   }
 }
 
+async function recursiveDeleteWithHeartbeat(
+  db: Firestore,
+  ref: FirebaseFirestore.DocumentReference,
+  onBatch?: () => Promise<void>,
+): Promise<number> {
+  const writer = db.bulkWriter();
+  let deleted = 0;
+  let heartbeat = Promise.resolve();
+  writer.onWriteResult(() => {
+    deleted += 1;
+    if (onBatch && deleted % PAGE_SIZE === 0) heartbeat = heartbeat.then(onBatch);
+  });
+  try {
+    await db.recursiveDelete(ref, writer);
+    await writer.close();
+    await heartbeat;
+    await onBatch?.();
+    return deleted;
+  } catch (error) {
+    await writer.close().catch(() => undefined);
+    await heartbeat.catch(() => undefined);
+    throw error;
+  }
+}
+
+async function deleteMatchingRecursively(
+  db: Firestore,
+  query: Query,
+  onBatch?: () => Promise<void>,
+): Promise<number> {
+  let deleted = 0;
+  while (true) {
+    const rows = await query.limit(PAGE_SIZE).get();
+    if (rows.empty) return deleted;
+    for (const row of rows.docs) {
+      deleted += await recursiveDeleteWithHeartbeat(db, row.ref, onBatch);
+    }
+    if (rows.size < PAGE_SIZE) return deleted;
+  }
+}
+
 async function redactMatching(
   db: Firestore,
   query: Query,
@@ -56,9 +97,7 @@ async function cleanCircleEvents(
 
     for (const event of events.docs) {
       if (event.get('createdBy') === userId) {
-        await db.recursiveDelete(event.ref);
-        changed += 1;
-        await onBatch?.();
+        changed += await recursiveDeleteWithHeartbeat(db, event.ref, onBatch);
         continue;
       }
       const rsvpRef = event.ref.collection('rsvps').doc(userId);
@@ -100,9 +139,7 @@ async function cleanCirclePolls(
 
     for (const poll of polls.docs) {
       if (poll.get('createdBy') === userId) {
-        await db.recursiveDelete(poll.ref);
-        changed += 1;
-        await onBatch?.();
+        changed += await recursiveDeleteWithHeartbeat(db, poll.ref, onBatch);
         continue;
       }
       const voteRef = poll.ref.collection('votes').doc(userId);
@@ -177,9 +214,7 @@ export async function cleanupCircleAccountData(
       const communityRef = community.ref;
       if (community.get('ownerId') === userId) {
         ownerCommunityIds.push(community.id);
-        await db.recursiveDelete(communityRef);
-        changed += 1;
-        await onBatch?.();
+        changed += await recursiveDeleteWithHeartbeat(db, communityRef, onBatch);
         continue;
       }
 
@@ -187,9 +222,9 @@ export async function cleanupCircleAccountData(
       const muteRef = communityRef.collection('mutes').doc(userId);
       const banRef = communityRef.collection('bans').doc(userId);
       const [member, mute, ban] = await Promise.all([memberRef.get(), muteRef.get(), banRef.get()]);
-      if (member.exists) { await db.recursiveDelete(memberRef); changed += 1; }
-      if (mute.exists) { await db.recursiveDelete(muteRef); changed += 1; }
-      if (ban.exists) { await db.recursiveDelete(banRef); changed += 1; }
+      if (member.exists) changed += await recursiveDeleteWithHeartbeat(db, memberRef, onBatch);
+      if (mute.exists) changed += await recursiveDeleteWithHeartbeat(db, muteRef, onBatch);
+      if (ban.exists) changed += await recursiveDeleteWithHeartbeat(db, banRef, onBatch);
 
       const arrayFields = ['admins', 'moderators', 'bannedUsers', 'mutedUsers', 'pendingMembers'];
       const updates: Record<string, unknown> = {};
@@ -211,7 +246,7 @@ export async function cleanupCircleAccountData(
         ['messages', 'senderId'],
         ['announcements', 'createdBy'],
       ] as const) {
-        changed += await deleteMatching(db, communityRef.collection(collection).where(field, '==', userId), onBatch);
+        changed += await deleteMatchingRecursively(db, communityRef.collection(collection).where(field, '==', userId), onBatch);
       }
 
       changed += await deleteMatching(db, communityRef.collection('reports').where('reporterUid', '==', userId), onBatch);
