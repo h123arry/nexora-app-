@@ -1,4 +1,4 @@
-import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type Firestore, type Query, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import {
   deleteR2MediaAssetObjects,
   deleteR2Prefix,
@@ -19,20 +19,42 @@ function isSafeChatId(chatId: unknown): chatId is string {
     && chatId !== '..';
 }
 
+const CHAT_LOOKUP_PAGE_SIZE = 200;
+
+async function visitQueryPages(
+  query: Query,
+  visitor: (row: QueryDocumentSnapshot) => void,
+): Promise<void> {
+  let cursor: QueryDocumentSnapshot | undefined;
+  while (true) {
+    let pageQuery = query.limit(CHAT_LOOKUP_PAGE_SIZE);
+    if (cursor) pageQuery = pageQuery.startAfter(cursor);
+    const page = await pageQuery.get();
+    if (page.empty) return;
+    for (const row of page.docs) visitor(row);
+    cursor = page.docs[page.docs.length - 1];
+    if (page.size < CHAT_LOOKUP_PAGE_SIZE) return;
+  }
+}
+
 export async function collectR2PrivateChatIds(db: Firestore, ownerId: string): Promise<string[]> {
   assertOwnerId(ownerId);
-  const [assetRows, chats] = await Promise.all([
-    db.collection('privateChatMediaAssets').where('ownerId', '==', ownerId).get(),
-    db.collection('chats').where('participants', 'array-contains', ownerId).get(),
-  ]);
   const chatIds = new Set<string>();
-  for (const row of assetRows.docs) {
-    const chatId = row.get('chatId');
-    if (isSafeChatId(chatId)) chatIds.add(chatId);
-  }
-  for (const chat of chats.docs) {
-    if (isSafeChatId(chat.id)) chatIds.add(chat.id);
-  }
+  await Promise.all([
+    visitQueryPages(
+      db.collection('privateChatMediaAssets').where('ownerId', '==', ownerId),
+      row => {
+        const chatId = row.get('chatId');
+        if (isSafeChatId(chatId)) chatIds.add(chatId);
+      },
+    ),
+    visitQueryPages(
+      db.collection('chats').where('participants', 'array-contains', ownerId),
+      row => {
+        if (isSafeChatId(row.id)) chatIds.add(row.id);
+      },
+    ),
+  ]);
   return [...chatIds].sort();
 }
 
