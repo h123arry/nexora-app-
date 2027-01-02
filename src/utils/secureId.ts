@@ -25,6 +25,7 @@ export function secureRandomInt(min: number, max: number): number {
     throw new Error('Secure random generation is unavailable in this browser context.');
   }
   const range = max - min + 1;
+  if (range > 0x100000000) throw new Error('The integer range is too large for secure sampling.');
   const ceiling = Math.floor(0x100000000 / range) * range;
   const sample = new Uint32Array(1);
   do {
