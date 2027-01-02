@@ -1,10 +1,11 @@
 import { normalizeMediaDeliveryUrl, safeMediaDeliveryUrl } from '../lib/apiBaseUrl';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Users, Wand2, Check, X, Send, FileText, Calendar, Shield, Megaphone, BarChart2 } from 'lucide-react';
 import { Circle, User } from '../types';
 import { recordRecommendationEvent } from '../utils/recommendations';
-import { CommunityService } from '../services/firebase/communityService';
+import { CommunityService, type CircleMessageCursor } from '../services/firebase/communityService';
+import { mergeCircleMessagePages } from '../utils/circleMessagePagination';
 import CircleEventsPanel from './CircleEventsPanel';
 import CircleFeedPanel from './CircleFeedPanel';
 import CircleInsightsPanel from './CircleInsightsPanel';
@@ -81,31 +82,56 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
   const [pollOptionInputs, setPollOptionInputs] = useState(['', '']);
   const [isCreatingPoll, setIsCreatingPoll] = useState(false);
   const [votingPollId, setVotingPollId] = useState<string | null>(null);
-  const [chatMessages, setChatMessages] = useState<Array<{ id: string; senderId: string; sender: string; avatar: string; text: string; time: string }>>([]);
+  const [chatMessages, setChatMessages] = useState<Array<{ id: string; senderId: string; content: string; time: string; createdAtMs: number }>>([]);
+  const [chatMessageCursor, setChatMessageCursor] = useState<CircleMessageCursor | null>(null);
+  const [hasOlderChatMessages, setHasOlderChatMessages] = useState(false);
+  const [isLoadingOlderChatMessages, setIsLoadingOlderChatMessages] = useState(false);
+  const chatHistoryInitialized = useRef(false);
+  const chatHistoryRequestGeneration = useRef(0);
   const [chatError, setChatError] = useState<string | null>(null);
   const [isSendingMessage, setIsSendingMessage] = useState(false);
 
   useEffect(() => {
+    const requestGeneration = ++chatHistoryRequestGeneration.current;
+    setIsLoadingOlderChatMessages(false);
     if (!selectedCircle || !selectedCircle.isJoinedByMe) {
       setChatMessages([]);
+      setChatMessageCursor(null);
+      setHasOlderChatMessages(false);
+      chatHistoryInitialized.current = false;
       setChatError('Join this Circle to view its messages.');
       return;
     }
+    setChatMessages([]);
+    setChatMessageCursor(null);
+    setHasOlderChatMessages(false);
+    chatHistoryInitialized.current = false;
     setChatError(null);
-    return CommunityService.watchMessages(
+    const unsubscribe = CommunityService.watchMessages(
       selectedCircle.id,
       currentUser.id,
-      messages => setChatMessages(messages.map(message => ({
-        id: message.id,
-        senderId: message.senderId,
-        sender: message.senderId === currentUser.id ? currentUser.name : (circlePeople.find(person => person.userId === message.senderId)?.name || 'Circle member'),
-        avatar: message.senderId === currentUser.id ? currentUser.avatar : (circlePeople.find(person => person.userId === message.senderId)?.avatar || '/nexora-mark.png'),
-        text: message.content,
-        time: message.time,
-      }))),
-      error => setChatError(error.message || 'Circle messages could not be loaded.'),
+      (messages, oldestCursor, hasMore) => {
+        if (chatHistoryRequestGeneration.current !== requestGeneration) return;
+        setChatMessages(previous => mergeCircleMessagePages(messages, previous));
+        if (!chatHistoryInitialized.current && messages.length > 0) {
+          setChatMessageCursor(oldestCursor ?? null);
+          setHasOlderChatMessages(Boolean(hasMore));
+          chatHistoryInitialized.current = true;
+        }
+      },
+      error => {
+        if (chatHistoryRequestGeneration.current === requestGeneration) {
+          setChatError(error.message || 'Circle messages could not be loaded.');
+        }
+      },
     );
-  }, [selectedCircle?.id, selectedCircle?.isJoinedByMe, currentUser.id, currentUser.name, currentUser.avatar, circlePeople]);
+    return () => {
+      if (chatHistoryRequestGeneration.current === requestGeneration) {
+        chatHistoryRequestGeneration.current += 1;
+      }
+      unsubscribe();
+    };
+  }, [selectedCircle?.id, selectedCircle?.isJoinedByMe, currentUser.id]);
   useEffect(() => {
     if (!selectedCircle || !selectedCircle.isJoinedByMe) {
       setCirclePolls([]);
@@ -187,6 +213,34 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
       setChatError(error instanceof Error ? error.message : 'Your message could not be sent. Please retry.');
     } finally {
       setIsSendingMessage(false);
+    }
+  };
+
+  const handleLoadOlderChatMessages = async () => {
+    if (!selectedCircle || !chatMessageCursor || !hasOlderChatMessages || isLoadingOlderChatMessages) return;
+    const circleId = selectedCircle.id;
+    const requestGeneration = chatHistoryRequestGeneration.current;
+    setIsLoadingOlderChatMessages(true);
+    setChatError(null);
+    try {
+      const page = await CommunityService.listOlderMessagesPage(
+        circleId,
+        currentUser.id,
+        chatMessageCursor,
+        50,
+      );
+      if (chatHistoryRequestGeneration.current !== requestGeneration) return;
+      setChatMessages(previous => mergeCircleMessagePages(previous, page.messages));
+      setChatMessageCursor(page.nextCursor ?? chatMessageCursor);
+      setHasOlderChatMessages(page.hasMore);
+    } catch (error) {
+      if (chatHistoryRequestGeneration.current === requestGeneration) {
+        setChatError(error instanceof Error ? error.message : 'Older Circle messages could not be loaded. Please retry.');
+      }
+    } finally {
+      if (chatHistoryRequestGeneration.current === requestGeneration) {
+        setIsLoadingOlderChatMessages(false);
+      }
     }
   };
 
@@ -611,15 +665,30 @@ export default function CirclesView({ currentUser }: CirclesViewProps) {
                         <p className="text-center text-[10px] text-white/35">Circle messages are visible to members. They are not end-to-end encrypted.</p>
                         {chatError && <p role="alert" className="rounded-xl bg-rose-950/30 p-3 text-xs text-rose-200">{chatError}</p>}
                         {chatMessages.length === 0 && !chatError && <p className="py-12 text-center text-xs text-violet-200/55">No messages yet. Say hello and start the conversation.</p>}
-                        {chatMessages.map(msg => (
-                          <div key={msg.id} className="flex items-start gap-2.5">
-                            <img src={safeCircleAvatar(msg.avatar)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
-                            <div className="max-w-[85%] rounded-2xl rounded-tl-md border border-white/10 bg-white/[0.045] px-3 py-2.5">
-                              <div className="mb-1 flex items-center gap-2"><span className="text-[11px] font-semibold text-violet-200">{msg.sender}</span><span className="text-[9px] text-white/35">{msg.time}</span></div>
-                              <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-white/90">{msg.text}</p>
+                        {hasOlderChatMessages && (
+                          <button
+                            type="button"
+                            onClick={handleLoadOlderChatMessages}
+                            disabled={isLoadingOlderChatMessages}
+                            className="mx-auto block rounded-full border border-white/10 px-3 py-2 text-[10px] font-semibold text-violet-200 transition hover:bg-white/[0.05] disabled:opacity-50"
+                          >
+                            {isLoadingOlderChatMessages ? 'Loading older messages…' : 'Load older messages'}
+                          </button>
+                        )}
+                        {chatMessages.map(msg => {
+                          const person = circlePeople.find(member => member.userId === msg.senderId);
+                          const sender = msg.senderId === currentUser.id ? currentUser.name : (person?.name || 'Circle member');
+                          const avatar = msg.senderId === currentUser.id ? currentUser.avatar : (person?.avatar || '/nexora-mark.png');
+                          return (
+                            <div key={msg.id} className="flex items-start gap-2.5">
+                              <img src={safeCircleAvatar(avatar)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                              <div className="max-w-[85%] rounded-2xl rounded-tl-md border border-white/10 bg-white/[0.045] px-3 py-2.5">
+                                <div className="mb-1 flex items-center gap-2"><span className="text-[11px] font-semibold text-violet-200">{sender}</span><span className="text-[9px] text-white/35">{msg.time}</span></div>
+                                <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-white/90">{msg.content}</p>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                       <form onSubmit={handleGroupChatSubmit} className="flex gap-2 border-t border-white/10 p-3">
                         <input type="text" required maxLength={2000} disabled={!selectedCircle?.isJoinedByMe || isSendingMessage} placeholder="Message this Circle…" value={chatInput} onChange={e => setChatInput(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-xs text-white outline-none focus:border-violet-400/50" />

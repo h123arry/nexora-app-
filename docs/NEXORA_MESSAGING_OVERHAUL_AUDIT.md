@@ -30,7 +30,7 @@
 ### Circles are a separate community conversation surface
 - Joined members can subscribe to Circle messages in real time and send text messages.
 - Circle polls and voting are separate from direct/group chat message models.
-- Circle chat currently subscribes to the latest 50 messages only; it has no older-history pagination, reply/reaction layer, or media attachments in the current chat model. PR #753 also preserves stable Firestore message IDs in the Circle message list.
+- Circle chat keeps the latest 50 messages live. PR #797 adds bounded cursor pagination for older history and deduplicates older pages against live snapshots; merge and device acceptance are pending. Circle chat still has no reply/reaction layer or media attachments in the current chat model. Stable Firestore message IDs remain the message-list keys.
 - Do not merge Circle discussion into private DMs or weaken Circle membership checks to reuse chat permissions.
 
 ## 2. High-priority work queue

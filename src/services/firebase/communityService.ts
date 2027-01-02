@@ -21,6 +21,21 @@ import { httpsCallable } from 'firebase/functions';
 import type { Circle } from '../../types';
 
 export type CircleMemberCursor = QueryDocumentSnapshot;
+export type CircleMessageCursor = QueryDocumentSnapshot;
+
+type CircleMessageRecord = { id: string; senderId: string; content: string; time: string; createdAtMs: number };
+
+function mapCircleMessage(message: QueryDocumentSnapshot): CircleMessageRecord {
+  const data = message.data();
+  const createdAt = data.createdAt?.toDate?.();
+  return {
+    id: message.id,
+    senderId: String(data.senderId || ''),
+    content: String(data.content || ''),
+    time: createdAt instanceof Date ? createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
+    createdAtMs: createdAt instanceof Date ? createdAt.getTime() : 0,
+  };
+}
 
 const COMMUNITY_NAME_LIMIT = 60;
 const COMMUNITY_DESCRIPTION_LIMIT = 500;
@@ -200,10 +215,10 @@ export const CommunityService = {
   watchMessages(
     communityId: string,
     currentUserId: string,
-    onMessages: (messages: Array<{ id: string; senderId: string; content: string; time: string }>) => void,
+    onMessages: (messages: CircleMessageRecord[], oldestCursor?: CircleMessageCursor, hasMore?: boolean) => void,
     onError: (error: Error) => void,
   ): () => void {
-    if (!communityId || !currentUserId) {
+    if (!communityId || !currentUserId || communityId.includes('/')) {
       onError(new Error('Join this Circle to read its messages.'));
       return () => undefined;
     }
@@ -213,18 +228,33 @@ export const CommunityService = {
       limit(50),
     );
     return onSnapshot(messagesQuery, snapshot => {
-      const messages = snapshot.docs.map(message => {
-        const data = message.data();
-        const createdAt = data.createdAt?.toDate?.();
-        return {
-          id: message.id,
-          senderId: String(data.senderId || ''),
-          content: String(data.content || ''),
-          time: createdAt instanceof Date ? createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
-        };
-      }).reverse();
-      onMessages(messages);
+      const messages = snapshot.docs.map(mapCircleMessage).reverse();
+      onMessages(messages, snapshot.docs[snapshot.docs.length - 1], snapshot.docs.length === 50);
     }, error => onError(error));
+  },
+
+  async listOlderMessagesPage(
+    communityId: string,
+    currentUserId: string,
+    cursor: CircleMessageCursor,
+    pageSize = 50,
+  ): Promise<{ messages: CircleMessageRecord[]; nextCursor?: CircleMessageCursor; hasMore: boolean }> {
+    if (!communityId || communityId.includes('/') || !currentUserId || !cursor) {
+      throw new Error('Join this Circle to load older messages.');
+    }
+    const safeLimit = Math.max(1, Math.min(50, Math.floor(pageSize)));
+    const snapshot = await getDocs(query(
+      collection(db, 'communities', communityId, 'messages'),
+      orderBy('createdAt', 'desc'),
+      startAfter(cursor),
+      limit(safeLimit + 1),
+    ));
+    const page = snapshot.docs.slice(0, safeLimit);
+    return {
+      messages: page.map(mapCircleMessage).reverse(),
+      nextCursor: page[page.length - 1],
+      hasMore: snapshot.docs.length > safeLimit,
+    };
   },
 
   async sendMessage(communityId: string, senderId: string, content: string): Promise<void> {
