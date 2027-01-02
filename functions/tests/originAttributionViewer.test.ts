@@ -99,6 +99,7 @@ it('returns only the permitted public source identity and no private asset ident
   assert.equal(result.sources[0].available, true);
   assert.equal('postId' in result.sources[0], false);
   assert.equal(result.sources[0].username, 'sourcecreator');
+  assert.equal(result.sources[0].creatorProfileId, sourceOwnerUid);
   assert.equal('sourceAssetId' in result.sources[0], false);
   assert.equal('creatorUid' in result.sources[0], false);
 });
