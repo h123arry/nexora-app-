@@ -1,0 +1,183 @@
+import { after, before, test as it } from 'node:test';
+import assert from 'node:assert/strict';
+import { initializeApp, deleteApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getPublicOriginAttributionForViewer } from '../src/originAttributionViewer.js';
+
+const app = initializeApp({ projectId: process.env.GCLOUD_PROJECT || 'demo-nexora-origin-viewer' }, 'origin-attribution-viewer-tests-mainline');
+const db = getFirestore(app);
+const viewerUid = 'origin-viewer-account';
+const derivativeOwnerUid = 'origin-viewer-remixer';
+const sourceOwnerUid = 'origin-viewer-source';
+const derivativePostId = 'origin-viewer-derivative-post';
+const derivativeAssetId = 'origin-viewer-derivative-asset';
+const sourcePostId = 'origin-viewer-source-post';
+const sourceAssetId = 'origin-viewer-source-asset';
+const viewerAccount = db.doc(`users/${viewerUid}`);
+const derivativeAccount = db.doc(`users/${derivativeOwnerUid}`);
+const sourceAccount = db.doc(`users/${sourceOwnerUid}`);
+const viewerSettings = viewerAccount.collection('settings').doc('preferences');
+const derivativeSettings = derivativeAccount.collection('settings').doc('preferences');
+const sourceSettings = sourceAccount.collection('settings').doc('preferences');
+const derivativeOrigin = db.doc(`mediaOrigins/${derivativeAssetId}`);
+const sourceOrigin = db.doc(`mediaOrigins/${sourceAssetId}`);
+const derivativePost = db.doc(`posts/${derivativePostId}`);
+const sourcePost = db.doc(`posts/${sourcePostId}`);
+const lineageEvent = derivativeOrigin.collection('events').doc(`derivative_${derivativeAssetId}`);
+
+async function restoreSourceAccount() {
+  await sourceAccount.set({ accountStatus: 'active' }, { merge: true });
+}
+async function restoreDerivativeAccount() {
+  await derivativeAccount.set({ accountStatus: 'active' }, { merge: true });
+}
+
+before(async () => {
+  assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Origin viewer tests require the Firestore Emulator.');
+  await Promise.all([
+    viewerAccount.set({ accountStatus: 'active' }),
+    derivativeAccount.set({ accountStatus: 'active' }),
+    sourceAccount.set({ accountStatus: 'active' }),
+    viewerSettings.set({ messaging: { blockedUserIds: [] }, feed: { blockedCreatorIds: [] } }),
+    derivativeSettings.set({ privacy: { isPrivateAccount: false }, messaging: { blockedUserIds: [] }, feed: { blockedCreatorIds: [] } }),
+    sourceSettings.set({ privacy: { isPrivateAccount: false }, messaging: { blockedUserIds: [] }, feed: { blockedCreatorIds: [] } }),
+    derivativePost.set({ userId: derivativeOwnerUid, audience: 'public', mediaAssetId: derivativeAssetId }),
+    sourcePost.set({ userId: sourceOwnerUid, audience: 'public', mediaAssetId: sourceAssetId, username: 'sourcecreator', name: 'Source Creator', avatar: 'https://example.test/avatar.png' }),
+    derivativeOrigin.set({ ownerUid: derivativeOwnerUid, mediaGeneration: '2' }),
+    sourceOrigin.set({ ownerUid: sourceOwnerUid, mediaGeneration: '1' }),
+  ]);
+  await lineageEvent.set({
+    eventType: 'remix_created',
+    parentAttribution: [{ sourceAssetId, creatorUid: sourceOwnerUid, permissionSnapshot: 'allow_with_attribution' }],
+  });
+});
+
+after(async () => {
+  await Promise.all([
+    lineageEvent.delete(),
+    derivativeOrigin.delete(),
+    sourceOrigin.delete(),
+    derivativePost.delete(),
+    sourcePost.delete(),
+    viewerSettings.delete(),
+    derivativeSettings.delete(),
+    sourceSettings.delete(),
+    viewerAccount.delete(),
+    derivativeAccount.delete(),
+    sourceAccount.delete(),
+    db.doc('posts/origin-viewer-duplicate-source').delete(),
+  ]);
+  await deleteApp(app);
+});
+
+it('returns only the permitted public source identity and no private asset identifiers', async () => {
+  const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+  assert.equal(result.hasLineage, true);
+  assert.equal(result.sources.length, 1);
+  assert.equal(result.sources[0].available, true);
+  assert.equal(result.sources[0].postId, sourcePostId);
+  assert.equal(result.sources[0].username, 'sourcecreator');
+  assert.equal('sourceAssetId' in result.sources[0], false);
+  assert.equal('creatorUid' in result.sources[0], false);
+});
+
+it('hides sources that become private, follower-only, deleted or ambiguously bound', async t => {
+  await t.test('private account', async () => {
+    await sourceSettings.set({ privacy: { isPrivateAccount: true } }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.sources[0].available, false);
+    await sourceSettings.set({ privacy: { isPrivateAccount: false } }, { merge: true });
+  });
+  await t.test('follower-only post', async () => {
+    await sourcePost.set({ audience: 'followers' }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.sources[0].available, false);
+    await sourcePost.set({ audience: 'public' }, { merge: true });
+  });
+  await t.test('deleted post', async () => {
+    await sourcePost.set({ deleted: true }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.sources[0].available, false);
+    await sourcePost.set({ deleted: false }, { merge: true });
+  });
+  await t.test('ambiguous media binding', async () => {
+    const duplicate = db.doc('posts/origin-viewer-duplicate-source');
+    await duplicate.set({ userId: sourceOwnerUid, audience: 'public', mediaAssetId: sourceAssetId });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.sources[0].available, false);
+    await duplicate.delete();
+  });
+});
+
+it('hides sources when the viewer or source creator blocks the other', async t => {
+  await t.test('viewer blocked source', async () => {
+    await viewerSettings.set({ feed: { blockedCreatorIds: [sourceOwnerUid] } }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.sources[0].available, false);
+    await viewerSettings.set({ feed: { blockedCreatorIds: [] } }, { merge: true });
+  });
+  await t.test('source blocks viewer', async () => {
+    await sourceSettings.set({ messaging: { blockedUserIds: [viewerUid] } }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.sources[0].available, false);
+    await sourceSettings.set({ messaging: { blockedUserIds: [] } }, { merge: true });
+  });
+});
+
+it('denies the derivative when it is not public or the viewer is blocked by its creator', async t => {
+  await t.test('non-public derivative', async () => {
+    await derivativePost.set({ audience: 'followers' }, { merge: true });
+    await assert.rejects(getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId), (error: any) => error.code === 'permission-denied');
+    await derivativePost.set({ audience: 'public' }, { merge: true });
+  });
+  await t.test('derivative creator blocks viewer', async () => {
+    await derivativeSettings.set({ messaging: { blockedUserIds: [viewerUid] } }, { merge: true });
+    await assert.rejects(getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId), (error: any) => error.code === 'permission-denied');
+    await derivativeSettings.set({ messaging: { blockedUserIds: [] } }, { merge: true });
+  });
+});
+
+it('does not expose attribution when the original permission snapshot did not allow public credit', async () => {
+  await lineageEvent.set({
+    parentAttribution: [{ sourceAssetId, creatorUid: sourceOwnerUid, permissionSnapshot: 'allow_without_attribution' }],
+  }, { merge: true });
+  const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+  assert.equal(result.hasLineage, false);
+  assert.equal(result.sources.length, 0);
+  await lineageEvent.set({
+    parentAttribution: [{ sourceAssetId, creatorUid: sourceOwnerUid, permissionSnapshot: 'allow_with_attribution' }],
+  }, { merge: true });
+});
+
+it('hides source records for missing or deleted source accounts', async t => {
+  await t.test('missing account', async () => {
+    await sourceAccount.delete();
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.sources[0].available, false);
+    await restoreSourceAccount();
+  });
+  await t.test('deleted account', async () => {
+    await sourceAccount.set({ accountStatus: 'deleted' }, { merge: true });
+    const result = await getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId) as any;
+    assert.equal(result.sources[0].available, false);
+    await restoreSourceAccount();
+  });
+});
+
+it('denies a derivative whose creator account is missing or deleted', async t => {
+  await t.test('missing account', async () => {
+    await derivativeAccount.delete();
+    await assert.rejects(getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId), (error: any) => error.code === 'permission-denied');
+    await restoreDerivativeAccount();
+  });
+  await t.test('deleted account', async () => {
+    await derivativeAccount.set({ accountStatus: 'deleted' }, { merge: true });
+    await assert.rejects(getPublicOriginAttributionForViewer(db, viewerUid, derivativePostId), (error: any) => error.code === 'permission-denied');
+    await restoreDerivativeAccount();
+  });
+});
+
+it('denies invalid post identifiers and unauthenticated helper calls', async () => {
+  await assert.rejects(getPublicOriginAttributionForViewer(db, '', derivativePostId), (error: any) => error.code === 'unauthenticated');
+  await assert.rejects(getPublicOriginAttributionForViewer(db, viewerUid, '../private'), (error: any) => error.code === 'invalid-argument');
+});
