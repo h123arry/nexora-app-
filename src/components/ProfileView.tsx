@@ -3214,7 +3214,10 @@ export default function ProfileView({
                                   placeholder="Describe what occurred, including details of your issue..."
                                   value={supportMessage}
                                   rows={4}
-                                  onChange={(e) => setSupportMessage(e.target.value)}
+                                  onChange={(e) => {
+                                    setSupportMessage(e.target.value);
+                                    setSupportSubmitted(false);
+                                  }}
                                   className="w-full px-2.5 py-1.5 bg-black/40 border border-white/10 rounded-lg text-white"
                                 />
                               </div>
