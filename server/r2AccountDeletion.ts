@@ -104,17 +104,11 @@ export async function processR2AccountDeletion(
     throw new Error('Invalid internal R2 account-deletion identity.');
   }
   const requestRef = db.collection('accountLifecycleRequests').doc(input.requestId);
-  const assertLease = async (): Promise<number | null> => db.runTransaction(async transaction => {
+  const assertLease = async (): Promise<void> => db.runTransaction(async transaction => {
     const request = await transaction.get(requestRef);
     if (!isCurrentDeletionLease(request, input)) throw new Error('The account-deletion lease is no longer current.');
-    const cleanup = request.get('r2Cleanup') as { status?: string; leaseId?: string; deletedObjects?: number } | undefined;
-    if (cleanup?.status === 'complete' && cleanup.leaseId === input.leaseId) {
-      return Number.isSafeInteger(cleanup.deletedObjects) ? cleanup.deletedObjects! : 0;
-    }
-    return null;
   });
-  const cachedResult = await assertLease();
-  if (cachedResult !== null) return cachedResult;
+  await assertLease();
 
   const extendLease = async (deletedObjects: number): Promise<void> => {
     await db.runTransaction(async transaction => {
