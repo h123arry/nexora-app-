@@ -76,7 +76,7 @@ async function cleanCircleEvents(
         return true;
       });
       if (removedRsvp) changed += 1;
-      await onBatch?.();
+      if (removedRsvp) await onBatch?.();
     }
     cursor = events.docs[events.docs.length - 1];
     if (events.size < PAGE_SIZE) break;
@@ -125,7 +125,7 @@ async function cleanCirclePolls(
         return true;
       });
       if (removedVote) changed += 1;
-      await onBatch?.();
+      if (removedVote) await onBatch?.();
     }
     cursor = polls.docs[polls.docs.length - 1];
     if (polls.size < PAGE_SIZE) break;
@@ -140,6 +140,7 @@ async function cleanupCircleInvites(
   onBatch?: () => Promise<void>,
 ): Promise<number> {
   let deleted = await deleteMatching(db, db.collection('communityInvites').where('createdBy', '==', userId), onBatch);
+  deleted += await redactMatching(db, db.collection('communityInvites').where('revokedBy', '==', userId), 'revokedBy', onBatch);
   for (let offset = 0; offset < communityIds.length; offset += 30) {
     const ids = communityIds.slice(offset, offset + 30);
     deleted += await deleteMatching(db, db.collection('communityInvites').where('communityId', 'in', ids), onBatch);
