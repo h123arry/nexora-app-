@@ -1,3 +1,4 @@
+import { createSecureId } from '../utils/secureId';
 import React, { useRef, useState, useEffect } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import QuickActionsSheet from './QuickActionsSheet';
@@ -188,7 +189,7 @@ export default function NexoraVideoPlayer({
   }, [isReleased]);
 
   // Generate a unique player ID for this player instance to avoid any collisions
-  const playerId = useRef(`player-${post.id}-${Math.random().toString(36).substring(2, 11)}`).current;
+  const playerId = useRef(createSecureId('player')).current;
   const [isNearby, setIsNearby] = useState(false);
 
   const currentUser = (() => {
@@ -200,7 +201,7 @@ export default function NexoraVideoPlayer({
     }
   })();
   const isOwnPost = currentUser && (post.userId === currentUser.id || post.username === currentUser.username);
-  const serverWatchSessionId = useRef(`vw_${post.id}_${Math.random().toString(36).slice(2, 18)}`).current;
+  const serverWatchSessionId = useRef(createSecureId('vw')).current;
 
   const resolvedUrl = useResolvedUrl(videoUrl);
   const readQualityPreference = () => {
@@ -555,7 +556,7 @@ export default function NexoraVideoPlayer({
     if (!viewSessionIdRef.current) {
       viewSessionIdRef.current = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
-        : `view-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+        : createSecureId('view');
     }
   }, [isActive, isVisible, post.id]);
 

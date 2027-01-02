@@ -746,7 +746,6 @@ export default function ProfileView({
   }, [currentUser.id]);
   
   // Storage and data
-  const [cacheSize, setCacheSize] = useState('128.4 MB');
   const [dataSaver, setDataSaver] = useState(false);
   const [autoplayVideos, setAutoplayVideos] = useState(true);
   const [mediaQuality, setMediaQuality] = useState('high'); // 'standard' | 'high' | 'lossless'
@@ -3088,35 +3087,22 @@ export default function ProfileView({
                         <div className="p-4 rounded-2xl bg-[#0e0c24] border border-white/10 space-y-3.5">
                           <span className="text-[9px] font-mono text-violet-300 font-extrabold uppercase tracking-widest block">Clear saved app data</span>
                           
-                          {/* Cache size meter */}
                           <div className="bg-black/30 p-3.5 rounded-xl border border-white/5 space-y-2">
                             <div className="flex justify-between items-center text-xs">
-                              <span className="font-sans text-zinc-400">Storage used by the app</span>
-                              <span className="font-mono text-white font-bold">{cacheSize}</span>
+                              <span className="font-sans text-zinc-400">Storage usage</span>
+                              <span className="font-mono text-zinc-400 font-bold">Not measured</span>
                             </div>
-                            
-                            {/* Visual SVG Progress loader bar */}
-                            <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-                              <div className="h-full bg-linear-to-r from-violet-600 to-violet-500 rounded-full" style={{ width: cacheSize === '0.0 B' ? '0%' : '65%' }} />
-                            </div>
-                            <p className="text-[9px] text-zinc-500 font-sans leading-normal">This includes saved profile photos, video previews and other temporary files.</p>
+                            <p className="text-[9px] text-zinc-500 font-sans leading-normal">
+                              Storage reporting and cleanup are not connected to the app's IndexedDB and Cache Storage stores yet. No storage amount or successful cleanup is reported.
+                            </p>
                           </div>
 
                           <button
-                            onClick={() => {
-                              const conf = window.confirm('🧹 Clear system temporary local cache indices? This action will reload necessary images.');
-                              if (conf) {
-                                setCacheSize('Clearing cache...');
-                                window.dispatchEvent(new CustomEvent('toast', { detail: '🧹 Emptying temporary asset indexes...' }));
-                                setTimeout(() => {
-                                  setCacheSize('0.0 B');
-                                  window.dispatchEvent(new CustomEvent('toast', { detail: '✨ All 128 MB cache cleared!' }));
-                                }, 1500);
-                              }
-                            }}
-                            className="w-full py-2.5 bg-violet-600 hover:bg-violet-500 text-white font-mono text-[9px] uppercase font-black tracking-wider rounded-lg transition-all"
+                            type="button"
+                            disabled
+                            className="w-full py-2.5 bg-white/5 border border-white/10 text-zinc-500 font-mono text-[9px] uppercase font-black tracking-wider rounded-lg cursor-not-allowed"
                           >
-                            Empty Device Cache Logs
+                            Storage Cleanup Unavailable
                           </button>
                         </div>
 
@@ -3190,7 +3176,7 @@ export default function ProfileView({
                                 <Check className="w-5 h-5" />
                               </div>
                               <h4 className="text-xs font-bold text-emerald-400">Report sent</h4>
-                              <p className="text-[9px] text-zinc-500 font-mono leading-relaxed">Your report number is #{Math.floor(Math.random() * 9000) + 1000}. Our team will review it soon.</p>
+                              <p className="text-[9px] text-zinc-500 font-mono leading-relaxed">Support ticketing is not connected yet. Your message has not been sent or assigned a ticket.</p>
                             </div>
                           ) : (
                             <div className="space-y-3 text-xs">
@@ -3214,23 +3200,23 @@ export default function ProfileView({
                                   placeholder="Describe what occurred, including details of your issue..."
                                   value={supportMessage}
                                   rows={4}
-                                  onChange={(e) => setSupportMessage(e.target.value)}
+                                  onChange={(e) => {
+                                    setSupportMessage(e.target.value);
+                                    setSupportSubmitted(false);
+                                  }}
                                   className="w-full px-2.5 py-1.5 bg-black/40 border border-white/10 rounded-lg text-white"
                                 />
                               </div>
 
+                              <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2 text-[10px] leading-relaxed text-amber-200/80">
+                                Support ticketing is not connected yet. Sending this form will not create a ticket; your message will remain in the field.
+                              </p>
                               <button
-                                onClick={() => {
-                                  if (!supportMessage.trim()) {
-                                    alert('⚠️ Please explain the issue details.');
-                                    return;
-                                  }
-                                  setSupportSubmitted(true);
-                                  setSupportMessage('');
-                                }}
-                                className="w-full py-2 bg-pink-600 hover:bg-pink-500 text-white font-mono text-[9px] uppercase font-black tracking-wider rounded-lg transition-all"
+                                type="button"
+                                disabled
+                                className="w-full py-2 bg-white/5 border border-white/10 text-zinc-500 font-mono text-[9px] uppercase font-black tracking-wider rounded-lg cursor-not-allowed"
                               >
-                                Transmit Ticket Packet
+                                Support Ticketing Unavailable
                               </button>
                             </div>
                           )}

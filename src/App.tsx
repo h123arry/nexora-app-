@@ -1,3 +1,4 @@
+import { createSecureId } from './utils/secureId';
 import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { getDevicePerformanceProfile } from './utils/devicePerformance';
 import { motion, AnimatePresence } from 'motion/react';
@@ -1091,7 +1092,6 @@ export default function App() {
   const [creationInitialMode, setCreationInitialMode] = useState<'text' | 'photo' | 'video' | 'reel' | 'voice' | 'poll' | 'pulse' | 'community' | 'carousel' | null>(null);
   const [creationInitialTab, setCreationInitialTab] = useState<'feed' | 'story' | 'drafts' | undefined>(undefined);
   const [creationInitialCaption, setCreationInitialCaption] = useState('');
-  const [systemSpeed, setSystemSpeed] = useState('1.8ms');
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [isSyncPending, setIsSyncPending] = useState(false);
 
@@ -1516,14 +1516,6 @@ export default function App() {
     localStorage.setItem('nexora_theme', theme);
   }, [theme]);
 
-  // 3. Dynamic Node Latency Jitter simulation
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const ping = (1.5 + Math.random() * 0.8).toFixed(2);
-      setSystemSpeed(`${ping}ms`);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, []);
 
   // 3.5. Web Offline & Pending Sync State handlers
   useEffect(() => {
@@ -2167,9 +2159,7 @@ export default function App() {
       const requestKey = `${postId}:${commentContent}`;
       let commentId = commentRequestIdsRef.current.get(requestKey);
       if (!commentId) {
-        commentId = `comment-${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+        commentId = createSecureId('comment');
         commentRequestIdsRef.current.set(requestKey, commentId);
       }
       let result: Awaited<ReturnType<typeof addPublicPostCommentDb>> | null = null;
@@ -3080,7 +3070,6 @@ export default function App() {
               selectedTag={selectedTag}
               setSelectedTag={setSelectedTag}
               onOpenExplore={() => navigateTo('explore')}
-              systemSpeed={systemSpeed}
               currentUserUsername={currentUser.username}
             />
           </div>
@@ -3944,58 +3933,24 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Subsystem Tunnels Stats */}
+                {/* Measured local queue state */}
                 <div className="space-y-1.5 pt-1 border-t border-white/5 text-zinc-300">
                   <div className="flex justify-between">
-                    <span className="text-zinc-500">Feed loading:</span>
-                    <span className="text-emerald-400 font-bold">15 / 1.25M (0.001%)</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">P2P Channel Queue:</span>
+                    <span className="text-zinc-500">Offline write queue:</span>
                     <span className={overlayQueueCount > 0 ? 'text-amber-400 animate-pulse font-bold' : 'text-zinc-400'}>
-                      {overlayQueueCount} pending delta pkts
+                      {overlayQueueCount} pending
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">Lazy Loader Threads:</span>
-                    <span className="text-zinc-400 font-bold">Active (10 channels)</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">Memory Purge Seal:</span>
-                    <span className="text-cyan-400 font-bold">Intact & Sealed</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">Network delay:</span>
-                    <span className="text-violet-400 font-bold">~24ms (Excellent)</span>
-                  </div>
+                  <p className="text-[9px] leading-relaxed text-zinc-500">
+                    Feed totals, network latency, GPU/CPU utilization and memory purge status are not measured by this panel.
+                  </p>
                 </div>
 
-                {/* Decorative Sparkline Grid / CPU Monitor */}
                 <div className="bg-black/50 p-2 border border-white/5 rounded-lg space-y-1">
-                  <span className="text-[8px] text-zinc-500 uppercase block">Active Thread Load (GPU/CPU)</span>
-                  <div className="flex gap-0.5 items-end h-6 pt-1">
-                    {Array.from({ length: 24 }).map((_, i) => {
-                      const h = Math.floor(10 + Math.sin(i * 0.5) * 5 + Math.random() * 8);
-                      // Do not render a guest/visitor shell while Firebase is restoring the real account.
-  if (authInitializing) return <NexoraLoader />;
-
-  // A Firebase identity without its profile is still a signed-in account,
-  // never a guest. Keep the account state explicit and offer safe recovery.
-  if (firebaseUser && !firebaseProfile) {
-    // Never turn a recoverable profile-read delay into an account-action screen.
-    // The provider retries automatically while preserving Firebase auth state.
-    return <NexoraLoader />;
-  }
-
-  return (
-                        <div
-                          key={i}
-                          className="flex-1 rounded-xs transition-all"
-                          style={{ height: `${h}%`, backgroundColor: i % 2 === 0 ? '#10b981' : '#8b5cf6' }}
-                        />
-                      );
-                    })}
-                  </div>
+                  <span className="text-[8px] text-zinc-500 uppercase block">GPU / CPU Utilization</span>
+                  <p className="text-[9px] leading-relaxed text-zinc-400">
+                    Not exposed by this browser. No utilization estimate is displayed.
+                  </p>
                 </div>
               </div>
             ) : (
