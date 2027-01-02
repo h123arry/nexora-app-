@@ -95,6 +95,9 @@ jobs:
       - name: Run Origin cross-account source access emulator tests
         run: npm run test:origin-source-access
 
+      - name: Run Origin public viewer privacy emulator tests
+        run: npm run test:origin-viewer
+
       - name: Run Origin attribution and dispute emulator tests
         run: npm run test:origin-attribution
 
