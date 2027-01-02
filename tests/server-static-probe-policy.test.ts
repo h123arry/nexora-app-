@@ -17,6 +17,8 @@ describe('production static probe path policy', () => {
       '/cgi-bin/status',
       '/server-status',
       '/nested//phpinfo.php',
+      '/%2eenv',
+      '/%70hpinfo.php',
     ]) {
       assert.equal(isBlockedProbePath(path), true, path);
     }
