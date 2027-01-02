@@ -4,7 +4,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { getMotionPreset } from '../utils/motionPresets';
 import { 
   Zap, Repeat, Quote, MessageCircle, Bookmark, Play, Pause, Volume2, Send, 
-  Globe, CheckCircle, MoreHorizontal, EyeOff, FolderPlus, ShieldAlert, 
+  Globe, CheckCircle, MoreHorizontal, EyeOff, FolderPlus, ShieldAlert, GitBranch, 
   Edit2, UserPlus, VolumeX, Pin, BookOpen, Archive, Trash, Sparkles, 
   BarChart2, Sliders, X, Check, ShieldCheck, Eye
 } from 'lucide-react';
@@ -15,6 +15,7 @@ import NexoraImagePlayer from './NexoraImagePlayer';
 import VohSummaryButton from './VohSummaryButton';
 import RelativeTime from './RelativeTime';
 import OriginAttributionPreviewModal from './OriginAttributionPreviewModal';
+import OriginAttributionViewer from './OriginAttributionViewer';
 import ShareSheet from './ShareSheet';
 
 interface FeedPostCardProps {
@@ -135,6 +136,8 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
   const qualifiedTextViewVisibleRef = useRef(false);
   const qualifiedTextViewRecordedRef = useRef(false);
   const [originPreviewAssetId, setOriginPreviewAssetId] = useState<string | null>(null);
+  const [showOriginViewer, setShowOriginViewer] = useState(false);
+  const originViewerEnabled = import.meta.env.VITE_NEXORA_ORIGIN_VIEWER_ENABLED === 'true';
   const [isReposting, setIsReposting] = useState(false);
 
   useEffect(() => {
@@ -614,6 +617,20 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
                       Copy Link
                     </button>
 
+                    {originViewerEnabled && post.mediaAssetId && post.audience === 'public' && (
+                      <button
+                        role="menuitem"
+                        onClick={() => {
+                          setShowOriginViewer(true);
+                          setActiveDotsMenuPostId(null);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-white/5 text-violet-200 flex items-center gap-2 text-xs transition-colors cursor-pointer border-t border-white/5"
+                      >
+                        <GitBranch className="w-3.5 h-3.5 shrink-0" />
+                        View NEXORA Origin
+                      </button>
+                    )}
+
                     <button
                       role="menuitem"
                       onClick={() => {
@@ -1033,6 +1050,7 @@ const FeedPostCardImpl: React.FC<FeedPostCardProps> = ({
           onClose={() => setOriginPreviewAssetId(null)}
         />
       )}
+      {showOriginViewer && <OriginAttributionViewer postId={post.id} onClose={() => setShowOriginViewer(false)} onViewProfile={onViewProfile} />}
       <ShareSheet
         isOpen={isShareSheetOpen}
         onClose={() => setIsShareSheetOpen(false)}
@@ -1068,12 +1086,11 @@ export const FeedPostCard = React.memo(FeedPostCardImpl, (prev, next) => {
     prev.post.content !== next.post.content ||
     prev.post.mediaAssetId !== next.post.mediaAssetId ||
     (prev.post.mediaAssetIds || []).join('|') !== (next.post.mediaAssetIds || []).join('|') ||
-    prev.post.mediaAssetId !== next.post.mediaAssetId ||
-    (prev.post.mediaAssetIds || []).join('|') !== (next.post.mediaAssetIds || []).join('|') ||
     prev.post.isArchived !== next.post.isArchived ||
     prev.post.scheduledTime !== next.post.scheduledTime ||
     prev.post.views !== next.post.views ||
-    prev.post.identityVerified !== next.post.identityVerified
+    prev.post.identityVerified !== next.post.identityVerified ||
+    prev.post.audience !== next.post.audience
   ) {
     return false;
   }
